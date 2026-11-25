@@ -1,0 +1,262 @@
+{
+  "version": 1,
+  "about": "Hand-written inputs to scripts/build-source-inventory.mjs (npm run build:sources): source descriptions and licences, which inventory source each curated dataset belongs to, upstream tables we know of from documents rather than listings, and reviewers' decisions on not-pulled entries. Everything else in src/data/source-inventory.json and public/data/source-inventory/ is derived; edit this file, then rebuild.",
+  "sources": {
+    "ldflk": {
+      "name": "Lanka Data Foundation datasets (LDFLK)",
+      "publisher": "Lanka Data Foundation; tables compiled from SLTDA, SLBFE, the Department of Immigration and Emigration and the Ministry of Foreign Affairs",
+      "homepage": "https://github.com/LDFLK/datasets",
+      "licence": { "label": "Apache-2.0", "url": "https://github.com/LDFLK/datasets/blob/main/LICENSE", "basis": "LICENSE file in the repository" },
+      "fetch": {
+        "method": "The pipeline snapshots the repository's git tree daily. The catalogue lists every data/statistics/<year>/<path>/data.json; the browser fetches a table from raw.githubusercontent.com when it is opened.",
+        "upstream": ["https://api.github.com/repos/LDFLK/datasets/git/trees/main?recursive=1", "https://raw.githubusercontent.com/LDFLK/datasets/main/data/statistics/"],
+        "scripts": ["scripts/pipeline/snapshot-catalogs.mjs", "src/services/dataService.ts (fetchLdfCatalog)"],
+        "snapshots": ["public/data/snapshots/ldflk-tree.json"],
+        "pipelineJob": "catalog-ldflk"
+      }
+    },
+    "nuuuwan": {
+      "name": "Lanka Data Search time series (nuuuwan/lanka_data_timeseries)",
+      "publisher": "Nuwan I. Senaratna (nuuuwan); series scraped from CBSL, the World Bank, ADB, IMF, the Department of Motor Traffic and SLTDA",
+      "homepage": "https://github.com/nuuuwan/lanka_data_timeseries",
+      "licence": { "label": "Not stated in the repository", "basis": "GitHub license API, see upstream listing" },
+      "fetch": {
+        "method": "The pipeline snapshots all.json daily. The catalogue groups its series into datasets: one per region group (a category whose sub-series name districts or provinces) and one per national category and measure.",
+        "upstream": ["https://raw.githubusercontent.com/nuuuwan/lanka_data_timeseries/data/all.json"],
+        "scripts": ["scripts/pipeline/snapshot-catalogs.mjs", "src/services/dataService.ts (fetchNuuuwanGroups)"],
+        "snapshots": ["public/data/snapshots/nuuuwan-all.json"],
+        "pipelineJob": "catalog-nuuuwan"
+      }
+    },
+    "data-gov-lk": {
+      "name": "Sri Lanka Open Data portal (data.gov.lk)",
+      "publisher": "Information and Communication Technology Agency of Sri Lanka; tables from the Department of Census and Statistics and Sri Lanka Police",
+      "homepage": "https://data.gov.lk/",
+      "licence": { "label": "Not specified by the publisher", "basis": "dataset pages read \"License not specified\" (docs/data/population-sources.md)" },
+      "fetch": {
+        "method": "scripts/build-local-datasets.mjs downloads named CSV and XLSX files once, writes district or province tables to public/data/local/, and the files are committed. Nothing is fetched at runtime.",
+        "upstream": ["https://data.gov.lk/"],
+        "scripts": ["scripts/build-local-datasets.mjs"],
+        "snapshots": ["public/data/local/"]
+      }
+    },
+    "cbsl-ess": {
+      "name": "CBSL Economic and Social Statistics of Sri Lanka",
+      "publisher": "Central Bank of Sri Lanka",
+      "homepage": "https://www.cbsl.gov.lk/en/statistics/economic-and-social-statistics",
+      "licence": { "label": "Not stated", "basis": "no licence on the pages fetched; we cite the source (docs/data/population-sources.md)" },
+      "fetch": {
+        "method": "Table 3.21 (mid-year population by district) is snapshotted daily by the pipeline and feeds the population denominators. Table 2.13 (poverty by district, 2025 edition) was downloaded once by scripts/build-local-datasets.mjs.",
+        "upstream": ["https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/"],
+        "scripts": ["scripts/pipeline/snapshot-population.mjs", "scripts/build-local-datasets.mjs"],
+        "snapshots": ["public/data/snapshots/cbsl-mid-year-population.json", "public/data/local/poverty-by-district.json"],
+        "pipelineJob": "population-cbsl"
+      }
+    },
+    "dcs-census": {
+      "name": "DCS Census of Population and Housing",
+      "publisher": "Department of Census and Statistics; the 2001 and 2024 tables as structured by nuuuwan/lk_census_2001 and nuuuwan/lk_census_2024",
+      "homepage": "https://www.statistics.gov.lk/",
+      "licence": { "label": "Government publication, no licence stated", "basis": "docs/data/population-sources.md; repository licences in the upstream listing" },
+      "fetch": {
+        "method": "scripts/build-local-datasets.mjs reads pinned commits of the nuuuwan census repositories and the data.gov.lk census-years CSV, and commits the result to public/data/local/.",
+        "upstream": ["https://github.com/nuuuwan/lk_census_2024", "https://github.com/nuuuwan/lk_census_2001", "https://data.gov.lk/sites/default/files/population_by_district_in_census_years.csv"],
+        "scripts": ["scripts/build-local-datasets.mjs"],
+        "snapshots": ["public/data/local/population-by-district-census.json", "public/data/local/population-change-by-district-2012-2024.json"]
+      }
+    },
+    "denominators": {
+      "name": "Population and land-area denominators",
+      "publisher": "Derived in this repository from DCS census counts, CBSL Table 3.21, older CBSL series in the nuuuwan snapshot and the DCS Statistical Abstract",
+      "homepage": "docs/data/population-sources.md",
+      "licence": { "label": "Follows its inputs", "basis": "derived table" },
+      "fetch": {
+        "method": "scripts/build-denominators.mjs combines committed inputs into src/data/denominators.json, which src/lib/normalize.ts divides additive totals by to show rates.",
+        "upstream": [],
+        "scripts": ["scripts/build-denominators.mjs", "src/lib/populationSeries.ts"],
+        "snapshots": ["src/data/denominators.json"]
+      }
+    },
+    "ceb": {
+      "name": "CEB / EDL generation summary",
+      "publisher": "Ceylon Electricity Board (edlcare.edl.lk)",
+      "homepage": "https://edlcare.edl.lk/gensum",
+      "licence": { "label": "Not stated", "basis": "no terms found on the generation summary page" },
+      "fetch": {
+        "method": "The pipeline calls the load-curve endpoint every 3 hours and commits the latest generation mix to public/data/ceb-generation.json, shown in the live power panel.",
+        "upstream": ["https://edlcare.edl.lk/api/gensum/load-curve"],
+        "scripts": ["scripts/build-ceb-generation.mjs", "scripts/pipeline/lib/ceb.mjs"],
+        "snapshots": ["public/data/ceb-generation.json"],
+        "pipelineJob": "ceb-generation"
+      }
+    },
+    "nada": {
+      "name": "DCS National Data Archive (NADA)",
+      "publisher": "Department of Census and Statistics",
+      "homepage": "https://nada.statistics.gov.lk/",
+      "licence": { "label": "Per study, set by the archive", "basis": "access terms are shown on each study page" },
+      "fetch": {
+        "method": "scripts/build-nada-catalog.mjs snapshots the archive's study list (catalog search API, page size 2000) to public/data/nada-catalog.json; the Sources tab lists the studies and links to each one.",
+        "upstream": ["https://nada.statistics.gov.lk/index.php/api/catalog/search?ps=2000"],
+        "scripts": ["scripts/build-nada-catalog.mjs"],
+        "snapshots": ["public/data/nada-catalog.json"]
+      }
+    },
+    "map-layers": {
+      "name": "Boundaries and map overlays",
+      "publisher": "Various: district polygons of unrecorded origin, nuuuwan/lk_admin_regions, Survey Department rivers via nuuuwan/rivers_lk, HydroSHEDS, OpenStreetMap, CSE listings",
+      "homepage": "https://github.com/nuuuwan/lk_admin_regions",
+      "licence": { "label": "Per layer", "basis": "see each layer's note" },
+      "fetch": {
+        "method": "One-off build scripts turn downloaded files into the committed GeoJSON layers under public/data/.",
+        "upstream": [],
+        "scripts": ["scripts/build-province-geojson.mjs", "scripts/build-cities-geojson.mjs", "scripts/build-rivers-geojson.mjs", "scripts/build-basins-geojson.mjs", "scripts/build-grid-geojson.mjs", "scripts/build-power-plants-geojson.mjs", "scripts/build-osm-plant-coords.mjs", "scripts/clean-ceb-coords.mjs"],
+        "snapshots": ["public/data/*.geojson"]
+      }
+    }
+  },
+  "localDatasetSources": {
+    "population-by-district-census": "dcs-census",
+    "population-change-by-district-2012-2024": "dcs-census",
+    "literacy-rate-by-district": "data-gov-lk",
+    "province-gdp-by-sector": "data-gov-lk",
+    "crime-by-district": "data-gov-lk",
+    "road-accidents-by-district": "data-gov-lk",
+    "unemployment-by-district": "data-gov-lk",
+    "labour-force-participation-by-district": "data-gov-lk",
+    "household-expenditure-by-district": "data-gov-lk",
+    "poverty-by-district": "cbsl-ess"
+  },
+  "listingNotes": {
+    "ceb": "The API has no public index of endpoints; we know only the load-curve endpoint the pipeline calls. Other CEB publications (statistical digests, plant lists) were not enumerated.",
+    "map-layers": "Not-pulled entries come from the build scripts' own filters and, when the upstream listing is present, from the nuuuwan/lk_admin_regions layer list. HydroSHEDS, OpenStreetMap and the CSE power map were not enumerated.",
+    "denominators": "Not an upstream index: the candidates are the population series checked by hand on 2026-11-25 and written up in docs/data/population-sources.md."
+  },
+  "notPulled": {
+    "data-gov-lk": [
+      {
+        "id": "mid-year-population-by-sex-1992-2011",
+        "title": "Estimated Mid Year Population ('000) by Sex 1992-2011",
+        "upstream": { "repo": "data.gov.lk", "id": "search index listing" },
+        "reason": "national-only",
+        "explanation": "Listed in the data.gov.lk search index; national figures by sex, no district breakdown (docs/data/population-sources.md)."
+      }
+    ],
+    "cbsl-ess": [
+      {
+        "id": "ess-editions-2009-2020-pdf",
+        "title": "Economic and Social Statistics editions 2009-2020 (whole-book PDFs)",
+        "upstream": { "repo": "cbsl.gov.lk", "id": ".../otherpub/econ_&_ss_20xx_e.pdf" },
+        "reason": "unparseable-format",
+        "explanation": "Older editions exist only as whole-book PDFs. They would give district population estimates before 2014, on the 2001 census basis, which was missing the North and East (docs/data/population-sources.md)."
+      }
+    ],
+    "denominators": [
+      {
+        "id": "dcs-mid-year-population-pdf",
+        "title": "DCS Mid-year Population Estimates by District & Sex (PDF)",
+        "upstream": { "repo": "statistics.gov.lk", "id": "Mid-year_population_by_district_and_sex_2014_2024.pdf", "url": "https://www.statistics.gov.lk/Resource/en/Population/Vital_Statistics/Mid-year_population_by_district_and_sex_2014_2024.pdf" },
+        "reason": "duplicate-of",
+        "explanation": "Same figures as CBSL Table 3.21 (Colombo 2024 is 2,446 in both), and text extraction scrambles the columns. Used as a cross-check only. The 2026 provisional projection appears only here and is not used."
+      },
+      {
+        "id": "statistics-gov-lk-vital-statistics",
+        "title": "statistics.gov.lk Vital Statistics pages",
+        "upstream": { "repo": "statistics.gov.lk", "id": "Vital Statistics" },
+        "reason": "unparseable-format",
+        "explanation": "HTML pages that wrap PDFs in iframes; the by-district-and-sex page returns \"not found or approved\"."
+      },
+      {
+        "id": "world-bank-sp-pop-totl",
+        "title": "World Bank SP.POP.TOTL (national population)",
+        "upstream": { "repo": "api.worldbank.org", "id": "SP.POP.TOTL", "url": "https://api.worldbank.org/v2/country/LKA/indicator/SP.POP.TOTL?format=json" },
+        "reason": "failed-quality-audit",
+        "explanation": "A splice of a modelled de facto series (1960-2012) and the DCS mid-year figure (2013 on), with a -584,000 step between 2012 and 2013. The CBSL national series gives the official figures without the splice."
+      },
+      {
+        "id": "world-bank-subnational-population",
+        "title": "World Bank Subnational Population (source 50)",
+        "upstream": { "repo": "api.worldbank.org", "id": "sources/50 SP.POP.TOTL" },
+        "reason": "superseded",
+        "explanation": "Provinces only, 2000-2016, last updated 2017 and modelled. CBSL province figures are official and cover the same years."
+      },
+      {
+        "id": "un-wpp",
+        "title": "UN World Population Prospects data portal",
+        "upstream": { "repo": "population.un.org", "id": "dataportalapi" },
+        "reason": "access-restricted",
+        "explanation": "Returns 401 without a registered bearer token, and covers the nation only."
+      },
+      {
+        "id": "worldpop",
+        "title": "WorldPop gridded population (wpgp)",
+        "upstream": { "repo": "hub.worldpop.org", "id": "rest/data/pop/wpgp?iso3=LKA" },
+        "reason": "unparseable-format",
+        "explanation": "GeoTIFF rasters only; the zonal-statistics API now redirects to a 404. District totals would need zonal statistics over modelled rasters. Listed as a possible cross-check."
+      },
+      {
+        "id": "ghs-pop",
+        "title": "GHS-POP R2023A (JRC)",
+        "upstream": { "repo": "jeodpp.jrc.ec.europa.eu", "id": "GHS_POP_GLOBE_R2023A" },
+        "reason": "unparseable-format",
+        "explanation": "Global raster zips in five-year epochs."
+      },
+      {
+        "id": "hdx-cod-ps",
+        "title": "HDX COD-PS cod-ps-lka (UNFPA)",
+        "upstream": { "repo": "data.humdata.org", "id": "cod-ps-lka" },
+        "reason": "duplicate-of",
+        "explanation": "District values are the DCS 2023 estimates (Kandy 1,482,003; Table 3.21 gives 1,482 thousand), for one year only. Cross-check only."
+      },
+      {
+        "id": "wikidata",
+        "title": "Wikidata population claims",
+        "upstream": { "repo": "wikidata.org", "id": "P1082" },
+        "reason": "no-usable-values",
+        "explanation": "Mullaitivu District (Q1587508) has no population claims."
+      },
+      {
+        "id": "data-gov-lk-population",
+        "title": "data.gov.lk population tables",
+        "upstream": { "repo": "data.gov.lk", "id": "population" },
+        "reason": "access-restricted",
+        "explanation": "The TLS certificate was expired on 2026-11-25, so verified fetches fail. Its index shows nothing yearly by district."
+      }
+    ],
+    "nada": [
+      {
+        "id": "study-data-files",
+        "title": "Study microdata and documentation",
+        "upstream": { "repo": "nada.statistics.gov.lk", "id": "catalog/<study id>" },
+        "reason": "link-only",
+        "explanation": "The Sources tab lists every study with a link to its page; data files and questionnaires stay on the archive under each study's access terms."
+      }
+    ],
+    "map-layers": [
+      {
+        "id": "hydrorivers",
+        "title": "HydroRIVERS river centrelines",
+        "upstream": { "repo": "hydrosheds.org", "id": "HydroRIVERS" },
+        "reason": "superseded",
+        "explanation": "The earlier rivers overlay. Its DEM-derived centrelines sit off the channels OpenStreetMap traces, so it was replaced by the Survey Department 1:250k layer (scripts/build-rivers-geojson.mjs)."
+      },
+      {
+        "id": "rivers-standing-water",
+        "title": "Survey Department hydrography: tanks, lagoons, lakes, villus, salterns (CODE 3-11)",
+        "upstream": { "repo": "nuuuwan/rivers_lk", "id": "data/hdx/lka_rapidsl_rvr_250k_sdlka.geo.json" },
+        "reason": "out-of-scope-topic",
+        "explanation": "Dropped so the overlay reads as flowing watercourses (CODE 1 rivers and streams, CODE 2 major canals), not reservoir outlines.",
+        "rule": { "file": "scripts/build-rivers-geojson.mjs", "name": "KEEP_CODES" }
+      },
+      {
+        "id": "ceb-low-confidence-coords",
+        "title": "Power-plant coordinates with low confidence or implausible placement",
+        "upstream": { "repo": "agent-geocoded CEB plant list", "id": "/tmp/ceb_geo_all.json" },
+        "reason": "failed-quality-audit",
+        "explanation": "Coordinates marked low confidence, country-centre fallbacks and inland wind plants are dropped; the rest are town-level and marked approximate.",
+        "rule": { "file": "scripts/clean-ceb-coords.mjs", "name": "confidence and placement filters" }
+      }
+    ]
+  },
+  "decisions": {}
+}

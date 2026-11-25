@@ -1,0 +1,4247 @@
+{
+  "note": "Written by node scripts/build-source-inventory.mjs --refresh-upstream. Public listings fetched read-only with a generic User-Agent; the default build reads this file offline.",
+  "nuuuwanDropped": {
+    "ok": true,
+    "fetchedAt": "2026-11-25T22:30:16.448Z",
+    "commit": "c3adb4928c0eb7241ddd835d80c985264bd14d6b",
+    "upstreamRows": 4346,
+    "dropped": [
+      {
+        "sourceId": "cbsl",
+        "category": "Balance of Payments-Financial Account",
+        "subCategory": "BOP - Reserve Assets - Months of Imports",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "Balance of Payments-Financial Account",
+        "subCategory": "BOP - Reserve Assets - Months of Imports",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "Education-General Education",
+        "subCategory": "General education - Pirivenas - Teachers",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "Education-General Education",
+        "subCategory": "General education - Private - Teachers",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "Interest Rates-Commercial Bank Lending and Deposit Rates",
+        "subCategory": "Average Weighted New SME Rate (AWNSR)",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "Interest Rates-Commercial Bank Lending and Deposit Rates",
+        "subCategory": "Average Weighted SME Rate (AWSR)",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "International Investment Position-Gross Official Reserves",
+        "subCategory": "Central Bank Intervention - Purchases (value date)",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "International Investment Position-Gross Official Reserves",
+        "subCategory": "Central Bank Intervention - Sales (value date)",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "National Accounts-GDP at Constant Prices - Base Year 2010",
+        "subCategory": "GDP Growth - Constant (2010) Prices - Agriculture Forestry and Fishing",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "National Accounts-GDP at Constant Prices - Base Year 2010",
+        "subCategory": "GDP Growth - Constant (2010) Prices - Agriculture, Forestry and Fishing",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "National Accounts-GDP at Constant Prices - Base Year 2010",
+        "subCategory": "GDP Growth - Constant (2010) Prices - Gross Domestic Product",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "National Accounts-GDP at Constant Prices - Base Year 2010",
+        "subCategory": "GDP Growth - Constant (2010) Prices - Industries",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "National Accounts-GDP at Constant Prices - Base Year 2010",
+        "subCategory": "GDP Growth - Constant (2010) Prices - Services",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "National Accounts-GDP at Constant Prices - Base Year 2010",
+        "subCategory": "GDP Growth - Constant (2010) Prices - Taxes less Subsidies on products",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "Open Market Operations-Standing Deposit Facility",
+        "subCategory": "Standing Lending Facility - Special Rate Volume",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "Prices and Indices-Index of Industrial Production (IIP)",
+        "subCategory": "IIP - Manufacture of wood and products of wood and cork except furniture; manufacture of articles of Straw and plaiting materials",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "Prices and Indices-Index of Industrial Production (IIP)",
+        "subCategory": "IIP - Manufacture of wood and products of wood and cork except furniture; manufacture of articles of Straw and plaiting materials - Change",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "Prices and Indices-Producer’s Price Index(PPI)",
+        "subCategory": "Producer Price Index (Base_ Fourth Quarter 2018 = 100)",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "Wages and Indices-Informal Private Sector Wage Rate Index",
+        "subCategory": "Wage Rate Index-Informal Private Sector (2012=100)-Agricuture-Nominal",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "Wages and Indices-Informal Private Sector Wage Rate Index",
+        "subCategory": "Wage Rate Index-Informal Private Sector (2012=100)-Industry-Nominal",
+        "points": 0
+      },
+      {
+        "sourceId": "cbsl",
+        "category": "Wages and Indices-Informal Private Sector Wage Rate Index",
+        "subCategory": "Wage Rate Index-Informal Private Sector (2012=100)-Services-Nominal",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Adequacy of unemployment benefits and ALMP (Pct. of total welfare of beneficiary households)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Agricultural irrigated land (Pct. of total agricultural land)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Antiretroviral therapy coverage for PMTCT (Pct. of pregnant women living with HIV)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Average transaction cost of sending remittances from a specific country (Pct.)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Business Entry Pillar 1_ Quality of Regulations for Business Entry",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Business Entry Pillar 2_ Digital Public Services and Transparency of Information for Business Entry",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Business Entry Pillar 3_ Operational Efficiency of Business Entry",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Business Entry_ Overall Score",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Business Insolvency Pillar 1_ Quality of Regulations for Judicial Insolvency Proceedings",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Business Insolvency Pillar 2_ Quality of Institutional and Operational Infrastructure for Judicial Insolvency Proceedings",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Business Insolvency Pillar 3_ Operational Efficiency of Resolving Judicial Insolvency Proceedings",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Business Insolvency_ Overall Score",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Business Location Pillar 1_ Quality of Regulations for Business Location",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Business Location Pillar 2_ Quality of Public Services and Transparency of Information for Business Location",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Business Location Pillar 3_ Operational Efficiency of Establishing a Business Location",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Business Location_ Overall Score",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Dispute Resolution Pillar 1_ Quality of Regulations for Dispute Resolution",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Dispute Resolution Pillar 2_ Public Services for Dispute Resolution",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Dispute Resolution Pillar 3_ Ease of Resolving a Commercial Dispute",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Dispute Resolution_ Overall Score",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Financial Services Pillar 1_ Quality of Regulations for Financial Services",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Financial Services Pillar 2_ Accessibility of Information in Credit Infrastructure",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Financial Services Pillar 3_ Operational Efficiency of Receiving Financial Services",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Financial Services_ Overall Score",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ International Trade Pillar 1_ Quality of Regulations for International Trade",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ International Trade Pillar 2_ Quality of Public Services for the Facilitation of International Trade",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ International Trade Pillar 3_ Efficiency of Importing Goods Exporting Goods and Engaging in Digital Trade",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ International Trade_ Overall Score",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Labor Pillar 1_ Quality of Labor Regulations",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Labor Pillar 2_ Adequacy of Public Services for Labor",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Labor Pillar 3_ Operational Efficiency of Labor Regulations and Public Services in Practice",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Labor_ Overall Score",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Market Competition Pillar 1_ Quality of Regulations that Promote Market Competition",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Market Competition Pillar 2_ Public Services that Promote Market Competition",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Market Competition Pillar 3_ Implementation of Key Services Promoting Market Competition",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Market Competition_ Overall Score",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Pillar 1_ Regulatory Framework",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Pillar 2_ Public Services",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Pillar 3_ Operational Efficiency",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Taxation Pillar 1_ Quality of Regulations on Taxation",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Taxation Pillar 2_ Public Services Provided by the Tax Administration",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Taxation Pillar 3_ Operational Efficiency of Tax Systems in Practice",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Taxation_ Overall Score",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Utility Services Pillar 1_ Quality of Regulations on Utility Services",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Utility Services Pillar 2_ Quality of Governance and Transparency of Utility Services",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Utility Services Pillar 3_ Operational Efficiency of Utility Service Provision",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "B-READY_ Utility Services_ Overall Score",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Benefit incidence of unemployment benefits and ALMP to poorest quintile (Pct. of total U or ALMP benefits)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Borrowers from commercial banks (per 1 000 adults)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Carbon dioxide (CO2) emissions from Waste (Mt CO2e)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Children (0-14) living with HIV",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Children (ages 0-14) newly infected with HIV",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Claims on other sectors of the domestic economy (Pct. of GDP)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Community health workers (per 1 000 people)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Condom use population ages 15-24 female (Pct. of females ages 15-24)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Condom use population ages 15-24 male (Pct. of males ages 15-24)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Coverage of unemployment benefits and ALMP (Pct. of population)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Coverage of unemployment benefits and ALMP in 2nd quintile (Pct. of population)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Coverage of unemployment benefits and ALMP in 3rd quintile (Pct. of population)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Coverage of unemployment benefits and ALMP in 4th quintile (Pct. of population)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Coverage of unemployment benefits and ALMP in poorest quintile (Pct. of population)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Coverage of unemployment benefits and ALMP in richest quintile (Pct. of population)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Demand for family planning satisfied by modern methods (Pct. of married women with demand for family planning)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Depositors with commercial banks (per 1 000 adults)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Domestic credit provided by financial sector (Pct. of GDP)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Educational attainment Doctoral or equivalent population 25_ female (Pct.) (cumulative)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Educational attainment Doctoral or equivalent population 25_ male (Pct.) (cumulative)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Educational attainment Doctoral or equivalent population 25_ total (Pct.) (cumulative)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Female genital mutilation prevalence (Pct.)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Female headed households (Pct. of households with a female head)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Female primary school age children out-of-school (Pct.)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Female pupils below minimum reading proficiency at end of primary (Pct.). Low GAML threshold",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Financial intermediary services indirectly Measured (FISIM) (constant LCU)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Financial intermediary services indirectly Measured (FISIM) (current LCU)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Human capital index (HCI) female (scale 0-1)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Human capital index (HCI) female lower bound (scale 0-1)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Human capital index (HCI) female upper bound (scale 0-1)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Human capital index (HCI) male (scale 0-1)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Human capital index (HCI) male lower bound (scale 0-1)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Human capital index (HCI) male upper bound (scale 0-1)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Increase in poverty gap at $1.90 ($ 2011 PPP) poverty line due to out-of-pocket health care expenditure (Pct. of poverty line)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Increase in poverty gap at $1.90 ($ 2011 PPP) poverty line due to out-of-pocket health care expenditure (USD)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Increase in poverty gap at $3.20 ($ 2011 PPP) poverty line due to out-of-pocket health care expenditure (Pct. of poverty line)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Increase in poverty gap at $3.20 ($ 2011 PPP) poverty line due to out-of-pocket health care expenditure (USD)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Learning poverty_ Share of Female Children at the End-of-Primary age below minimum reading proficiency adjusted by Out-of-School Children (Pct.)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Learning poverty_ Share of Male Children at the End-of-Primary age below minimum reading proficiency adjusted by Out-of-School Children (Pct.)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Male primary school age children out-of-school (Pct.)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Male pupils below minimum reading proficiency at end of primary (Pct.). Low GAML threshold",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Methane (CH4) emissions from Industrial Processes (Mt CO2e)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net bilateral aid flows from DAC donors Estonia (current US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net bilateral aid flows from DAC donors Slovak Republic (current US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net financial flows IMF concessional (NFL current US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net ODA provided to the least developed countries (current US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net ODA provided to the least developed countries (Pct. of GNI)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net ODA provided total (constant 2020 US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net ODA provided total (constant 2021 US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net ODA provided total (constant 2023 US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net ODA provided total (current US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net ODA provided total (Pct. of GNI)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net official aid received (constant 2020 US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net official aid received (constant 2021 US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net official aid received (constant 2023 US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net official aid received (current US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net official flows from UN agencies UNCDF (current US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net official flows from UN agencies UNCTAD (current US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net official flows from UN agencies UNECE (current US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net official flows from UN agencies UNEP (current US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net official flows from UN agencies UNIDIR (current US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net official flows from UN agencies UNRWA (current US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net official flows from UN agencies UNWTO (current US$)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Net primary income (Net income from abroad) (constant LCU)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Number of people pushed below the $1.90 ($ 2011 PPP) poverty line by out-of-pocket health care expenditure",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Number of people pushed below the $2.15 ($ 2017 PPP) poverty line by out-of-pocket health care expenditure",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Number of people pushed below the $3.20 ($ 2011 PPP) poverty line by out-of-pocket health care expenditure",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Number of people pushed below the $3.65 ($ 2017 PPP) poverty line by out-of-pocket health care expenditure",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Number of people spending more than 10Pct. of household consumption or income on out-of-pocket health care expenditure",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Number of people spending more than 25Pct. of household consumption or income on out-of-pocket health care expenditure",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Other people in need of international protection by country or territory of asylum",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Other people in need of international protection by country or territory of origin",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "People using safely managed sanitation services (Pct. of population)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "People using safely managed sanitation services rural (Pct. of rural population)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "People using safely managed sanitation services urban (Pct. of urban population)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Population in urban agglomerations of more than 1 million",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Population in urban agglomerations of more than 1 million (Pct. of total population)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Proportion of time spent on unpaid domestic and care work female (Pct. of 24 hour day)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Proportion of time spent on unpaid domestic and care work male (Pct. of 24 hour day)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Proportion of women subjected to physical and or or sexual violence in the last 12 months (Pct. of ever-partnered women ages 15-49)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Real effective exchange rate index (2010 = 100)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Refugees under the mandate of the UNRWA by country or territory of asylum",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Refugees under the mandate of the UNRWA by country or territory of origin",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Vitamin A supplementation coverage rate (Pct. of children ages 6-59 months)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Women making their own informed decisions regarding sexual relations contraceptive use and reproductive health care (Pct. of women age 15-49)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Women participating in the three decisions (own health care major household purchases and visiting family) (Pct. of women age 15-49)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Women who believe a husband is justified in beating his wife (any of five reasons) (Pct.)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Women who believe a husband is justified in beating his wife when she argues with him (Pct.)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Women who believe a husband is justified in beating his wife when she burns the food (Pct.)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Women who believe a husband is justified in beating his wife when she goes out without telling him (Pct.)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Women who believe a husband is justified in beating his wife when she neglects the children (Pct.)",
+        "points": 0
+      },
+      {
+        "sourceId": "world_bank",
+        "category": "World Bank - Sri Lanka Data",
+        "subCategory": "Women who believe a husband is justified in beating his wife when she refuses sex with him (Pct.)",
+        "points": 0
+      }
+    ]
+  },
+  "cbslEss": {
+    "ok": true,
+    "fetchedAt": "2026-11-25T22:30:26.104Z",
+    "edition": "2026",
+    "chapters": [
+      {
+        "chapter": 1,
+        "title": "National Output, Expenditure and Income",
+        "url": "https://www.cbsl.gov.lk/en/statistics/economic-and-social-statistics/chapter-1",
+        "tables": [
+          {
+            "number": "1.1",
+            "title": "Summary of National Accounts",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.1_e.xlsx"
+          },
+          {
+            "number": "1.2",
+            "title": "Gross Domestic Product, Gross National Income and Deflators",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.2_e.xlsx"
+          },
+          {
+            "number": "1.3",
+            "title": "Gross Domestic Product at Constant Prices",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.3_e.xlsx"
+          },
+          {
+            "number": "1.4",
+            "title": "Gross Domestic Product at Current Prices",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.4_e.xlsx"
+          },
+          {
+            "number": "1.5",
+            "title": "Gross National Income by Industrial Origin at Constant (2015) Prices",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.5_e.xlsx"
+          },
+          {
+            "number": "1.6",
+            "title": "Gross National Income by Industrial Origin at Current Market Prices",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.6_e.xlsx"
+          },
+          {
+            "number": "1.7",
+            "title": "Composition of Gross Domestic Product at Current Market Prices",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.7_e.xlsx"
+          },
+          {
+            "number": "1.8",
+            "title": "Investment and Savings at (Current Market Prices)",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.8_e.xlsx"
+          },
+          {
+            "number": "1.9",
+            "title": "Quarterly Estimates of GDP at Constant (2015) Prices",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.9_e.xlsx"
+          },
+          {
+            "number": "1.10",
+            "title": "Aggregate Demand",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.10_e.xlsx"
+          },
+          {
+            "number": "1.11",
+            "title": "Provincial Gross Domestic Product by Industrial Origin at Current Market Prices",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.11_e.xlsx"
+          },
+          {
+            "number": "1.12",
+            "title": "Provincial Gross Domestic Product by Industrial Origin at Current Prices",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.12_e.xlsx"
+          },
+          {
+            "number": "1.13",
+            "title": "Tea",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.13_e.xlsx"
+          },
+          {
+            "number": "1.14",
+            "title": "Rubber",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.14_e.xlsx"
+          },
+          {
+            "number": "1.15",
+            "title": "Coconut",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.15_e.xlsx"
+          },
+          {
+            "number": "1.16",
+            "title": "Minor Export Crops",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.16_e.xlsx"
+          },
+          {
+            "number": "1.17",
+            "title": "Paddy",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.17_e.xlsx"
+          },
+          {
+            "number": "1.18",
+            "title": "Subsidiary Food Crops",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.18_e.xlsx"
+          },
+          {
+            "number": "1.19",
+            "title": "Principal Crops by Province",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.19_e.xlsx"
+          },
+          {
+            "number": "1.20",
+            "title": "Agricultural Crops – Yields, Farmgate Prices and Costs of Cultivation",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.20_e.xlsx"
+          },
+          {
+            "number": "1.21",
+            "title": "Fish and Livestock",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.21_e.xlsx"
+          },
+          {
+            "number": "1.22",
+            "title": "National Livestock Statistics by District",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.22_e.xlsx"
+          },
+          {
+            "number": "1.23",
+            "title": "Livestock and Poultry – Average Producer Prices",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.23_e.xlsx"
+          },
+          {
+            "number": "1.24",
+            "title": "Fish Production by Province",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.24_e.xlsx"
+          },
+          {
+            "number": "1.25",
+            "title": "Operating Fishing Craft by Province and Type",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.25_e.xlsx"
+          },
+          {
+            "number": "1.26",
+            "title": "Cultivation Loans – Refinance Credit Schemes(Position as at end of December)",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.26_e.xlsx"
+          },
+          {
+            "number": "1.27",
+            "title": "Plantation Sector – Manpower, Extent, Production and Yield",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.27_e.xlsx"
+          },
+          {
+            "number": "1.28",
+            "title": "Settlements and Land Cultivated under Mahaweli Programme",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.28_e.xlsx"
+          },
+          {
+            "number": "1.29",
+            "title": "Mean Temperature",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.29_e.xlsx"
+          },
+          {
+            "number": "1.30",
+            "title": "Rainfall and Rainy Days – Hydro Catchment Areas",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.30_e.xlsx"
+          },
+          {
+            "number": "1.31",
+            "title": "Rainfall and Rainy Days – Selected Stations",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.31_e.xlsx"
+          },
+          {
+            "number": "1.32",
+            "title": "Humidity",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.32_e.xlsx"
+          },
+          {
+            "number": "1.33",
+            "title": "Sugar",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.33_e.xlsx"
+          },
+          {
+            "number": "1.34",
+            "title": "Milk and Milk Products",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.34_e.xlsx"
+          },
+          {
+            "number": "1.35",
+            "title": "Textiles",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.35_e.xlsx"
+          },
+          {
+            "number": "1.36",
+            "title": "Petroleum",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.36_e.xlsx"
+          },
+          {
+            "number": "1.37",
+            "title": "Minerals",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.37_e.xlsx"
+          },
+          {
+            "number": "1.38",
+            "title": "Cement",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.38_e.xlsx"
+          },
+          {
+            "number": "1.39",
+            "title": "Electricity",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.39_e.xlsx"
+          },
+          {
+            "number": "1.40",
+            "title": "Gross Generation of Electricity by Power Station",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.40_e.xlsx"
+          },
+          {
+            "number": "1.41",
+            "title": "Electricity Sales by Province",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.41_e.xlsx"
+          },
+          {
+            "number": "1.42",
+            "title": "Water – Consumers, Consumption and Revenue by Province",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.42_e.xlsx"
+          },
+          {
+            "number": "1.43",
+            "title": "Board of Investment (BOI) Enterprises",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table1.43_e.xlsx"
+          }
+        ]
+      },
+      {
+        "chapter": 2,
+        "title": "Economic and Social Infrastructure",
+        "url": "https://www.cbsl.gov.lk/en/statistics/economic-and-social-statistics/chapter-2",
+        "tables": [
+          {
+            "number": "2.1",
+            "title": "Road Network",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.1_e.xlsx"
+          },
+          {
+            "number": "2.2",
+            "title": "Road Kilometerage by Province and District",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.2_e.xlsx"
+          },
+          {
+            "number": "2.3",
+            "title": "Road Kilometerage by Province",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.3_e.xlsx"
+          },
+          {
+            "number": "2.4",
+            "title": "Motor Vehicles by Province",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.4_e.xlsx"
+          },
+          {
+            "number": "2.5",
+            "title": "New Registration of Motor Vehicles",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.5_e.xlsx"
+          },
+          {
+            "number": "2.6",
+            "title": "Sri Lanka Transport Board",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.6_e.xlsx"
+          },
+          {
+            "number": "2.7",
+            "title": "Sri Lanka Railways",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.7_e.xlsx"
+          },
+          {
+            "number": "2.8",
+            "title": "Aviation: SriLankan Airlines",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.8_e.xlsx"
+          },
+          {
+            "number": "2.9",
+            "title": "Port Services",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.9_e.xlsx"
+          },
+          {
+            "number": "2.10",
+            "title": "Selected Public Transport Indicators by Province",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.10_e.xlsx"
+          },
+          {
+            "number": "2.11",
+            "title": "National Level Findings of the Household Income and Expenditure Survey (HIES) by Survey Period – Sri Lanka",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.11_e.xlsx"
+          },
+          {
+            "number": "2.12",
+            "title": "Average Monthly Household Expenditure on Selected Food/Non-Food Items by HIES Survey Period – Sri Lanka",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.12_e.xlsx"
+          },
+          {
+            "number": "2.13",
+            "title": "Poverty Indicators by Sector, Province and District",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.13_e.xlsx"
+          },
+          {
+            "number": "2.14",
+            "title": "Daily Average Dietary Energy Consumption per Person by Poverty Status, Sector, Province and District 2016 and 2019",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.14_e.xlsx"
+          },
+          {
+            "number": "2.15",
+            "title": "Housing Conditions and Ownership of Durable Goods by Sector 2012/13, 2016 and 2019",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.15_e.xlsx"
+          },
+          {
+            "number": "2.16",
+            "title": "Housing Conditions and Ownership of Durable Goods by Province",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.16_e.xlsx"
+          },
+          {
+            "number": "2.17",
+            "title": "Key Socio-Economic Indicators by Sector 2012/13, 2016 and 2019",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.17_e.xlsx"
+          },
+          {
+            "number": "2.18",
+            "title": "Key Socio-Economic Indicators by Province",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.18_e.xlsx"
+          },
+          {
+            "number": "2.19",
+            "title": "General Education",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.19_e.xlsx"
+          },
+          {
+            "number": "2.20",
+            "title": "Government School Teachers and Pupils by Province and District",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.20_e.xlsx"
+          },
+          {
+            "number": "2.21",
+            "title": "Government Schools by Size of Student Population",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.21_e.xlsx"
+          },
+          {
+            "number": "2.22",
+            "title": "Government School Teachers by Category of Appointment",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.22_e.xlsx"
+          },
+          {
+            "number": "2.23",
+            "title": "New Admissions in Government Schools",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.23_e.xlsx"
+          },
+          {
+            "number": "2.24",
+            "title": "Government Schools by Type, Pupils and Teachers",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.24_e.xlsx"
+          },
+          {
+            "number": "2.25",
+            "title": "Performance of Candidates – GCE (O/L) and GCE (A/L)",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.25_e.xlsx"
+          },
+          {
+            "number": "2.26",
+            "title": "GCE (O/L) Examination Performance of School Candidates (1st Attempt)",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.26_e.xlsx"
+          },
+          {
+            "number": "2.27",
+            "title": "GCE (A/L) Examination Performance of School Candidates",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.27_e.xlsx"
+          },
+          {
+            "number": "2.28",
+            "title": "University Education",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.28_e.xlsx"
+          },
+          {
+            "number": "2.29",
+            "title": "Eligibility, Admission and Enrolment of Students for University Education",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.29_e.xlsx"
+          },
+          {
+            "number": "2.30",
+            "title": "University Admissions by Province and District",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.30_e.xlsx"
+          },
+          {
+            "number": "2.31",
+            "title": "University Admissions by Academic Stream and District",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.31_e.xlsx"
+          },
+          {
+            "number": "2.32",
+            "title": "University Admissions by Academic Stream and Ethnicity",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.32_e.xlsx"
+          },
+          {
+            "number": "2.33",
+            "title": "Technical Colleges",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.33_e.xlsx"
+          },
+          {
+            "number": "2.34",
+            "title": "Information of Libraries in Sri Lanka",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.34_e.xlsx"
+          },
+          {
+            "number": "2.35",
+            "title": "Libraries in Sri Lanka By Province",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.35_e.xlsx"
+          },
+          {
+            "number": "2.36",
+            "title": "National Library Data of Sri Lanka",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.36_e.xlsx"
+          },
+          {
+            "number": "2.37",
+            "title": "Health Services",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.37_e.xlsx"
+          },
+          {
+            "number": "2.38",
+            "title": "Selected Public Health Personnel",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.38_e.xlsx"
+          },
+          {
+            "number": "2.39",
+            "title": "Public Health Personnel by District",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.39_e.xlsx"
+          },
+          {
+            "number": "2.40",
+            "title": "Activities of Health Campaigns",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.40_e.xlsx"
+          },
+          {
+            "number": "2.41",
+            "title": "Postal Services",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.41_e.xlsx"
+          },
+          {
+            "number": "2.42",
+            "title": "Telecommunication Services",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.42_e.xlsx"
+          },
+          {
+            "number": "2.43",
+            "title": "Mass Media",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.43_e.xlsx"
+          },
+          {
+            "number": "2.44",
+            "title": "Prisoners",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.44_e.xlsx"
+          },
+          {
+            "number": "2.45",
+            "title": "Prisoners by District",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.45_e.xlsx"
+          },
+          {
+            "number": "2.46",
+            "title": "Selected Demography of Prisoners",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.46_e.xlsx"
+          }
+        ]
+      },
+      {
+        "chapter": 3,
+        "title": "Prices, Wages and Employment",
+        "url": "https://www.cbsl.gov.lk/en/statistics/economic-and-social-statistics/chapter-3",
+        "tables": [
+          {
+            "number": "3.1",
+            "title": "Colombo Consumers’ Price Index",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.1_e.xlsx"
+          },
+          {
+            "number": "3.2",
+            "title": "Consumer Price Indices",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.2_e.xlsx"
+          },
+          {
+            "number": "3.3",
+            "title": "Consumers’ Price Indices – National Consumer Price Index",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.3_e.xlsx"
+          },
+          {
+            "number": "3.4",
+            "title": "Producer Price Index",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.4_e.xlsx"
+          },
+          {
+            "number": "3.5",
+            "title": "Average Retail Prices of Selected Consumer Items",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.5_e.xlsx"
+          },
+          {
+            "number": "3.6",
+            "title": "Average Retail Prices of Selected Food Items by Province",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.6_e.xlsx"
+          },
+          {
+            "number": "3.7",
+            "title": "Average Producer Prices of Selected Items",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.7_e.xlsx"
+          },
+          {
+            "number": "3.8",
+            "title": "Average Producer Prices of Selected Food Items by Province",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.8_e.xlsx"
+          },
+          {
+            "number": "3.9",
+            "title": "Retail Prices of Selected Food Items in Selected Districts",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.9_e.xlsx"
+          },
+          {
+            "number": "3.10",
+            "title": "Nominal Wage Rate Indices",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.10_e.xlsx"
+          },
+          {
+            "number": "3.11",
+            "title": "Average Daily Wages of Selected Activities",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.11_e.xlsx"
+          },
+          {
+            "number": "3.12",
+            "title": "Minimum Wage Rate Indices of Formal Private Sector Employees",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.12_e.xlsx"
+          },
+          {
+            "number": "3.13",
+            "title": "Wage Rate Indices of Public Sector Employees",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.13_e.xlsx"
+          },
+          {
+            "number": "3.14",
+            "title": "Wage Rate Indices of Informal Private Sector Employees",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.14_e.xlsx"
+          },
+          {
+            "number": "3.15",
+            "title": "All Island Average Wages in the Informal Private Sector 2022",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.15_e.xlsx"
+          },
+          {
+            "number": "3.16",
+            "title": "Cost Indices for Construction",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.16_e.xlsx"
+          },
+          {
+            "number": "3.17",
+            "title": "Population by District and Sector",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.17_e.xlsx"
+          },
+          {
+            "number": "3.18",
+            "title": "Population by Religion and Ethnicity",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.18_e.xlsx"
+          },
+          {
+            "number": "3.19",
+            "title": "Population by District, Religion and Ethnicity 2012 Census",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.19_e.xlsx"
+          },
+          {
+            "number": "3.20",
+            "title": "Mid Year Population by Age Group",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.20_e.xlsx"
+          },
+          {
+            "number": "3.21",
+            "title": "Mid Year Population by Province and District",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.21_e.xlsx"
+          },
+          {
+            "number": "3.22",
+            "title": "Population Density",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.22_e.xlsx"
+          },
+          {
+            "number": "3.23",
+            "title": "Vital Statistics",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.23_e.xlsx"
+          },
+          {
+            "number": "3.24",
+            "title": "Crude Birth Rates and Death Rates by District",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.24_e.xlsx"
+          },
+          {
+            "number": "3.25",
+            "title": "Labour Force",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.25_e.xlsx"
+          },
+          {
+            "number": "3.26",
+            "title": "Employment",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.26_e.xlsx"
+          },
+          {
+            "number": "3.27",
+            "title": "Unemployment",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.27_e.xlsx"
+          },
+          {
+            "number": "3.28",
+            "title": "Public Sector Employment",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.28_e.xlsx"
+          },
+          {
+            "number": "3.29",
+            "title": "Departures for Foreign Employment",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.29_e.xlsx"
+          },
+          {
+            "number": "3.30",
+            "title": "Departures for Foreign Employment by Country",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.30_e.xlsx"
+          },
+          {
+            "number": "3.31",
+            "title": "Departures for Foreign Employment by Skill Level, Age Group and Gender",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.31_e.xlsx"
+          },
+          {
+            "number": "3.32",
+            "title": "Departures for Foreign Employment by District, Province and Gender",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.32_e.xlsx"
+          }
+        ]
+      },
+      {
+        "chapter": 4,
+        "title": "External Trade and Finance",
+        "url": "https://www.cbsl.gov.lk/en/statistics/economic-and-social-statistics/chapter-4",
+        "tables": [
+          {
+            "number": "4.1",
+            "title": "Summary of External Trade",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table4.1_e.xlsx"
+          },
+          {
+            "number": "4.2",
+            "title": "Selected Exports",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table4.2_e.xlsx"
+          },
+          {
+            "number": "4.3",
+            "title": "Selected Imports",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table4.3_e.xlsx"
+          },
+          {
+            "number": "4.4",
+            "title": "Imports by Major Categories",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table4.4_e.xlsx"
+          },
+          {
+            "number": "4.5",
+            "title": "Direction of Trade – Exports",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table4.5_e.xlsx"
+          },
+          {
+            "number": "4.6",
+            "title": "Direction of Trade – Imports",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table4.6_e.xlsx"
+          },
+          {
+            "number": "4.7",
+            "title": "Central Bank Trade Indices – Volume",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table4.7_e.xlsx"
+          },
+          {
+            "number": "4.8",
+            "title": "Central Bank Trade Indices– Value",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table4.8_e.xlsx"
+          },
+          {
+            "number": "4.9",
+            "title": "Central Bank Trade Indices – Unit Value",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table4.9_e.xlsx"
+          },
+          {
+            "number": "4.10",
+            "title": "Exchange Rates – Year End",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table4.10_e.xlsx"
+          },
+          {
+            "number": "4.11",
+            "title": "Balance of Payments",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table4.11_e.xlsx"
+          },
+          {
+            "number": "4.12",
+            "title": "Workers' Remittance Inflows by Country",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table4.12_e.xlsx"
+          },
+          {
+            "number": "4.13",
+            "title": "Tourism",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table4.13_e.xlsx"
+          },
+          {
+            "number": "4.14",
+            "title": "External Debt and Debt Service Payments",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table4.14_e.xlsx"
+          }
+        ]
+      },
+      {
+        "chapter": 5,
+        "title": "Government Finance",
+        "url": "https://www.cbsl.gov.lk/en/statistics/economic-and-social-statistics/chapter-5",
+        "tables": [
+          {
+            "number": "5.1",
+            "title": "Summary of Fiscal operations (Economic Classification)",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table5.1_e.xlsx"
+          },
+          {
+            "number": "5.2",
+            "title": "Economic Classification of Government Revenue",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table5.2_e.xlsx"
+          },
+          {
+            "number": "5.3",
+            "title": "Economic Classification of Government Expenditure and Lending Minus Repayments",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table5.3_e.xlsx"
+          },
+          {
+            "number": "5.4",
+            "title": "Central Government Domestic Debt (as at end year)",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table5.4_e.xlsx"
+          },
+          {
+            "number": "5.5",
+            "title": "Central Government Debt Service Payments",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table5.5_e.xlsx"
+          },
+          {
+            "number": "5.6",
+            "title": "Outstanding Public Debt",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table5.6_e.xlsx"
+          },
+          {
+            "number": "5.7",
+            "title": "Consolidated Budget",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table5.7_e.xlsx"
+          },
+          {
+            "number": "5.8",
+            "title": "Revenue and Expenditure of Provincial Councils",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table5.8_e.xlsx"
+          }
+        ]
+      },
+      {
+        "chapter": 6,
+        "title": "Money, Interest Rates and Capital Market",
+        "url": "https://www.cbsl.gov.lk/en/statistics/economic-and-social-statistics/chapter-6",
+        "tables": [
+          {
+            "number": "6.1",
+            "title": "Reserve Money",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table6.1_e.xlsx"
+          },
+          {
+            "number": "6.2",
+            "title": "Money Supply",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table6.2_e.xlsx"
+          },
+          {
+            "number": "6.3",
+            "title": "Broad Money Supply (M2b)",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table6.3_e.xlsx"
+          },
+          {
+            "number": "6.4",
+            "title": "Interest Rates",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table6.4_e.xlsx"
+          },
+          {
+            "number": "6.5",
+            "title": "Government Debt Securities Market",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table6.5_e.xlsx"
+          },
+          {
+            "number": "6.6",
+            "title": "Share Market Indicators",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table6.6_e.xlsx"
+          },
+          {
+            "number": "6.7",
+            "title": "Share Issues",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table6.7_e.xlsx"
+          },
+          {
+            "number": "6.8",
+            "title": "Share Trading Indicators by Business Sector",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table6.8_e.xlsx"
+          },
+          {
+            "number": "6.9",
+            "title": "Share Trading Indicators by Major Companies",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table6.9_e.xlsx"
+          }
+        ]
+      },
+      {
+        "chapter": 7,
+        "title": "Financial Sector Performance",
+        "url": "https://www.cbsl.gov.lk/en/statistics/economic-and-social-statistics/chapter-7",
+        "tables": [
+          {
+            "number": "7.1",
+            "title": "Assets and Liabilities of the Central Bank",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table7.1_e.xlsx"
+          },
+          {
+            "number": "7.2",
+            "title": "Selected Financial Highlights of Licensed Banks",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table7.2_e.xlsx"
+          },
+          {
+            "number": "7.3",
+            "title": "Assets and Liabilities of Licensed commercial Banks",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table7.3_e.xlsx"
+          },
+          {
+            "number": "7.4",
+            "title": "Mobilisation of Deposits by Type of Deposit",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table7.4_e.xlsx"
+          },
+          {
+            "number": "7.5",
+            "title": "Deposits of Commercial Banks by Ownership",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table7.5_e.xlsx"
+          },
+          {
+            "number": "7.6",
+            "title": "Commercial Banks’ Loans and Advances to the Private Sector",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table7.6_e.xlsx"
+          },
+          {
+            "number": "7.7",
+            "title": "Number of Bank Branches by Province",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table7.7_e.xlsx"
+          },
+          {
+            "number": "7.8",
+            "title": "Bank Branches and Banking Density by District",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table7.8_e.xlsx"
+          },
+          {
+            "number": "7.9",
+            "title": "Bank Branch Network",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table7.9_e.xlsx"
+          },
+          {
+            "number": "7.10",
+            "title": "Non-Bank Financial Institutions",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table7.10_e.xlsx"
+          },
+          {
+            "number": "7.11",
+            "title": "Unit Trusts",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table7.11_e.xlsx"
+          },
+          {
+            "number": "7.12",
+            "title": "Summary of Co-operative Rural Banks and Credit Societies",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table7.12_e.xlsx"
+          }
+        ]
+      },
+      {
+        "chapter": 8,
+        "title": "Sri Lanka and the Rest of the World",
+        "url": "https://www.cbsl.gov.lk/en/statistics/economic-and-social-statistics/chapter-8",
+        "tables": [
+          {
+            "number": "8.1",
+            "title": "Demographic and Social Indicators : SAARC Countries",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table8.1_e.xlsx"
+          },
+          {
+            "number": "8.2",
+            "title": "National Accounts Indicators : SAARC Countries",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table8.2_e.xlsx"
+          },
+          {
+            "number": "8.3",
+            "title": "External Trade and Finance Indicators : SAARC Countries",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table8.3_e.xlsx"
+          },
+          {
+            "number": "8.4",
+            "title": "Consumer Prices : SAARC, ASEAN and G7 Countries",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table8.4_e.xlsx"
+          },
+          {
+            "number": "8.5",
+            "title": "Growth of Real GDP : SAARC, ASEAN and G7 Countries",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table8.5_e.xlsx"
+          },
+          {
+            "number": "8.6",
+            "title": "Exports : SAARC, ASEAN and G7 Countries",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table8.6_e.xlsx"
+          },
+          {
+            "number": "8.7",
+            "title": "Import : SAARC, ASEAN and G7 Countries",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table8.7_e.xlsx"
+          },
+          {
+            "number": "8.8",
+            "title": "Doing Business Ranking - 2020 : SAARC, ASEAN and G7 Countries",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table8.8_e.xlsx"
+          },
+          {
+            "number": "8.9",
+            "title": "Human Development Index (HDI) and Sub Indices of HDI : SAARC, ASEAN and G7 Countries",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table8.9_e.xlsx"
+          },
+          {
+            "number": "8.10",
+            "title": "Human Development Index : SAARC, ASEAN and G7 Countries",
+            "url": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table8.10_e.xlsx"
+          }
+        ]
+      }
+    ]
+  },
+  "census2024": {
+    "ok": true,
+    "fetchedAt": "2026-11-25T22:30:26.865Z",
+    "repo": "nuuuwan/lk_census_2024",
+    "sha": "e5d766e4caa90631a38019c793f607ee35742ddd",
+    "committedAt": "2026-08-05T03:35:05Z",
+    "truncated": false,
+    "tables": [
+      {
+        "folder": "final-report-tables/chapter-1/1.1.1-Officers-who-have-Assigned-for-Census-of-Population-and-Housing-2024-Activities",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-1/1.1.2-The-Questions-and-Topics-Included-in-the-Censuses-of-Sri-Lanka-1871-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-2/2.1-Evolution-of-the-Number-of-Administrative-Districts-In-Sri-Lanka-from-1871-to-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-2/2.2-Administrative-Structure-by-District-1981",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-2/2.3-Administrative-Structure-by-District-2012",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-2/2.4-Administrative-Structure-by-District-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-3/3.1-Total-Population-Intercensal-Increase-and-Average-Annual-Growth-Rate-by-Census-Year-1871-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-3/3.2-Distribution-of-Population-by-Province-and-District-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-3/3.3-Population-and-Average-Annual-Growth-Rate-by-District-Census-Years-1981-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-3/3.4-Population-Density-by-District-1981-2001-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-3/3.5-Distribution-of-Population-by-Sector-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-3/3.6-Population-Distribution-by-District-and-Sector-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-5/5.1.1-Lifetime-Migrants-by-District-of-Dirth-and-District-of-Usual-Residence-",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-5/5.1.2-In-Out-and-Net-Lifetime-Migrants-by-District-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-5/5.1.3-Largest-Migration-Flows-of-Lifetime-Migrants-by-District-of-Usual-Residence-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-5/5.1.4-Largest-Migration-Flows-of-Lifetime-Migrants-who-have-Migrated-Out-of-their-District-of-Birth-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-5/5.1.5-In-migration-Out-migration-and-Net-Migration-by-District-",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-5/5.1.6-In-migrants-by-District-of-Usual-Residence-and-Duration-of-Residence-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-5/5.1.7-Reasons-for-Migration-from-District-of-Previous-Residence-to-District-of-Usual-Residence-2024",
+        "files": [
+          "README.md",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-5/5.1.8-Distribution-of-the-Usually-Resident-Population-of-a-District-by-their-Permanent-Residence-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-5/5.2.1-Population-Temporarily-Living-Abroad-by-District-and-Sex-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-5/5.2.2-Population-Temporarily-Living-Abroad-by-Sector-Sex-and-Age-Group-2024",
+        "files": [
+          "README.md",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-5/5.2.3-Population-Temporarily-Living-Abroad-by-District-and-Main-Reason-for-Living-in-Abroad-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-5/5.2.4-Population-Temporarily-Living-Abroad-by-Main-Reason-for-Living-Abroad-and-Age-Group-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-5/5.2.5-Population-Temporarily-Living-Abroad-by-Main-Reason-for-Living-Abroad-Country-of-Residence-and-Sex-",
+        "files": [
+          "README.md",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.1.1-Total-Population-Sex-ratio-and-the-Percentage-of-Male-and-Female-1946-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.1.2-Sex-Ratio-by-Sector-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.1.3-Population-by-Age-Groups-and-Sex-2012-and",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.1.4-Percentage-Distribution-of-Population-by-Age-Group-1946-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.1.5-Population-Over-and-Below-18-Years-of-Age-by-Sector-and-District-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.1.6-Elderly-Population-and-Sex-Ratio-by-Age-Groups-2012-and-2024",
+        "files": [
+          "README.md",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.1.7-Median-Age-of-the-Population-1946-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.1.8-Population-Distribution-by-Ethnic-Group-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.1.9-Percentage-Distribution-of-the-Population-by-Ethnic-Group-and-Province-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.1.10-Population-by-Ethnic-Group-1911-2024-in",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.1.11-Distribution-of-Population-by-Ethnic-Group-and-District-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.1.12-Percentage-Distribution-of-Population-by-Ethnic-Group-and-District-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.1.13-Population-and-Percentage-Distribution-by-Sector-and-Religion-2024",
+        "files": [
+          "README.md",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.1.14-Distribution-of-Population-by-Religion-and-District-2012",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.1.15-Distribution-of-Population-by-Religion-and-District-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.2.1-Distribution-of-the-Population-Aged-5-Years-and-Over-by-Level-of-Physical-and-Mental-Difficulties-for-EachFunctional-Domain-2024",
+        "files": [
+          "README.md",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.2.2-Distribution-of-Persons-Aged-5-Years-and-Over-with-Physical-and-Mental-Difficulties-by-District-and-Difficulties-2024",
+        "files": [
+          "README.md",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.2.3-Distribution-of-Persons-Aged-5-Years-and-Over-with-Physical-and-Mental-Difficulties-by-Age-Group-andDifficulties-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.2.4-Distribution-of-Persons-Aged-5-Years-and-Over-with-Disabilities-by-Sex-and-Domain-of-Disability-2024",
+        "files": [
+          "README.md",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.2.5-Distribution-of-Persons-Aged-5-Years-and-Over-with-Disabilities-by-Sector-and-Domain-of-Disability-2024",
+        "files": [
+          "README.md",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.2.6-Distribution-of-Persons-Aged-5-Years-and-Over-with-Disabilities-by-District-and-Domain-of-Disability-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.2.7-Distribution-of-Persons-Aged-5-Years-and-Over-with-Disabilities-by-Age-Group-and-Domain-of-Disability-",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.2.8-Distribution-of-Persons-with-a-Single-Disability-and-with-Multiple-Disabilities-by-Age-Group-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.2.9-Distribution-of-Persons-Aged-5-Years-and-Over-with-Disabilities-by-Marital-Status-and-Sex-2024",
+        "files": [
+          "README.md",
+          "fields.json",
+          "original.pdf",
+          "original.png"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.2.10-Distribution-of-Persons-Aged-5-Years-and-Over-with-Disabilities-by-Highest-Educational-Qualification-and-Sex-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.2.11-Distribution-of-Persons-Aged-5-Years-and-Over-with-Disabilities-by-Marital-Status-and-Domain-of-Disability-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.2.12-Distribution-of-Persons-Aged-5-Years-and-Over-with-Disabilities-by-Highest-Educational-Qualification-andDomain-of-Disability-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.2.13-Economic-Activities-of-Persons-Aged-15-Years-and-Over-with-Disabilities-2024",
+        "files": [
+          "README.md",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.2.14-Economic-Activity-of-Persons-Aged-15-Years-and-Over-with-Disabilities-by-Domain-of-Disability-2024",
+        "files": [
+          "README.md",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.3.1-Number-of-Persons-Reporting-and-Not-Reporting-Diseases-2024",
+        "files": [
+          "README.md",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.3.2-Prevalence-Rates-of-the-Population-with-at-Least-One-Non-Communicable-Disease-by-Age-Group-and-Sex-",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.3.3-Number-of-Individuals-Living-with-Non-Communicable-Diseases-and-Prevalence-Rates-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.3.4-Prevalence-Rates-of-Non-Communicable-Diseases-by-District-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.3.5-Prevalence-Rates-of-Self-Reported-Illnesses-by-Sector-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.3.6-Prevalence-Rates-of-Non-Communicable-Diseases-by-Sex-2024",
+        "files": [
+          "README.md",
+          "fields.json",
+          "original.pdf",
+          "original.png"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.3.7-Prevalence-Rates-of-Non-Communicable-Diseases-by-Age-Group-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.3.8-Prevalence-Rates-of-Non-Communicable-Diseases-by-Broad-Age-Groups-2024",
+        "files": [
+          "README.md",
+          "fields.json",
+          "original.pdf",
+          "original.png"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.3.9-Prevalence-Rates-of-Non-Communicable-Diseases-by-Marital-Status-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.3.10-Prevalence-Rates-of-Non-Communicable-Diseases-by-Ethnic-Group-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.3.11-Prevalence-Rates-for-the-Population-Aged-25-and-Over-by-Highest-Educational-Qualification-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-6/6.3.12-Prevalence-Rates-of-NCDs-by-Employment-Status-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-7/7.1-Population-Aged-3-Years-and-Over-by-Sex-and-Educational-Activity-During-the-Census-Reference-Period-",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-7/7.2-Percentage-Pistribution-of-Population-Aged-03-Years-and-Over-by-Educational-Activity-and-Age-Group-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-7/7.3-Children-Enrolled-in-Pre-school-Education-During-the-Reference-Period-by-Age-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-7/7.4-Percentage-of-Children-Receiving-Preschool-Education-by-Age-Group-and-District-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-7/7.5-Population-Engaged-in-School-Education-During-the-Reference-Period-by-Age-Group-and-Sex-",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-7/7.6-The-Educational-Level-of-the-Population-Age-25-Years-and-Over-by-Sex-2012-and-2024",
+        "files": [
+          "README.md",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-7/7.7-Percentage-Distribution-of-Population-Aged-25-and-Over-by-Educational-Level-and-District-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-7/7.8-Language-Literacy-Rate-by-Census-Year-and-Sex-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-7/7.9-Language-Literacy-Rate-by-Language-and-Age-Group-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-7/7.10-Language-Literacy-Rate-by-Language-and-District-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-7/7.11-Language-Literacy-Rate-by-Language-and-Ethnic-Group-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-7/7.12-Computer-and-Digital-Literacy-Rate-by-Sector-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-7/7.13-Computer-and-Digital-Literacy-Rate-by-District-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-7/7.14-Computer-and-Digital-Literacy-Rate-by-Age-Group-",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-8/8.1-Economically-Active-and-Inactive-Population-by-Sex-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-8/8.2-Economically-Active-Population-by-Sector-and-Sex-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-8/8.3-Economically-Active-Population-by-Sex-and-Age-Group-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-8/8.4-Labour-Force-Participation-Rate-by-Age-Group-and-Sex-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-8/8.5-Labour-Force-Participation-Rate-by-Highest-Educational-Qualification-Attained-and-Sex-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-8/8.6-Employed-Population-by-Sector-and-Sex-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-8/8.7-Employed-Population-by-Highest-Educational-Attainment-and-Sex-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-8/8.8-Employed-Population-by-Employment-Status-and-Sex-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-8/8.9-Unemployed-Population-by-Sector-and-Sex-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-8/8.10-Employment-Rate-and-Unemployment-Rate-by-District-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-8/8.11-Economically-Inactive-Population-by-Main-Reason-for-Inactivity-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-9/9.1-by-Marital-Status-Age-Group-and-Sex-2024",
+        "files": [
+          "README.md",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-9/9.1:-by-Marital-Status,-Age-Group,-and-Sex,-2024",
+        "files": [
+          "fields.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-9/9.2-Marital-Status-by-Ethnic-group-and-Sex-",
+        "files": [
+          "README.md",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-9/9.3-Population-Aged-15-Years-and-Over-by-Marital-Status-and-Sex-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-9/9.4-Percentage-of-Never-Married-Persons-within-the-Age-Group-by-Sex-1981-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-9/9.5-Percentage-of-Married-Population-Aged-15-Years-and-Over-by-Age-Group-1981-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-9/9.6-Percentage-of-Widowed-Population-Aged-15-Years-and-over-1981-2012-and-2024",
+        "files": [
+          "README.md",
+          "fields.json",
+          "original.pdf",
+          "original.png"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-9/9.7-Number-of-Divorced-or-Separated-Persons-per-10-000-Population-Aged-15-Years-and-Over-1981-2012-and",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-9/9.8-Mean-Age-at-Marriage-1953-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-9/9.9-Mean-Age-at-Marriage-by-Sector-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-9/9.10-Mean-Age-at-Marriage-by-District-of-Usual-Residence-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-9/9.11-Mean-Age-at-Marriage-by-Ethnic-Group-2024",
+        "files": [
+          "README.md",
+          "fields.json",
+          "original.pdf",
+          "original.png"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-9/9.12-Percentage-Distribution-of-Ever-Married-Women-Aged-15-Years-and-Over-by-the-Number-of-Live-Births-perWoman-and-Sector-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-9/9.13-Number-and-Percentage-Distribution-of-Married-Women-Aged-15-49-Years-by-Age-Group-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-9/9.14-Age-Specific-Fertility-Rates-ASFR-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-9/9.15-Total-Fertility-Rate-TFR-1981-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-9/9.16-Age-Specific-Fertility-Rate-ASFR-Age-Specific-Marital-Fertility-Rate-ASMFR-Total-Fertility-Rate-TFR-andTotal-Marital-Fertility-Rate-TMFR-",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-9/9.17-Gross-Reproduction-Rate-Using-TFR-and-TMFR",
+        "files": [
+          "README.md",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-10/10.1-Percentage-Distribution-of-Household-Size-by-Sector-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-10/10.2-Percentage-Distribution-of-the-Number-and-of-Households-by-Sector-District-and-Household-Type-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-10/10.3-Percentage-Distribution-of-the-Number-of-Household-Heads-by-Ethnic-group-of-the-Head-of-Household-and-typeof-Household-2024",
+        "files": [
+          "README.md",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-10/10.4-Percentage-Distribution-of-the-Number-of-Household-Heads-by-Sex-Age-Group-and-Sector-2024",
+        "files": [
+          "README.md",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-10/10.5-Percentage-Distribution-of-the-Number-of-Household-Heads-by-District-Sex-and-Age-Group-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-10/10.6-Percentage-Distribution-of-the-Number-of-Household-Heads-by-Sector-and-Marital-Status-2024",
+        "files": [
+          "README.md",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-10/10.7-Percentage-Distribution-of-the-Number-of-Household-Heads-by-Sex-and-Marital-Status-2024",
+        "files": [
+          "README.md",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-10/10.8-Percentage-Distribution-of-Household-Heads-by-Highest-Educational-Qualification-Obtained-and-Sector-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-10/10.9-Percentage-Distribution-of-Household-Heads-by-District-and-Highest-Educational-Qualification-Obtained-",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-10/10.10-and-Percentage-Distribution-of-Individuals-in-One-Person-Households-Aged-60-Years-and-Over-by-Sexand-Age-Group-2024",
+        "files": [
+          "README.md",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.1-Number-of-Occupied-Housing-Units-by-Sector-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.2-Number-of-Occupied-Housing-Units-Permanently-Closed-Vacant-Housing-Units-by-District-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.3-Number-of-Housing-Units-by-the-Year-of-Construction-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.4-Tenure-of-Housing-Units-by-Sector-and-District-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.5-Percentage-of-Housing-Units-Owned-by-Household-Members-and-Sector-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.6-Percentage-of-Housing-units-by-Materials-Used-to-Construct-Walls-Roofs-and-Floors-",
+        "files": [
+          "README.md",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.7-of-Housing-Units-and-Status-of-Housing-Units-by-Sector-and-District-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.8-in-Housing-Units-by-Sector-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.9-Distribution-of-Households-by-Main-Source-of-Drinking-Water-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.10-Percentage-Distribution-of-Households-by-Availability-of-Drinking-Water-Facility-by-Sector-and-District-",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.11-Distribution-of-Households-in-Sri-Lanka-s-ability-to-Obtain-Drinking-Water-Throughout-the-Year-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.12-Percentage-of-households-Using-Firewood-and-gas-by-Sector-and-District-",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.13-Household-Numbers-and-Percentages-by-Main-and-Secondary-Energy-Fuel-Type-for-Lighting-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.14-Percentage-of-Households-Using-Electricity-and-Kerosene-as-the-Main-Sources-of-Lighting-by-ResidentialSector-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.15-Percentage-Distribution-of-Households-by-Type-of-Toilet-Facilities-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.16-Percentage-Distribution-of-Type-of-Toilet-Used-by-households-by-Sector-and-District-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.17-Distribution-of-Households-by-the-Main-Method-of-Disposing-Solid-Waste-2024",
+        "files": [
+          "README.md",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.18-Percentage-Distribution-of-Households-by-the-Main-Method-of-Disposing-Liquid-Waste-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-11/11.19-Percentage-Distribution-of-Households-Using-Communication-Technology-Equipment-and-Vehicles-by-Sector-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-12/12.1-Myer-s-Index-by-Sex-1981-2001-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-12/12.2-Deviations-of-Terminal-Digits-of-Reported-Age-2012-and",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-12/12.3-Myers-Index-by-District-and-Sex-2012-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-12/12.4-Whipple-s-Index-by-Sex-1981-2001-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "lanka_data.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "final-report-tables/chapter-12/12.5-Whipple-s-Index-by-District-and-Sex-2012-and-2024",
+        "files": [
+          "README.md",
+          "data.json",
+          "fields.json",
+          "original.pdf",
+          "original.png",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "House-CookingFuel",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "gnd_data.json",
+          "lanka_data.json"
+        ]
+      },
+      {
+        "folder": "House-FloorType",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "gnd_data.json",
+          "lanka_data.json"
+        ]
+      },
+      {
+        "folder": "House-HouseholdStructure",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "gnd_data.json",
+          "lanka_data.json"
+        ]
+      },
+      {
+        "folder": "House-Lighting",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "gnd_data.json",
+          "lanka_data.json"
+        ]
+      },
+      {
+        "folder": "House-RoofType",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "gnd_data.json",
+          "lanka_data.json"
+        ]
+      },
+      {
+        "folder": "House-SourceOfDrinkingWater",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "gnd_data.json",
+          "lanka_data.json"
+        ]
+      },
+      {
+        "folder": "House-ToiletFacilities",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "gnd_data.json",
+          "lanka_data.json"
+        ]
+      },
+      {
+        "folder": "House-WallType",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "gnd_data.json",
+          "lanka_data.json"
+        ]
+      },
+      {
+        "folder": "Person-AgeGroup",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "gnd_data.json",
+          "lanka_data.json"
+        ]
+      },
+      {
+        "folder": "Person-Ethnicity",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "gnd_data.json",
+          "lanka_data.json"
+        ]
+      },
+      {
+        "folder": "Person-Religion",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "gnd_data.json",
+          "lanka_data.json"
+        ]
+      },
+      {
+        "folder": "Person-Sex",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "gnd_data.json",
+          "lanka_data.json"
+        ]
+      }
+    ]
+  },
+  "census2001": {
+    "ok": true,
+    "fetchedAt": "2026-11-25T22:30:27.358Z",
+    "repo": "nuuuwan/lk_census_2001",
+    "sha": "bc283cfb10e1ce4d5cef85b672f97ac425baf746",
+    "committedAt": "2026-06-23T11:51:54Z",
+    "truncated": false,
+    "tables": [
+      {
+        "folder": "age-structure",
+        "files": [
+          "README.md",
+          "metadata.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "agricultural-occupations",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "construction-materials",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "cooking-fuel",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "dependency-ratios",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "disability-demographics",
+        "files": [
+          "README.md",
+          "metadata.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "disability-prevalence",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "disability-sector",
+        "files": [
+          "README.md",
+          "metadata.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "district-age-distribution",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "economically-not-active",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "educational-attainment",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "educational-enrollment",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "electricity-access",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "employment-by-industry",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "employment-sectors",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "employment-status",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "ethnicity",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "fertility-rates",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "hand-disability-causes",
+        "files": [
+          "README.md",
+          "metadata.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "hearing-disability-causes",
+        "files": [
+          "README.md",
+          "metadata.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "household-structure",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "housing-tenure",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "housing-types",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "housing-units",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "informal-housing",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "laborforce-participation",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "leg-disability-causes",
+        "files": [
+          "README.md",
+          "metadata.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "literacy-rates",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "marital-status",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "mental-disability-causes",
+        "files": [
+          "README.md",
+          "metadata.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "migration-patterns",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "non-agricultural-employment",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "occupations",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "population-growth",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "population-overview",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "religion",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "room-count",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "school-attendance",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "school-not-attending",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "sectoral-distribution",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "speaking-capacity",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "toilets",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "unemployment-education",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "vision-disability-causes",
+        "files": [
+          "README.md",
+          "metadata.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      },
+      {
+        "folder": "water-access",
+        "files": [
+          "README.md",
+          "data.json",
+          "data.tsv",
+          "metadata.json",
+          "normalized_data.json",
+          "original.pdf",
+          "raw_data.json"
+        ]
+      }
+    ]
+  },
+  "adminRegions": {
+    "ok": true,
+    "fetchedAt": "2026-11-25T22:30:28.704Z",
+    "repo": "nuuuwan/lk_admin_regions",
+    "sha": "ea5c42634d599e597965bf7d65db2d27165bc5a4",
+    "committedAt": "2026-06-26T01:14:39Z",
+    "truncated": false,
+    "layers": [
+      "data/geo/geojson/e2_tiny/countrys.geojson",
+      "data/geo/geojson/e2_tiny/districts.geojson",
+      "data/geo/geojson/e2_tiny/dsds.geojson",
+      "data/geo/geojson/e2_tiny/eds.geojson",
+      "data/geo/geojson/e2_tiny/gnds.geojson",
+      "data/geo/geojson/e2_tiny/lgs.geojson",
+      "data/geo/geojson/e2_tiny/pds.geojson",
+      "data/geo/geojson/e2_tiny/provinces.geojson",
+      "data/geo/geojson/e3_small/countrys.geojson",
+      "data/geo/geojson/e3_small/districts.geojson",
+      "data/geo/geojson/e3_small/dsds.geojson",
+      "data/geo/geojson/e3_small/eds.geojson",
+      "data/geo/geojson/e3_small/gnds.geojson",
+      "data/geo/geojson/e3_small/lgs.geojson",
+      "data/geo/geojson/e3_small/pds.geojson",
+      "data/geo/geojson/e3_small/provinces.geojson",
+      "data/geo/geojson/e4_medium/countrys.geojson",
+      "data/geo/geojson/e4_medium/districts.geojson",
+      "data/geo/geojson/e4_medium/dsds.geojson",
+      "data/geo/geojson/e4_medium/eds.geojson",
+      "data/geo/geojson/e4_medium/lgs.geojson",
+      "data/geo/geojson/e4_medium/pds.geojson",
+      "data/geo/geojson/e4_medium/provinces.geojson",
+      "data/geo/geojson/e5_large/countrys.geojson",
+      "data/geo/geojson/e5_large/districts.geojson",
+      "data/geo/geojson/e5_large/eds.geojson",
+      "data/geo/geojson/e5_large/pds.geojson",
+      "data/geo/geojson/e5_large/provinces.geojson",
+      "data/geo/geojson/original/countrys.geojson",
+      "data/geo/geojson/original/districts.geojson",
+      "data/geo/geojson/original/eds.geojson",
+      "data/geo/geojson/original/pds.geojson",
+      "data/geo/geojson/original/provinces.geojson"
+    ]
+  },
+  "licences": {
+    "ok": true,
+    "fetchedAt": "2026-11-25T22:30:29.989Z",
+    "repos": {
+      "LDFLK/datasets": {
+        "spdx": "Apache-2.0",
+        "name": "Apache License 2.0",
+        "url": "https://github.com/LDFLK/datasets/blob/main/LICENSE"
+      },
+      "nuuuwan/lanka_data_timeseries": {
+        "spdx": "MIT",
+        "name": "MIT License",
+        "url": "https://github.com/nuuuwan/lanka_data_timeseries/blob/main/LICENSE"
+      },
+      "nuuuwan/lk_census_2024": {
+        "spdx": "MIT",
+        "name": "MIT License",
+        "url": "https://github.com/nuuuwan/lk_census_2024/blob/main/LICENSE"
+      },
+      "nuuuwan/lk_census_2001": {
+        "spdx": "MIT",
+        "name": "MIT License",
+        "url": "https://github.com/nuuuwan/lk_census_2001/blob/main/LICENSE"
+      },
+      "nuuuwan/lk_admin_regions": {
+        "spdx": "MIT",
+        "name": "MIT License",
+        "url": "https://github.com/nuuuwan/lk_admin_regions/blob/main/LICENSE"
+      },
+      "nuuuwan/rivers_lk": {
+        "spdx": "MIT",
+        "name": "MIT License",
+        "url": "https://github.com/nuuuwan/rivers_lk/blob/main/LICENSE"
+      }
+    }
+  },
+  "dataGovLk": {
+    "ok": false,
+    "fetchedAt": "2026-11-25T22:30:30.911Z",
+    "error": "CERT_HAS_EXPIRED"
+  },
+  "ldflkParseDrops": {
+    "ok": true,
+    "fetchedAt": "2026-11-25T22:30:34.299Z",
+    "drops": {}
+  }
+}
