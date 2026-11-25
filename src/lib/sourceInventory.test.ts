@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   countNotPulledByReason,
   fetchSourceDetail,
+  filterEntries,
+  parseSourceView,
   findPulledEntry,
   getSourceDetail,
   groupNotPulledByReason,
@@ -11,7 +13,9 @@ import {
   type NotPulledEntry,
   type SourceDetail,
   type SourceInventorySummary,
+  type SourceView,
 } from './sourceInventory'
+import { buildUrlSearch, readUrlState } from '@/hooks/useUrlSync'
 
 const SUMMARY: SourceInventorySummary = {
   version: 1,
@@ -109,5 +113,50 @@ describe('loading a detail file', () => {
     expect(urls).toEqual(['/base/data/source-inventory/cbsl-ess.json'])
     expect(getSourceDetail('cbsl-ess')?.pulled.length).toBe(2)
     await expect(fetchSourceDetail('unknown', { fetchImpl, summary: SUMMARY })).rejects.toThrow(/unknown source/)
+  })
+})
+
+describe('filtering entries', () => {
+  // One rule: every word must match somewhere in title, explanation, upstream id, hints or series.
+  const rows = [
+    { ...np('a', 'Table 3.24 Crude Birth Rates by District', 'not-yet-reviewed'), hints: ['title names districts or provinces'] },
+    { ...np('b', 'Table 1.1 GDP', 'not-yet-reviewed'), explanation: 'Listed on the chapter page.' },
+    { ...np('c', 'Tourist arrivals', 'single-series'), upstream: { id: 'all.json cbsl / Tourism', series: ['Total Tourist Arrivals'] } },
+  ]
+  it.each<[string, string[]]>([
+    ['', ['a', 'b', 'c']],
+    ['district', ['a']],
+    ['BIRTH district', ['a']],
+    ['chapter page', ['b']],
+    ['cbsl tourism', ['c']],
+    ['district gdp', []],
+  ])('%j', (query, ids) => {
+    expect(filterEntries(rows, query).map((e) => e.id)).toEqual(ids)
+  })
+})
+
+describe('source view from the URL', () => {
+  // One rule: a known source opens (with a known section); anything else is dropped.
+  it.each<[string | null, string | null, SourceView | null]>([
+    ['cbsl-ess', null, { id: 'cbsl-ess' }],
+    ['cbsl-ess', 'not-pulled', { id: 'cbsl-ess', section: 'not-pulled' }],
+    [' data-gov-lk ', 'withheld', { id: 'data-gov-lk', section: 'withheld' }],
+    ['cbsl-ess', 'bogus', { id: 'cbsl-ess' }],
+    ['nope', 'pulled', null],
+    [null, 'pulled', null],
+  ])('%j %j', (source, section, expected) => {
+    expect(parseSourceView(source, section, SUMMARY)).toEqual(expected)
+  })
+
+  it.each<[string, string | null]>([
+    ['?tab=sources&source=nuuuwan&section=pulled', 'nuuuwan#pulled'],
+    ['?tab=sources&source=ldflk', 'ldflk#'],
+    ['?tab=map&source=ldflk', null],
+  ])('round-trips %s', (search, expected) => {
+    const url = readUrlState(search)
+    const key = url.source ? `${url.source.id}#${url.source.section ?? ''}` : null
+    expect(key).toBe(expected)
+    const written = buildUrlSearch({ dataset: null, metric: null, defaultMetric: null, year: 2020, region: null, tab: url.tab ?? 'map', norm: 'auto', source: url.source })
+    expect(written).toBe(expected ? search : '')
   })
 })

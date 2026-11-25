@@ -8,6 +8,8 @@ import { measureUnitLabel } from '@/lib/formatDataValue'
 import { formatDataTime, formatObservationPeriod, parseDataTime } from '@/lib/freshness'
 import { getParseDiagnostics } from '@/services/dataService'
 import { datasetQualityEntries } from '@/lib/qualityRegister'
+import { getSource, sourceIdForDataset } from '@/lib/sourceInventory'
+import { useAppStore } from '@/store'
 
 const MAX_OPTIONS = 180
 
@@ -67,6 +69,14 @@ export default function DatasetSummary({
   randomDisabled = false,
   onViewSource,
 }: DatasetSummaryProps) {
+  // The inventory source this dataset was pulled from (Sources tab detail view).
+  const inventorySource = active ? getSource(sourceIdForDataset(active.id) ?? '') : undefined
+  const openInventorySource = () => {
+    if (!inventorySource) return
+    const store = useAppStore.getState()
+    store.setSourceView({ id: inventorySource.id })
+    store.setCurrentTab('sources')
+  }
   const options = useMemo(() => {
     const compatible = manifest.filter((d) => compatibleWith(currentTab, d))
     const list = active ? [active, ...compatible.filter((d) => d.id !== active.id)] : compatible
@@ -200,11 +210,24 @@ export default function DatasetSummary({
           )}
           <button
             type="button"
-            onClick={onViewSource}
+            onClick={() => {
+              // The provenance view is the source list's header, not a source's detail.
+              useAppStore.getState().setSourceView(null)
+              onViewSource()
+            }}
             className="min-h-[28px] text-s font-semibold text-link underline underline-offset-[3px] hover:decoration-2"
           >
             View source and citation
           </button>
+          {inventorySource && (
+            <button
+              type="button"
+              onClick={openInventorySource}
+              className="block min-h-[28px] text-left text-s font-semibold text-link underline underline-offset-[3px] hover:decoration-2"
+            >
+              All tables from {inventorySource.name}
+            </button>
+          )}
         </div>
       )}
     </section>

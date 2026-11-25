@@ -7,21 +7,13 @@ import {
   CatalogProviderPills,
   type CatalogUpstreamProvider,
 } from '@/components/ui/CatalogProviderPills'
-import NadaArchive from './NadaArchive'
+import { SourceDetailView, SourceList } from './SourceInventory'
+import { useAppStore } from '@/store'
 import type { AppTab, DatasetManifestEntry, MeasureSpec } from '@/types'
 import { PRESENTATION_TEXT_RULES } from '@/lib/presentationText'
 import { sourceFullLabel } from '@/lib/sourceLabels'
 import { measureUnitLabel } from '@/lib/formatDataValue'
 import { formatDataTime, formatObservationPeriod, parseDataTime } from '@/lib/freshness'
-import { getPurgedDatasets } from '@/services/dataService'
-
-const LDFLK_PORTAL = 'https://ldflk.github.io/datasets/'
-const LDFLK_REPO = 'https://github.com/LDFLK/datasets'
-const LDS_PORTAL = 'https://nuuuwan.github.io/lanka_data_search/'
-const LDS_REPO = 'https://github.com/nuuuwan/lanka_data_timeseries'
-const LDS_PAPER = 'https://arxiv.org/abs/2510.04124'
-const GOV_PORTAL = 'https://data.gov.lk/'
-const CBSL_STATS = 'https://www.cbsl.gov.lk/en/statistics'
 
 interface UpstreamSource {
   name: string
@@ -152,44 +144,6 @@ function yearLabel(years: number[]): string {
   return `${years[0]}–${years[years.length - 1]}`
 }
 
-interface Catalogue {
-  name: string
-  provides: string
-  licence: { label: string; href?: string }
-  links: Array<{ label: string; href: string }>
-}
-
-const CATALOGUES: Catalogue[] = [
-  {
-    name: 'Lanka Data Foundation (LDFLK)',
-    provides: 'Open datasets and documentation from the Lanka Data Foundation catalog.',
-    licence: { label: 'Apache-2.0', href: 'https://github.com/LDFLK/datasets/blob/main/LICENSE' },
-    links: [
-      { label: 'Browse datasets', href: LDFLK_PORTAL },
-      { label: 'Contribute on GitHub', href: LDFLK_REPO },
-    ],
-  },
-  {
-    name: 'Lanka Data Search (LDS)',
-    provides: "Search and discovery over nuuuwan's consolidated Lankan data timeseries.",
-    licence: { label: 'See the repository', href: LDS_REPO },
-    links: [
-      { label: 'Open Lanka Data Search', href: LDS_PORTAL },
-      { label: 'nuuuwan/lanka_data_timeseries', href: LDS_REPO },
-      { label: 'Pipeline paper, arXiv:2510.04124', href: LDS_PAPER },
-    ],
-  },
-  {
-    name: 'Sri Lanka Open Data (data.gov.lk) and CBSL',
-    provides: 'District and provincial census, labour, poverty and crime tables curated from the national open-data portal and CBSL. (sldpi.lk is not a live host; data.gov.lk is the national portal.)',
-    licence: { label: 'Not specified by the publisher; cited as the source' },
-    links: [
-      { label: 'Browse data.gov.lk', href: GOV_PORTAL },
-      { label: 'CBSL statistics', href: CBSL_STATS },
-    ],
-  },
-]
-
 function ExternalLink({ href, children, className = '' }: { href: string; children: ReactNode; className?: string }) {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer" className={`font-semibold text-link underline hover:decoration-2 ${className}`}>
@@ -306,36 +260,9 @@ function ActiveDatasetSource({ dataset, measure, agencyName, onOpenTab }: {
   )
 }
 
-/**
- * Datasets the reviewed data-quality register removed from the catalog
- * (src/data/data-quality.json): listed with the reason, so nothing disappears
- * silently.
- */
-function PurgedDatasets({ manifestSize }: { manifestSize: number }) {
-  // Re-read when the catalog changes size (a sync rebuilds the purge list).
-  const purged = useMemo(() => getPurgedDatasets(), [manifestSize]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (purged.length === 0) return null
-  return (
-    <section aria-labelledby="purged-heading" data-testid="purged-datasets" className="mt-8">
-      <h2 id="purged-heading" className="font-semi text-l font-bold text-ink">Removed from the catalog</h2>
-      <p className="mt-1 max-w-[72ch] text-s text-ink-2">
-        These upstream datasets have nothing usable in them, so they are not offered for mapping or plotting.
-      </p>
-      <ul className="mt-2 divide-y divide-rule border-y border-rule text-s text-ink-2">
-        {purged.map((p) => (
-          <li key={`${p.datasetId}-${p.metric ?? ''}`} className="py-1.5">
-            <span className="font-semibold text-ink">{p.name}</span>
-            {p.metric ? <span>, {p.metric}</span> : null}
-            <span> · {p.evidence}</span>
-            <span className="block text-ink-3">{p.datasetId}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
 export default function SourcesContent({ datasetManifest, activeDataset, measure, onSelectDataset, onOpenTab }: SourcesContentProps) {
+  // The open source (URL `?tab=sources&source=`); null shows the source list.
+  const sourceView = useAppStore((s) => s.sourceView)
   const activeAgency = useMemo(
     () => (activeDataset ? UPSTREAM_SOURCES.find((agency) => datasetsForAgency([activeDataset], agency).length > 0) ?? null : null),
     [activeDataset],
@@ -347,6 +274,9 @@ export default function SourcesContent({ datasetManifest, activeDataset, measure
     if (activeAgency) setExpanded(activeAgency.name)
     topRef.current?.scrollTo({ top: 0 })
   }, [activeAgency])
+  useEffect(() => {
+    if (!sourceView?.section) topRef.current?.scrollTo({ top: 0 })
+  }, [sourceView?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const connectedByAgency = useMemo(() => {
     const map = new Map<string, DatasetManifestEntry[]>()
@@ -362,48 +292,21 @@ export default function SourcesContent({ datasetManifest, activeDataset, measure
   return (
     <div ref={topRef} className="h-full min-h-0 overflow-y-auto overscroll-contain px-3 py-4 text-ink sm:px-6">
       <div className="mx-auto max-w-[72rem]">
+        {sourceView ? (
+          <SourceDetailView
+            sourceId={sourceView.id}
+            section={sourceView.section}
+            datasetManifest={datasetManifest}
+            activeDatasetId={activeDataset?.id ?? null}
+            onOpenTab={onOpenTab}
+          />
+        ) : (
+        <>
         {activeDataset && (
           <ActiveDatasetSource dataset={activeDataset} measure={measure} agencyName={activeAgency?.name ?? null} onOpenTab={onOpenTab} />
         )}
 
-        <section aria-labelledby="catalogues-heading" className="mt-8">
-          <h2 id="catalogues-heading" className="font-semi text-l font-bold text-ink">Data sources</h2>
-          <p className="mt-1 max-w-[72ch] text-m text-ink-2">
-            Lanka Mapper joins an open catalog from the{' '}
-            <strong className="font-semibold text-ink">Lanka Data Foundation (LDFLK)</strong> with live series from{' '}
-            <strong className="font-semibold text-ink">Lanka Data Search (LDS)</strong>, built on nuuuwan&apos;s timeseries
-            work, plus a <strong className="font-semibold text-ink">curated layer</strong> of district and provincial tables
-            from <strong className="font-semibold text-ink">data.gov.lk</strong> and the Central Bank.
-          </p>
-          <div className="mt-3 overflow-x-auto rounded border border-rule bg-surface">
-            <table data-testid="catalogue-table" className="w-full min-w-[40rem] border-collapse text-left text-s">
-              <thead>
-                <tr className="border-b border-ink bg-fill">
-                  <th scope="col" className="label px-3 py-1.5">Source</th>
-                  <th scope="col" className="label px-3 py-1.5">What it provides</th>
-                  <th scope="col" className="label px-3 py-1.5">Licence</th>
-                  <th scope="col" className="label px-3 py-1.5">Links</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-rule align-top">
-                {CATALOGUES.map((c) => (
-                  <tr key={c.name}>
-                    <th scope="row" className="w-[13rem] px-3 py-2 font-semibold text-ink">{c.name}</th>
-                    <td className="px-3 py-2 text-ink-2">{c.provides}</td>
-                    <td className="w-[11rem] px-3 py-2 text-ink-2">
-                      {c.licence.href ? <ExternalLink href={c.licence.href}>{c.licence.label}</ExternalLink> : c.licence.label}
-                    </td>
-                    <td className="w-[15rem] px-3 py-2">
-                      <ul className="space-y-0.5">
-                        {c.links.map((l) => <li key={l.href}><ExternalLink href={l.href}>{l.label}</ExternalLink></li>)}
-                      </ul>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <SourceList />
 
         <section aria-labelledby="adjustments-heading" className="mt-8">
           <h2 id="adjustments-heading" className="font-semi text-l font-bold text-ink">Presentation adjustments</h2>
@@ -537,13 +440,11 @@ export default function SourcesContent({ datasetManifest, activeDataset, measure
           </ul>
         </section>
 
-        <PurgedDatasets manifestSize={datasetManifest.length} />
-
-        <NadaArchive />
-
         <p className="mt-8 text-s text-ink-3">
-          Agency and catalog links open the publisher&apos;s site in a new tab.
+          Agency and catalog links open the publisher&apos;s site in a new tab. The DCS National Data Archive is listed under its source above.
         </p>
+        </>
+        )}
       </div>
     </div>
   )

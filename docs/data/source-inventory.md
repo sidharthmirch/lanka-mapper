@@ -6,7 +6,7 @@ The Sources tab will let a reader open a source and see three lists:
 2. **Withheld or flagged**: tables we pulled that the data-quality register purges, withholds, flags or notes, and rows the parser drops.
 3. **Not pulled**: tables that exist upstream but are not in the app, each with a reason.
 
-This page covers the data layer behind those lists. The UI is planned at the end and is not built yet.
+This page covers the data layer behind those lists and, at the end, the Sources tab view built on it (`src/components/tabs/SourceInventory.tsx`).
 
 ## Files
 

@@ -19,7 +19,7 @@
       "name": "Lanka Data Search time series (nuuuwan/lanka_data_timeseries)",
       "publisher": "Nuwan I. Senaratna (nuuuwan); series scraped from CBSL, the World Bank, ADB, IMF, the Department of Motor Traffic and SLTDA",
       "homepage": "https://github.com/nuuuwan/lanka_data_timeseries",
-      "licence": { "label": "Not stated in the repository", "basis": "GitHub license API, see upstream listing" },
+      "licence": { "label": "MIT", "url": "https://github.com/nuuuwan/lanka_data_timeseries/blob/main/LICENSE", "basis": "LICENSE file in the repository (GitHub license API, 2026-11-25)" },
       "fetch": {
         "method": "The pipeline snapshots all.json daily. The catalogue groups its series into datasets: one per region group (a category whose sub-series name districts or provinces) and one per national category and measure.",
         "upstream": ["https://raw.githubusercontent.com/nuuuwan/lanka_data_timeseries/data/all.json"],

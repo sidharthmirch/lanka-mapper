@@ -293,6 +293,36 @@ export function countNotPulledByReason(entries: readonly NotPulledEntry[]): Part
   return Object.fromEntries(REASON_ORDER.filter((r) => out[r]).map((r) => [r, out[r]])) as Partial<Record<InventoryReason, number>>
 }
 
+/** Case-insensitive match on title, explanation, upstream id and hints; every word must match. */
+export function filterEntries<T extends { title: string; explanation?: string; upstream?: UpstreamRef; hints?: string[] }>(entries: readonly T[], query: string): T[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return [...entries]
+  return entries.filter((e) => {
+    const hay = [e.title, e.explanation ?? '', e.upstream?.id ?? '', ...(e.hints ?? []), ...(e.upstream?.series ?? [])].join(' ').toLowerCase()
+    return words.every((w) => hay.includes(w))
+  })
+}
+
+// ---------------------------------------------------------------------------
+// The open source in the Sources tab (URL `?tab=sources&source=&section=`)
+// ---------------------------------------------------------------------------
+
+export const SOURCE_SECTIONS = ['pulled', 'withheld', 'not-pulled'] as const
+export type SourceSection = (typeof SOURCE_SECTIONS)[number]
+
+export interface SourceView {
+  id: string
+  section?: SourceSection
+}
+
+/** Read `source` / `section` URL values; an unknown source gives null, an unknown section is dropped. */
+export function parseSourceView(source: string | null | undefined, section: string | null | undefined, summary: SourceInventorySummary = SUMMARY): SourceView | null {
+  const id = source?.trim()
+  if (!id || !getSource(id, summary)) return null
+  const s = SOURCE_SECTIONS.find((x) => x === section?.trim())
+  return s ? { id, section: s } : { id }
+}
+
 // ---------------------------------------------------------------------------
 // Loading a detail file
 // ---------------------------------------------------------------------------

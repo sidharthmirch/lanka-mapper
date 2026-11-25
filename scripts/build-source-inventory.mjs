@@ -63,6 +63,8 @@ const readJsonIf = (rel) => (fs.existsSync(abs(rel)) ? readJson(rel) : null)
 const pretty = (value) => `${JSON.stringify(value, null, 2)}\n`
 const shortHash = (text) => crypto.createHash('sha256').update(text).digest('hex').slice(0, 16)
 const fileHash = (rel) => shortHash(fs.readFileSync(abs(rel)).toString('utf8').replace(/\r\n/g, '\n'))
+/** Grouped counts in generated prose ("4,346"), as the app formats counts. */
+const fmt = (n) => Number(n).toLocaleString('en-US')
 const byTitle = (a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id)
 
 // The TS module imports the summary it describes; give it one on a first build.
@@ -267,7 +269,7 @@ function buildLdflk() {
   return {
     pulled, withheld, notPulled,
     upstreamListing: tree.truncated ? 'partial' : 'complete',
-    listingNote: `The full git tree of LDFLK/datasets@main (${blobs.length} files, not truncated) is snapshotted daily. Every data/statistics/<year>/<path>/data.json is in the catalogue (${paths.length} files merged into ${ldflk.length} datasets across years and renames); the not-pulled list is every other data file. ${infra} repository files outside data/ (website, scripts, workflows) and metadata/hierarchy files are not tables and are not listed.${dropsNote}`,
+    listingNote: `The full git tree of LDFLK/datasets@main (${fmt(blobs.length)} files, not truncated) is snapshotted daily. Every data/statistics/<year>/<path>/data.json is in the catalogue (${paths.length} files merged into ${ldflk.length} datasets across years and renames); the not-pulled list is every other data file. ${infra} repository files outside data/ (website, scripts, workflows) and metadata/hierarchy files are not tables and are not listed.${dropsNote}`,
     listingAsOf: snapshotManifest['ldflk-tree.json']?.upstreamCommittedAt ?? null,
   }
 }
@@ -392,7 +394,7 @@ function buildNuuuwan() {
   return {
     pulled, withheld, notPulled,
     upstreamListing: sameCommit || droppedCount === 0 ? 'complete' : 'partial',
-    listingNote: `all.json is the repository's complete series index (${counts + droppedCount} rows at commit ${String(manifestEntry?.upstreamCommit).slice(0, 7)}). Not pulled = rows the catalogue grouping leaves out (rule named per entry)${sameCommit ? ` plus the ${droppedCount} rows the snapshot drops for having no usable point (listed from the upstream file at the same commit)` : droppedCount ? `; the ${droppedCount} rows the snapshot drops for having no usable point are counted but not listed until npm run build:sources -- --refresh-upstream is run` : ''}.`,
+    listingNote: `all.json is the repository's complete series index (${fmt(counts + droppedCount)} rows at commit ${String(manifestEntry?.upstreamCommit).slice(0, 7)}). Not pulled = rows the catalogue grouping leaves out (rule named per entry)${sameCommit ? ` plus the ${droppedCount} rows the snapshot drops for having no usable point (listed from the upstream file at the same commit)` : droppedCount ? `; the ${droppedCount} rows the snapshot drops for having no usable point are counted but not listed until npm run build:sources -- --refresh-upstream is run` : ''}.`,
     listingAsOf: manifestEntry?.upstreamCommittedAt ?? null,
   }
 }
@@ -431,7 +433,7 @@ function buildDataGovLk() {
   if (ckan) {
     const used = new Set(localManifest.map((m) => m.citationUrl?.match(/data\.gov\.lk\/dataset\/([^/?#]+)/)?.[1]).filter(Boolean))
     for (const name of ckan.packages.filter((p) => !used.has(p))) {
-      notPulled.push({ id: name, title: name.replace(/-/g, ' '), upstream: { repo: 'data.gov.lk', id: name, url: `https://data.gov.lk/dataset/${name}` }, reason: 'not-yet-reviewed', explanation: 'Listed in the data.gov.lk catalogue; nobody has decided whether to pull it.', ...(/district|province/i.test(name) ? { hints: ['names districts or provinces'] } : {}) })
+      notPulled.push({ id: name, title: name.replace(/-/g, ' '), upstream: { repo: 'data.gov.lk', id: name, url: `https://data.gov.lk/dataset/${name}` }, reason: 'not-yet-reviewed', explanation: 'Listed in the data.gov.lk catalogue.', ...(/district|province/i.test(name) ? { hints: ['names districts or provinces'] } : {}) })
     }
   }
   const error = listings.dataGovLk?.error
@@ -488,7 +490,7 @@ function buildCbslEss() {
           reason: 'not-yet-reviewed',
           explanation: newerOfPulled
             ? `The ${ess.edition} edition of a table we pulled from the 2025 edition (poverty by district); not re-pulled yet.`
-            : 'Listed on the CBSL ESS chapter page; nobody has decided whether to pull it.',
+            : 'Listed on the CBSL ESS chapter page.',
           ...(regional ? { hints: ['title names districts or provinces'] } : {}),
         })
       }
@@ -523,7 +525,7 @@ function buildCensus() {
         title: `Census ${label}: ${tableName}`,
         upstream: { repo: l.repo, id: `data/${t.folder}`, url: `https://github.com/${l.repo}/tree/${l.sha}/data/${encodeURI(t.folder)}` },
         reason: 'not-yet-reviewed',
-        explanation: 'Published in the structured census repository; nobody has decided whether to pull it.',
+        explanation: 'Published in the structured census repository.',
         ...(/district|province/i.test(t.folder) || gnd ? { hints: [/district|province/i.test(t.folder) ? 'names districts or provinces' : 'has GND-level files (district values derivable)'] } : {}),
       })
     }
