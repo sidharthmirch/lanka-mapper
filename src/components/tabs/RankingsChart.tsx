@@ -14,6 +14,8 @@ interface RankingsChartProps {
   measure: MeasureSpec
   selected: string | null
   onSelect: (name: string) => void
+  /** Start collapsed (phones): the list opens on demand instead of covering the map. */
+  defaultCollapsed?: boolean
   /** Ease value text and bar width between playback frames. */
   playbackActive?: boolean
   animationDurationMs?: number
@@ -94,10 +96,11 @@ export default function RankingsChart({
   measure,
   selected,
   onSelect,
+  defaultCollapsed = false,
   playbackActive = false,
   animationDurationMs = 400,
 }: RankingsChartProps) {
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(defaultCollapsed)
   const [autoCollapsed, setAutoCollapsed] = useState(false)
   const [manualExpandOverride, setManualExpandOverride] = useState(false)
   const rootRef = useRef<HTMLDivElement | null>(null)

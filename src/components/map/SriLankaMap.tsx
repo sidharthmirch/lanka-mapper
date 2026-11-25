@@ -12,6 +12,7 @@ import { DEFAULT_ACCENT_ID, getAccentPreset } from '@/lib/uiThemePresets'
 import { PROVINCE_TO_DISTRICTS } from '@/lib/mapInterpolation'
 import { DISTRICT_TO_PROVINCE } from '@/lib/regionNames'
 import type { RegionModel } from '@/lib/regionModel'
+import { classColor, classOf } from '@/lib/colorClasses'
 import {
   calculateMapSafeInsets,
   type MapSafeViewport,
@@ -48,6 +49,8 @@ interface SriLankaMapProps {
   year: number
   /** Regions pinned for comparison: dashed accent outline. */
   comparisonRegions: string[]
+  /** Quantile class lower bounds; null shades linearly between min and max. */
+  colorBreaks: number[] | null
   /** Shell layout (sidebar) — toggling must trigger Leaflet size invalidation. */
   sidebarOpen: boolean
   /** Theme accent (Leaflet stroke/fill cannot use CSS variables reliably). */
@@ -92,8 +95,9 @@ const SRI_LANKA_BOUNDS: L.LatLngBoundsExpression = [[0.5, 71.5], [15.5, 90]]
 const SRI_LANKA_FIT_BOUNDS: L.LatLngBoundsExpression = [[5.88, 79.52], [9.98, 82.02]]
 const PUBLIC_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 
-function getColorForValue(value: number, scale: ColorScale): string {
+function getColorForValue(value: number, scale: ColorScale, breaks: number[] | null = null): string {
   const { min, max, colors } = scale
+  if (breaks && breaks.length > 0) return classColor(classOf(value, breaks), breaks.length + 1, colors)
   if (max === min) return colors[0]
 
   // Clamp to [0, 1] so values outside the current scale (e.g. a stale scale
@@ -263,8 +267,11 @@ function measureOverlays(container: HTMLElement): MapSafeViewport['measured'] {
     ...(rankings ? { rankings: Math.max(0, rankings.right - box.left - MAP_EDGE_PX + OVERLAY_GAP) } : {}),
     right: selection ? Math.max(0, box.right - selection.left - MAP_EDGE_PX + OVERLAY_GAP) : 0,
     // Above the island: the legend on narrow canvases, and on handsets the
-    // selection readout too (there it stacks over the sea, not beside it).
-    ...topInset([legend && box.width < 900 ? legend : null, selection && box.width < 768 ? selection : null], box),
+    // rankings card (there it sits over the north, not beside the island).
+    // The phone selection readout docks inside the timeline band below.
+    // "Handset" follows the window, as the overlays' own breakpoints do; the
+    // map itself is narrower than 768px on a tablet with the inspector open.
+    ...topInset([legend && box.width < 900 ? legend : null, rankings && window.innerWidth < 768 ? rankings : null], box),
     ...(timeline ? { timeline: Math.max(0, box.bottom - timeline.top - MAP_EDGE_PX + OVERLAY_GAP) } : {}),
   }
 }
@@ -395,6 +402,7 @@ export default function SriLankaMap({
   model,
   year,
   comparisonRegions,
+  colorBreaks,
   sidebarOpen,
   accentColor: accentColorProp,
   mapPlaybackActive = false,
@@ -724,7 +732,7 @@ export default function SriLankaMap({
       }
 
       return {
-        fillColor: getColorForValue(value, rampScale),
+        fillColor: getColorForValue(value, rampScale, colorBreaks),
         fillOpacity: isSelected ? 0.94 : 0.84,
         color: sepStroke,
         weight: baseWeight,
@@ -732,7 +740,7 @@ export default function SriLankaMap({
         ...emphasis,
       }
     }
-  }, [accentColor, rampScale, districtDataMap, provinceDataMap, renderLevel, isDarkMode, selectedDistrict, selectedProvince, showChoropleth, comparisonRegions])
+  }, [accentColor, rampScale, districtDataMap, provinceDataMap, renderLevel, isDarkMode, selectedDistrict, selectedProvince, showChoropleth, comparisonRegions, colorBreaks])
 
   const clearTooltip = () => {
     centroidHoverRef.current = null
@@ -887,7 +895,7 @@ export default function SriLankaMap({
         preferCanvas
         /* Half-step zoom + a less twitchy wheel make zooming feel continuous
            rather than snapping a full level per notch. */
-        zoomSnap={0.5}
+        zoomSnap={0.25}
         zoomDelta={0.5}
         wheelPxPerZoomLevel={140}
         wheelDebounceTime={30}
@@ -945,7 +953,7 @@ export default function SriLankaMap({
               pathOptions={{
                 color: isSelected ? accentColor : '#fdfbf6',
                 weight: isSelected ? 3 : 1.5,
-                fillColor: getColorForValue(value, rampScale),
+                fillColor: getColorForValue(value, rampScale, colorBreaks),
                 fillOpacity: 0.85,
               }}
               eventHandlers={{

@@ -51,7 +51,9 @@ export function calculateMapSafeInsets(
   const timeline = viewport.timelineVisible
     ? measured.timeline ?? Math.min(viewport.mode === 'mobile' ? 220 : 154, Math.round(viewport.height * (viewport.mode === 'mobile' ? 0.36 : 0.24)))
     : 0
-  const rail = viewport.railVisible ? 72 : 0
+  // On handsets the collapsed rail floats over the sea beside the island's
+  // narrow north; reserving its width down the whole canvas shrank the island.
+  const rail = viewport.railVisible && viewport.mode !== 'mobile' ? 72 : 0
   const ranking = viewport.rankingsVisible && viewport.mode !== 'mobile'
     ? measured.rankings ?? Math.min(336, Math.round(viewport.width * 0.28))
     : 0

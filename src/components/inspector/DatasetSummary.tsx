@@ -174,9 +174,9 @@ export default function DatasetSummary({
           </p>
           {(latest || fetched) && (
             <p className="text-[var(--ink-3)]">
-              {latest ? <>Latest observation <span className="num">{latest}</span></> : null}
+              {latest ? <>Latest observation <span className="date">{latest}</span></> : null}
               {latest && fetched ? ' · ' : null}
-              {fetched ? <>fetched <span className="num">{formatDataTime(fetched, false)}</span></> : null}
+              {fetched ? <>fetched <span className="date">{formatDataTime(fetched, false)}</span></> : null}
             </p>
           )}
           {diagnostics && (diagnostics.totals.length > 0 || diagnostics.dropped.length > 0) && (

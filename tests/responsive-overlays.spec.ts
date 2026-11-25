@@ -195,6 +195,17 @@ test('every supported viewport has a fully usable, non-overflowing map canvas', 
 test.describe('coarse-pointer inspector ergonomics', () => {
   test.use({ hasTouch: true })
 
+  test('phone first load moves no focus and shows no tooltip', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openTimeMapDataset(page, '&region=Colombo')
+    await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible()
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Expand sidebar' })).not.toBeFocused()
+    // The phone readout docks in the timeline band, below the fitted island.
+    const band = await page.locator('[data-map-overlay-role="timeline"]').evaluate((el) => el.contains(document.querySelector('[data-map-overlay-role="selection"]')))
+    expect(band).toBe(true)
+  })
+
   test('uses a map-preserving bottom sheet with focus restoration and 44px hit targets', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')
@@ -220,7 +231,7 @@ test.describe('coarse-pointer inspector ergonomics', () => {
     const targets = await page.evaluate(() => ['[aria-label="Expand sidebar"]', '[aria-label="Random dataset"]', '[aria-label="Region shading"]', '[data-map-overlay-role="recenter"]'].map((selector) => {
       const element = document.querySelector<HTMLElement>(selector)
       const target = selector === '[aria-label="Region shading"]'
-        ? element?.closest<HTMLElement>('.MuiSwitch-root') ?? element
+        ? element?.closest<HTMLElement>('[data-touch-target]') ?? element
         : element
       const rect = target?.getBoundingClientRect()
       return { selector, width: rect?.width ?? 0, height: rect?.height ?? 0 }
@@ -279,7 +290,9 @@ test.describe('coarse-pointer inspector ergonomics', () => {
         .map((element) => {
           // MUI renders proxies (native select input, switch input, slider input,
           // autocomplete input); measure the control root the finger lands on.
-          const surface = element.closest<HTMLElement>('.MuiInputBase-root, .MuiSwitch-root, .MuiSlider-root') ?? element
+          const surface = element.closest<HTMLElement>('[data-touch-target]')
+            ?? element.closest<HTMLElement>('.MuiInputBase-root, .MuiSwitch-root, .MuiSlider-root')
+            ?? element
           const rect = surface.getBoundingClientRect()
           return { name: element.getAttribute('aria-label') || element.textContent?.trim().slice(0, 40), width: rect.width, height: rect.height }
         }), target.selector)

@@ -55,10 +55,10 @@ function JobRow({ job }: { job: PipelineJobStatus }) {
       </div>
       <p className="mt-0.5 pl-[15px] text-[11.5px] leading-snug text-[var(--ink-2)]">
         {isCeb
-          ? data ? <>Latest reading <span className="num">{formatDataTime(data)}</span> SLT</> : 'No reading time'
-          : snapshot ? <>Snapshot <span className="num">{formatDataTime(snapshot)}</span></> : 'No successful snapshot'}
+          ? data ? <>Latest reading <span className="date">{formatDataTime(data)}</span> SLT</> : 'No reading time'
+          : snapshot ? <>Snapshot <span className="date">{formatDataTime(snapshot)}</span></> : 'No successful snapshot'}
         {freshness.ageMs !== null && freshness.state !== 'current' ? ` (${formatAge(freshness.ageMs)} old)` : ''}
-        {!isCeb && data ? <> · upstream changed <span className="num">{formatDataTime(data, false)}</span></> : null}
+        {!isCeb && data ? <> · upstream changed <span className="date">{formatDataTime(data, false)}</span></> : null}
       </p>
       {job.message && <p className="mt-0.5 pl-[15px] text-[11.5px] leading-snug text-[var(--amber)]">{job.message}</p>}
     </li>
@@ -105,7 +105,7 @@ export default function CatalogHealthMenu({ counts, lastSync, loading, onSync }:
           </>
         )}
         {catalogSnapshot && (
-          <span className="hidden text-[11.5px] text-[var(--ink-3)] xl:inline">· as of <span className="num">{formatDataDay(catalogSnapshot)}</span></span>
+          <span className="hidden text-[11.5px] text-[var(--ink-3)] xl:inline">· as of <span className="date">{formatDataDay(catalogSnapshot)}</span></span>
         )}
       </button>
       <Popover
@@ -124,8 +124,8 @@ export default function CatalogHealthMenu({ counts, lastSync, loading, onSync }:
           </p>
           <p className="mt-1 text-[12px] leading-snug text-[var(--ink-2)]">
             {catalogSnapshot
-              ? <>Snapshot as of <span className="num">{formatDataTime(catalogSnapshot)}</span>{loadedAt ? <>, loaded here at <span className="num">{loadedAt}</span></> : null}.</>
-              : loadedAt ? <>Loaded in this browser at <span className="num">{loadedAt}</span>.</> : 'Not loaded yet.'}
+              ? <>Snapshot as of <span className="date">{formatDataTime(catalogSnapshot)}</span>{loadedAt ? <>, loaded here at <span className="date">{loadedAt}</span></> : null}.</>
+              : loadedAt ? <>Loaded in this browser at <span className="date">{loadedAt}</span>.</> : 'Not loaded yet.'}
           </p>
           <button
             type="button"

@@ -140,8 +140,9 @@ describe('derived readouts', () => {
     [formatRank(22, 25), '22nd of 25'],
     [formatShare(0.114), '11.4%'],
     [formatShare(0.0004), '0.04%'],
-    [formatRelativeChange(0.026), '+2.6%'],
-    [formatRelativeChange(-0.5), `${MINUS}50.0%`],
+    [formatRelativeChange(0.02197), '+2.20%'],
+    [formatRelativeChange(1.85), '+185%'],
+    [formatRelativeChange(-0.5), `${MINUS}50.00%`],
   ])('%s', (actual, expected) => {
     expect(actual).toBe(expected)
   })

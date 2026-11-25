@@ -39,6 +39,7 @@ import {
 import { formatRank, formatValue } from '@/lib/formatDataValue'
 import type { MapViewportPlacement } from '@/lib/mapViewport'
 import { useActiveDataset, useActiveMeasure, useRegionModel } from '@/hooks/useAnalysis'
+import { resolveClassing } from '@/lib/colorClasses'
 import { readUrlState, useUrlSync } from '@/hooks/useUrlSync'
 
 const SriLankaMap = dynamic(() => import('@/components/map/SriLankaMap'), {
@@ -124,6 +125,7 @@ export default function HomePage() {
     accentPresetId,
     accentTone,
     gradientPresetId,
+    colorScaleMode,
   } = useAppStore(
     useShallow((s) => ({
       sidebarOpen: s.sidebarOpen,
@@ -163,6 +165,7 @@ export default function HomePage() {
       accentPresetId: s.accentPresetId,
       accentTone: s.accentTone,
       gradientPresetId: s.gradientPresetId,
+      colorScaleMode: s.colorScaleMode,
     })),
   )
 
@@ -200,6 +203,8 @@ export default function HomePage() {
   const [rankingsHidden, setRankingsHidden] = useState(false)
   const [mapViewportPlacement, setMapViewportPlacement] = useState<MapViewportPlacement>('auto')
   const [mapPlaybackActive, setMapPlaybackActive] = useState(false)
+  /** Bumped when the map's readout opens the inspector, so focus moves into it. */
+  const [inspectorOpenRequest, setInspectorOpenRequest] = useState(0)
   const [mapPlaybackSpeed, setMapPlaybackSpeed] = useState<MapPlaybackSpeed>(1)
   const [mapPlaybackLoop, setMapPlaybackLoop] = useState(false)
   const [playbackLinearYear, setPlaybackLinearYear] = useState<number | null>(null)
@@ -245,6 +250,10 @@ export default function HomePage() {
     && Object.keys(seriesData).length > 0,
   )
 
+  const classing = useMemo(
+    () => resolveClassing(regionModel?.domain ?? [], colorScaleMode, colorScale.colors.length),
+    [regionModel?.domain, colorScaleMode, colorScale.colors.length],
+  )
   const noDataCount = regionModel ? Math.max(0, regionModel.expectedCount - regionModel.count) : 0
   const selectedRow = selectedRegionName && regionModel ? regionModel.byName.get(selectedRegionName.toLowerCase()) ?? null : null
   // The profile lives in the inspector; on the map a compact readout appears
@@ -483,6 +492,82 @@ export default function HomePage() {
 
   const mapHasRegions = Boolean(data && data.length > 0 && regionModel)
 
+  const openProfile = () => {
+    setInspectorOpenRequest((n) => n + 1)
+    if (!sidebarOpen) toggleSidebar()
+  }
+
+  const selectionReadout = selectedRegionName ? (
+    <div
+      data-map-overlay-role="selection"
+      role="status"
+      aria-live="polite"
+      className={`pointer-events-auto rounded-md border border-[var(--accent)] bg-[var(--surface)] shadow-[var(--shadow-md)] ${
+        isMobileLayout ? 'flex items-center gap-2 py-1 pl-3 pr-1' : 'w-full min-w-[12rem] px-3 py-2'
+      }`}
+    >
+      {isMobileLayout ? (
+        <>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline gap-2">
+              <span className="truncate text-[13.5px] font-semibold text-[var(--ink)]">{selectedRegionName}</span>
+              {selectedRow && regionModel && (
+                <span className="num shrink-0 text-[12px] text-[var(--ink-2)]">{formatRank(selectedRow.rank, regionModel.count)}</span>
+              )}
+            </div>
+            <div className="num text-[13px] font-bold text-[var(--accent)]">
+              {selectedRow ? formatValue(selectedRow.value, measure, 'tooltip', { domain: regionModel?.domain }) : `No data for ${currentYear}`}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={openProfile}
+            className="min-h-[36px] shrink-0 rounded-md border border-[var(--border-2)] px-2.5 text-[12px] font-semibold text-[var(--ink)]"
+          >
+            Profile
+          </button>
+          <button
+            type="button"
+            onClick={() => selectRegion(null)}
+            aria-label={`Clear selection: ${selectedRegionName}`}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[var(--ink-3)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+          >
+            <CloseIcon sx={{ fontSize: 16 }} />
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="truncate text-[13.5px] font-semibold text-[var(--ink)]">{selectedRegionName}</div>
+              <div className="num mt-0.5 text-[14px] font-bold text-[var(--accent)]">
+                {selectedRow ? formatValue(selectedRow.value, measure, 'tooltip', { domain: regionModel?.domain }) : `No data for ${currentYear}`}
+              </div>
+              {selectedRow && regionModel && (
+                <div className="num text-[11.5px] text-[var(--ink-2)]">{formatRank(selectedRow.rank, regionModel.count)} · {currentYear}</div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => selectRegion(null)}
+              aria-label={`Clear selection: ${selectedRegionName}`}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--ink-3)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+            >
+              <CloseIcon sx={{ fontSize: 15 }} />
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={openProfile}
+            className="mt-1.5 min-h-[28px] text-[12px] font-semibold text-[var(--accent)] underline underline-offset-[3px]"
+          >
+            Open profile
+          </button>
+        </>
+      )}
+    </div>
+  ) : null
+
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
@@ -524,7 +609,7 @@ export default function HomePage() {
                 aria-busy={loading}
                 style={{
                   '--map-rail-clearance': isMobileLayout && !sidebarOpen ? '3.8rem' : '0px',
-                  '--map-timeline-clearance': activeDataset ? (isMobileLayout ? '13rem' : '8.5rem') : '0px',
+                  '--map-timeline-clearance': activeDataset ? (isMobileLayout ? (showSelectionChip ? '8.75rem' : '5.5rem') : '8.5rem') : '0px',
                 } as CSSProperties}
               >
                 {currentTab === 'map' && (
@@ -550,6 +635,7 @@ export default function HomePage() {
                       model={regionModel}
                       year={currentYear}
                       comparisonRegions={comparisonRegions}
+                      colorBreaks={classing.mode === 'quantile' ? classing.breaks : null}
                       sidebarOpen={sidebarOpen}
                       accentColor={getAccentUiPalette(accentPresetId, accentTone, isDarkMode).main}
                       mapPlaybackActive={mapPlaybackActive}
@@ -574,7 +660,21 @@ export default function HomePage() {
                       </Box>
                     )}
 
-                    {mapHasRegions && regionModel && !rankingsHidden && (
+                    {mapHasRegions && regionModel && !rankingsHidden && isMobileLayout && (
+                      <div data-map-overlay-role="rankings" className="absolute left-3 top-3 w-[min(248px,calc(100%-5rem))]">
+                        <RankingsChart
+                          defaultCollapsed
+                          model={regionModel}
+                          measure={measure}
+                          selected={selectedRegionName}
+                          onSelect={selectRegion}
+                          playbackActive={mapPlaybackActive}
+                          animationDurationMs={mapPlaybackFrameMs}
+                        />
+                      </div>
+                    )}
+
+                    {mapHasRegions && regionModel && !rankingsHidden && !isMobileLayout && (
                       <FloatingPanel
                         label="Top Regions"
                         onClose={() => setRankingsHidden(true)}
@@ -604,7 +704,7 @@ export default function HomePage() {
                       </button>
                     )}
 
-                    <div className="pointer-events-none absolute right-[calc(var(--map-rail-clearance)+0.75rem)] top-3 z-[var(--layer-map-overlay)] max-md:top-[5.75rem] flex max-w-[min(18rem,calc(100%-1.5rem))] flex-col items-end gap-2">
+                    <div className="pointer-events-none absolute right-[calc(var(--map-rail-clearance)+0.75rem)] top-3 z-[var(--layer-map-overlay)] flex max-w-[min(18rem,calc(100%-1.5rem))] flex-col items-end gap-2">
                       {mapHasRegions && showChoropleth && (
                         <MapColorLegend
                           colorScale={colorScale}
@@ -612,45 +712,13 @@ export default function HomePage() {
                           domain={regionModel?.domain ?? []}
                           metricLabel={availableMetrics.length > 1 ? selectedMetric : null}
                           noDataCount={noDataCount}
+                          classing={classing}
+                          ramp={isDarkMode ? colorScale.colors : [...colorScale.colors].reverse()}
                           animateValues={mapPlaybackActive}
                           animationDurationMs={mapPlaybackFrameMs}
                         />
                       )}
-                      {showSelectionChip && selectedRegionName && (
-                        <div
-                          data-map-overlay-role="selection"
-                          role="status"
-                          aria-live="polite"
-                          className="pointer-events-auto w-full min-w-[12rem] rounded-md border border-[var(--accent)] bg-[var(--surface)] px-3 py-2 shadow-[var(--shadow-md)]"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="truncate text-[13.5px] font-semibold text-[var(--ink)]">{selectedRegionName}</div>
-                              <div className="num mt-0.5 text-[14px] font-bold text-[var(--accent)]">
-                                {selectedRow ? formatValue(selectedRow.value, measure, 'tooltip', { domain: regionModel?.domain }) : `No data for ${currentYear}`}
-                              </div>
-                              {selectedRow && regionModel && (
-                                <div className="num text-[11.5px] text-[var(--ink-2)]">{formatRank(selectedRow.rank, regionModel.count)} · {currentYear}</div>
-                              )}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => selectRegion(null)}
-                              aria-label={`Clear selection: ${selectedRegionName}`}
-                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--ink-3)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
-                            >
-                              <CloseIcon sx={{ fontSize: 15 }} />
-                            </button>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={toggleSidebar}
-                            className="mt-1.5 min-h-[28px] text-[12px] font-semibold text-[var(--accent)] underline underline-offset-[3px]"
-                          >
-                            Open profile
-                          </button>
-                        </div>
-                      )}
+                      {showSelectionChip && !isMobileLayout && selectionReadout}
                     </div>
 
                     {showCebLive && (
@@ -667,7 +735,7 @@ export default function HomePage() {
                     {activeDataset && (
                       <Box
                         data-map-overlay-role="timeline"
-                        className={`absolute bottom-8 md:bottom-6 xl:bottom-4 ${
+                        className={`absolute bottom-3 flex flex-col gap-2 md:bottom-6 xl:bottom-4 ${
                           isMobileLayout
                             ? sidebarOpen
                               ? 'left-3 right-3'
@@ -677,7 +745,11 @@ export default function HomePage() {
                               : 'left-1/2 w-[min(46rem,calc(100%-2rem))] -translate-x-1/2'
                         }`}
                       >
+                        {/* On phones the readout docks above the timeline, inside the measured
+                            bottom band, so the fitted island is never under it. */}
+                        {showSelectionChip && isMobileLayout && selectionReadout}
                         <MapTimeToolbar
+                          compact={isMobileLayout}
                           currentYear={currentYear}
                           playbackLinearYear={playbackLinearYear}
                           years={years}
@@ -801,6 +873,7 @@ export default function HomePage() {
               mapPlaybackFrameMs={mapPlaybackFrameMs}
               mapViewportPlacement={mapViewportPlacement}
               onMapViewportPlacementChange={setMapViewportPlacement}
+              openRequestId={inspectorOpenRequest}
             />
           </Box>
 
