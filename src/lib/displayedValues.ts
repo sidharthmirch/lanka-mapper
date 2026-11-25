@@ -13,6 +13,7 @@ import {
   normalizeMapRows,
   normalizeSeries,
   optionAvailable,
+  POPULATION_BASIS_ORDER,
   resolveMapDecision,
   type DecisionEntry,
   type DenominatorInfo,
@@ -28,6 +29,8 @@ import {
 import { classCounts, classify, classifySeries, valuesByYear, type Classification } from './classify'
 import { formatValue, inferSourceDecimals } from './formatDataValue'
 import { buildMapDataInterpolated } from './mapInterpolation'
+import { DISTRICT_TO_PROVINCE } from './regions'
+import type { ValueQuality } from './qualityRegister'
 
 // ---------------------------------------------------------------------------
 // Value mode ("Show as")
@@ -178,20 +181,37 @@ export function shownAsSuffix(option: NormalizationOption | null): string | null
 const POPULATION_MEASURE: MeasureSpec = { kind: 'count', unit: 'residents', scale: 1, additive: true }
 const AREA_MEASURE: MeasureSpec = { kind: 'quantity', unit: 'km² of land', scale: 1, additive: true, sourceDecimals: 0 }
 
-/** "2.32M residents, 2012 census" / "676 km² of land", for tooltips (R9.1). */
+const span = (b: [number, number] | undefined) => (b ? `${b[0]}–${b[1]}` : '')
+
+/**
+ * "2.32M residents, 2012 census" / "2.44M residents, 2018 official estimate,
+ * adjusted to the 2012 and 2024 censuses" / "676 km² of land", for tooltips (R9.1).
+ */
 export function denominatorText(info: DenominatorInfo): string {
   if (info.kind === 'land-area') return formatValue(info.value, AREA_MEASURE, 'tooltip')
   const people = formatValue(info.value, POPULATION_MEASURE, 'inline')
-  if (info.basis === 'interpolated' && info.bracket) return `${people}, interpolated ${info.bracket[0]}–${info.bracket[1]}`
-  if (info.basis === 'census') return `${people}, ${info.year} census`
-  if (info.basis === 'estimate') return `${people}, ${info.year} estimate`
-  return `${people}, nearest figure (${info.year})`
+  const b = info.bracket
+  switch (info.basis) {
+    case 'census':
+      return `${people}, ${info.year} census`
+    case 'estimate':
+      return `${people}, ${info.year} official estimate`
+    case 'estimate-adjusted':
+      return b ? `${people}, ${info.year} official estimate, adjusted to the ${b[0]} and ${b[1]} censuses` : `${people}, ${info.year} official estimate`
+    case 'share-interpolated':
+      return `${people}, estimated from census shares ${span(b)}`
+    case 'interpolated':
+      return `${people}, interpolated ${span(b)}`
+    default:
+      return `${people}, nearest figure (${info.year})`
+  }
 }
 
 /**
- * One quiet legend caption naming the denominator basis for the regions on
- * screen: "Population: 2012 census", "Population interpolated 2012–2024",
- * "Land area: official".
+ * One quiet legend caption naming the weakest denominator basis among the
+ * regions on screen, with "(7 of 25)" when only some regions use it:
+ * "Population: 2012 census", "Population: 2018 official estimate, census-adjusted",
+ * "Population estimated from census shares, 1981–2012 (7 of 25)", "Land area: official".
  */
 export function denominatorCaption(option: NormalizationOption | null, infos: readonly (DenominatorInfo | null)[]): string | null {
   if (!option) return null
@@ -200,17 +220,26 @@ export function denominatorCaption(option: NormalizationOption | null, infos: re
     return list.length > 0 && list.every((d) => d.basis === 'geodesic') ? 'Land area: computed from boundaries' : 'Land area: official'
   }
   if (list.length === 0) return null
-  const nearest = list.find((d) => d.basis === 'nearest')
-  if (nearest) return `Population: nearest figure (${nearest.year})`
-  const brackets = list.filter((d) => d.basis === 'interpolated' && d.bracket).map((d) => d.bracket!)
-  if (brackets.length > 0) {
-    const lo = Math.min(...brackets.map((b) => b[0]))
-    const hi = Math.max(...brackets.map((b) => b[1]))
-    return `Population interpolated ${lo}–${hi}`
+  const rank = (d: DenominatorInfo) => POPULATION_BASIS_ORDER.indexOf(d.basis as (typeof POPULATION_BASIS_ORDER)[number])
+  const weakest = list.reduce((w, d) => (rank(d) > rank(w) ? d : w))
+  const same = list.filter((d) => d.basis === weakest.basis)
+  const brackets = same.map((d) => d.bracket).filter((b): b is [number, number] => !!b)
+  const range = brackets.length > 0 ? `${Math.min(...brackets.map((b) => b[0]))}–${Math.max(...brackets.map((b) => b[1]))}` : ''
+  const part = same.length < list.length ? ` (${same.length} of ${list.length})` : ''
+  switch (weakest.basis) {
+    case 'nearest':
+      return `Population: nearest figure (${weakest.year})${part}`
+    case 'interpolated':
+      return `Population interpolated ${range}${part}`
+    case 'share-interpolated':
+      return `Population estimated from census shares, ${range}${part}`
+    case 'estimate-adjusted':
+      return `Population: ${weakest.year} official estimate, census-adjusted${part}`
+    case 'estimate':
+      return `Population: ${weakest.year} official estimate${part}`
+    default:
+      return `Population: ${weakest.year} census`
   }
-  const year = list[0].year
-  const kind = list.some((d) => d.basis === 'estimate') ? 'estimate' : 'census'
-  return `Population: ${year} ${kind}`
 }
 
 // ---------------------------------------------------------------------------
@@ -306,6 +335,34 @@ export function displayedMeasure(raw: MeasureSpec, option: NormalizationOption |
   return option ? derivedMeasure(raw, option, sample) : raw
 }
 
+/** Region-years the data-quality register flags as suspect. */
+export type FlaggedPredicate = (region: string, year: number) => boolean
+/** The flag or withhold on one region-year (src/lib/qualityRegister.ts). */
+export type QualityLookup = (region: string, year: number) => ValueQuality | null
+
+/**
+ * The series without its flagged region-years. Flagged values are still
+ * drawn, but never set class breaks, the legend's min / max or the symbol
+ * scale: one upstream typo must not stretch the whole colour scale.
+ */
+export function withoutFlagged(
+  series: Record<string, Record<number, number>>,
+  flagged: FlaggedPredicate | null | undefined,
+): Record<string, Record<number, number>> {
+  if (!flagged) return series
+  let changed = false
+  const out: Record<string, Record<number, number>> = {}
+  for (const [region, byYear] of Object.entries(series)) {
+    const kept: Record<number, number> = {}
+    for (const [y, v] of Object.entries(byYear)) {
+      if (flagged(region, Number(y))) changed = true
+      else kept[Number(y)] = v
+    }
+    out[region] = kept
+  }
+  return changed ? out : series
+}
+
 /**
  * One classification per dataset + metric + level + normalisation (R5): over
  * every year of the displayed series when there is one, else over this
@@ -361,6 +418,10 @@ export interface DisplayBaseInput {
   data: readonly MapData[] | null
   year: number
   decisions?: MapDecisions | null
+  /** Flagged region-years: left out of breaks, legend ends and the symbol scale. */
+  flagged?: FlaggedPredicate | null
+  /** Flag / withhold lookup for tooltips, the legend caption and plot / table marks. */
+  quality?: QualityLookup | null
 }
 
 /** Everything that depends on the dataset + choice, not on the year or frame. */
@@ -384,12 +445,17 @@ export interface DisplayBase {
   choices: ShowAsChoice[]
   midpoint?: number
   note?: string
+  /** Flag / withhold on a region-year (null when the value is clean). */
+  quality: QualityLookup
 }
+
+const NO_QUALITY: QualityLookup = () => null
 
 const EMPTY_SERIES: Record<string, Record<number, number>> = {}
 
 export function buildDisplayBase(input: DisplayBaseInput): DisplayBase {
   const { entry, metric, rawMeasure, valueMode, data, decisions } = input
+  const flagged = input.flagged ?? null
   const level: RegionLevel | null = input.level === 'district' || input.level === 'province' ? input.level : null
   const decision = entry ? resolveMapDecision(entry, metric, level, decisions) : null
   const years = entry?.years
@@ -407,16 +473,17 @@ export function buildDisplayBase(input: DisplayBaseInput): DisplayBase {
   const measure = displayedMeasure(rawMeasure, option, sample)
   // A declared midpoint describes the recommended view (or the rate as published).
   const midpoint = decision?.midpoint !== undefined && (option?.id ?? null) === (decision.option?.id ?? null) ? decision.midpoint : undefined
+  const clean = (rows: DisplayedRow[]) => (flagged ? rows.filter((r) => !flagged(r.region, input.year)) : rows)
   const classification = level && resolved.display !== 'symbols'
     ? classifyDisplayed({
-      series: hasSeries ? series.values : null,
-      currentValues: uniqueRegionValues(option ? currentDisplayed : currentRaw),
+      series: hasSeries ? withoutFlagged(series.values, flagged) : null,
+      currentValues: uniqueRegionValues(clean(option ? currentDisplayed : currentRaw)),
       level,
       measure,
       ...(midpoint !== undefined ? { midpoint } : {}),
     })
     : null
-  const rawMax = symbolMaxValue(hasSeries ? seriesData : null, uniqueRegionValues(currentRaw))
+  const rawMax = symbolMaxValue(hasSeries ? withoutFlagged(seriesData, flagged) : null, uniqueRegionValues(clean(currentRaw)))
   return {
     level,
     decision,
@@ -432,6 +499,7 @@ export function buildDisplayBase(input: DisplayBaseInput): DisplayBase {
     choices: decision ? showAsChoices(decision, level, years) : [],
     ...(midpoint !== undefined ? { midpoint } : {}),
     ...(decision?.note ? { note: decision.note } : {}),
+    quality: input.quality ?? NO_QUALITY,
   }
 }
 
@@ -447,6 +515,10 @@ export interface DisplayFrame {
   /** Regions of the level without a displayed value this year. */
   noDataCount: number
   denominatorCaption: string | null
+  /** Flag / withhold for a region (district names resolve to their province for provincial data) in the year on screen. */
+  qualityAt: (region: string) => ValueQuality | null
+  /** Regions on screen whose value is flagged suspect (one per region). */
+  suspectCount: number
 }
 
 export function buildDisplayFrame(
@@ -470,6 +542,13 @@ export function buildDisplayFrame(
   }
   const values = uniqueRegionValues(rows)
   const counts = base.classification ? classCounts(values, base.classification) : []
+  // A playback frame between two years shows the nearer year's marks.
+  const shownYear = frame ? (frame.t < 0.5 ? frame.y0 : frame.y1) : year
+  const qualityAt = (name: string) => {
+    const region = level === 'province' ? (DISTRICT_TO_PROVINCE[name as keyof typeof DISTRICT_TO_PROVINCE] ?? name) : name
+    return base.quality(region, shownYear)
+  }
+  const suspect = new Set(rows.filter((r) => base.quality(r.region, shownYear)?.action === 'flag').map((r) => r.region.toLowerCase()))
   return {
     rows,
     byName: new Map(rows.map((r) => [r.name.toLowerCase(), r])),
@@ -477,8 +556,13 @@ export function buildDisplayFrame(
     classCounts: counts,
     noDataCount: Math.max(0, expectedCount - values.length),
     denominatorCaption: denominatorCaption(option, rows.map((r) => r.denominator)),
+    qualityAt,
+    suspectCount: suspect.size,
   }
 }
+
+/** Legend caption while a flagged value is on screen. */
+export const SUSPECT_LEGEND_CAPTION = 'Marked values look wrong upstream and are left out of the colour scale'
 
 /**
  * Legend number formatter (R4.1–R4.3): interior breaks, being multiples of

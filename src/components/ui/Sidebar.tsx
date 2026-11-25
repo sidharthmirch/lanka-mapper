@@ -328,7 +328,13 @@ export default function Sidebar({
       labelled.add(sortedYears[0])
       labelled.add(sortedYears[sortedYears.length - 1])
       const step = Math.max(2, Math.floor(sortedYears.length / 4))
-      for (let i = step; i < sortedYears.length - 2; i += step) labelled.add(sortedYears[i])
+      // Intermediate labels keep clear of the end labels so years never print over each other.
+      const first = sortedYears[0]
+      const last = sortedYears[sortedYears.length - 1]
+      const gap = (last - first) * 0.12
+      for (let i = step; i < sortedYears.length - 2; i += step) {
+        if (sortedYears[i] - first >= gap && last - sortedYears[i] >= gap) labelled.add(sortedYears[i])
+      }
     }
     return sortedYears.map((year) => ({ value: year, label: labelled.has(year) ? `${year}` : undefined }))
   }, [sortedYears])
@@ -580,7 +586,8 @@ export default function Sidebar({
                 <PlotSeriesPicker
                   seriesNames={seriesNames}
                   selected={plotSeriesSelection.filter((n) => seriesNames.includes(n))}
-                  seriesData={seriesData}
+                  seriesData={displayed.option ? displayed.series.values : seriesData}
+                  priority={[selected, ...comparison].filter((n): n is string => Boolean(n))}
                   onChange={onPlotSeriesSelectionChange}
                   isDark={darkMode}
                 />

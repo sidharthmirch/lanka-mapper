@@ -5,6 +5,8 @@
  */
 
 export const USER_AGENT = 'lanka-mapper/1.0 (open-data map)'
+/** Same client, in the "compatible" form some government WAFs require (cbsl.gov.lk answers 403 otherwise). */
+export const COMPATIBLE_USER_AGENT = 'Mozilla/5.0 (compatible; lanka-mapper/1.0; open-data map)'
 
 export class FetchError extends Error {
   constructor(message, diag = {}) {
@@ -102,4 +104,40 @@ export function fetchGitHubJson(apiPath, options = {}) {
       ...options.headers,
     },
   })
+}
+
+/**
+ * GET a binary file (e.g. an .xlsx). Same retry rules as fetchJson. A 404 is
+ * returned as `{ notFound: true }` rather than thrown, so callers can probe
+ * for a file that is published once a year.
+ */
+export async function fetchBinary(url, { label = url, timeoutMs = 60_000, retries = 2, log = console.log, userAgent = USER_AGENT } = {}) {
+  let lastError
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    if (attempt > 0) await sleep(1000 * 2 ** attempt)
+    let res
+    let buf
+    try {
+      res = await fetch(url, { headers: { 'User-Agent': userAgent, Accept: '*/*' }, signal: AbortSignal.timeout(timeoutMs) })
+      buf = Buffer.from(await res.arrayBuffer())
+    } catch (error) {
+      const code = error.cause?.code ?? error.cause?.errors?.[0]?.code ?? error.cause?.message ?? error.message
+      const reason = error.name === 'TimeoutError' ? `timed out after ${timeoutMs / 1000}s` : `network error (${code})`
+      lastError = new FetchError(`${label}: ${reason}`, { url })
+      log(`  ${label}: attempt ${attempt + 1} ${reason}`)
+      continue
+    }
+    const head = buf.subarray(0, 4000).toString('utf8')
+    const diag = { ...diagnose(url, res, ''), bytes: buf.length }
+    log(`  ${label}: ${formatDiag(diag)}`)
+    if (res.status === 404) return { notFound: true, diag }
+    if (!res.ok) {
+      lastError = new FetchError(`${label}: HTTP ${res.status}${looksLikeHtml(head) ? ' (HTML block or bot-challenge page)' : ''}`, diag)
+      if (isRetryableStatus(res.status)) continue
+      throw lastError
+    }
+    if (looksLikeHtml(head)) throw new FetchError(`${label}: got an HTML page instead of a file (block or bot-challenge page)`, diag)
+    return { buffer: buf, diag }
+  }
+  throw lastError
 }

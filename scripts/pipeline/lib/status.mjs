@@ -50,6 +50,15 @@ export const JOBS = [
     staleBasis: 'lastSuccessAt',
     staleAfterHours: 72,
   },
+  {
+    // Annual tables, checked daily: like the catalogs, stale means "not verified lately".
+    id: 'population-cbsl',
+    label: 'CBSL mid-year population by district',
+    source: 'https://www.cbsl.gov.lk/en/statistics/economic-and-social-statistics/chapter-3',
+    cadence: 'daily',
+    staleBasis: 'lastSuccessAt',
+    staleAfterHours: 72,
+  },
 ]
 
 const jobDef = (id) => {

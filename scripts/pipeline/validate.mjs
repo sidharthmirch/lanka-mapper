@@ -4,6 +4,7 @@
  *
  *   public/data/ceb-generation.json        schema + plausibility
  *   public/data/snapshots/*.json           schema + sha256/bytes match manifest.json
+ *                                          (catalogs, CBSL mid-year population)
  *   public/data/pipeline-status.json       PipelineStatus contract
  *
  * Exit 1 with a list of problems if anything is invalid. Old data is not an
@@ -13,11 +14,16 @@
  */
 import path from 'node:path'
 import { CEB_PATH, SNAPSHOT_DIR, SNAPSHOT_MANIFEST_PATH, STATUS_PATH, readText, relativeToRepo, sha256 } from './lib/files.mjs'
-import { validateCeb, validateLdflkTree, validateNuuuwanSeries, validateStatus } from './lib/validators.mjs'
+import { POPULATION_SNAPSHOT_FILE, countPopulationRecords } from './lib/population.mjs'
+import { validateCeb, validateLdflkTree, validateNuuuwanSeries, validatePopulationSnapshot, validateStatus } from './lib/validators.mjs'
 
 const SNAPSHOT_VALIDATORS = {
   'nuuuwan-all.json': (doc) => validateNuuuwanSeries(doc),
   'ldflk-tree.json': (doc) => validateLdflkTree(doc),
+  [POPULATION_SNAPSHOT_FILE]: (doc, meta) => [
+    ...validatePopulationSnapshot(doc),
+    ...(meta.records !== undefined && countPopulationRecords(doc) !== meta.records ? [`has ${countPopulationRecords(doc)} district-years, manifest says ${meta.records}`] : []),
+  ],
 }
 
 const problems = []

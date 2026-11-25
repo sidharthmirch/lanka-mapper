@@ -1,9 +1,17 @@
 'use client'
 
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { CircleMarker, GeoJSON, Tooltip } from 'react-leaflet'
 import type { Feature, FeatureCollection, Geometry, LineString, MultiPolygon, Point, Polygon } from 'geojson'
 import type { PathOptions } from 'leaflet'
+import type { MeasureSpec } from '@/types'
+import { formatValue } from '@/lib/formatDataValue'
+
+const MEGAWATTS: MeasureSpec = { kind: 'quantity', unit: 'MW', scale: 1, additive: true }
+/** Largest plant circle (px); circle area is proportional to capacity up to it (R8.1). */
+const PLANT_R_MAX = 16
+/** Smallest drawn circle, so mini-hydro plants stay visible and clickable. */
+const PLANT_R_MIN = 2.5
 
 const PUBLIC_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 
@@ -78,6 +86,16 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
   const gridColor = isDark ? '#cf9b46' : '#9a6a24'
   const plantStroke = isDark ? '#0f1311' : '#fdfbf6'
   const basinColor = isDark ? '#6fc2b4' : '#2c7a6e'
+  // One size scale for all plants: area proportional to capacity against the
+  // largest plant, so a 900 MW plant is not drawn the size of a 75 MW one.
+  const maxCapacity = useMemo(() => {
+    let max = 0
+    for (const f of (plants as FeatureCollection<Point, PlantProps> | null)?.features ?? []) {
+      const cap = f.properties.capMw
+      if (typeof cap === 'number' && cap > max) max = cap
+    }
+    return max
+  }, [plants])
 
   const riverStyle = (feature?: Feature<Geometry, RiverProps>): PathOptions => {
     const ord = feature?.properties?.ord ?? 4
@@ -137,7 +155,9 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
         const cap = f.properties.capMw
         const approx = f.properties.approx === true
         const color = PLANT_COLORS[seg] ?? '#9aa18d'
-        const r = Math.max(3.5, Math.min(13, Math.sqrt(Math.max(0.1, cap ?? 1)) * 1.5))
+        const r = maxCapacity > 0 && typeof cap === 'number' && cap > 0
+          ? Math.max(PLANT_R_MIN, PLANT_R_MAX * Math.sqrt(cap / maxCapacity))
+          : PLANT_R_MIN
         return (
           <CircleMarker
             key={`plant-${i}`}
@@ -157,14 +177,14 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
                 </div>
                 <div className="mt-0.5 text-[13px] font-semibold text-[var(--ink)]">{f.properties.name}</div>
                 {cap != null && (
-                  <div className="mono mt-0.5 text-[12px] text-[var(--accent)]">{cap} MW</div>
+                  <div className="num mt-0.5 text-[12px] text-[var(--ink)]">{formatValue(cap, MEGAWATTS, 'tooltip')}</div>
                 )}
                 {f.properties.firm && (
                   <div className="mt-0.5 max-w-[200px] truncate text-[11px] text-[var(--ink-3)]">{f.properties.firm}</div>
                 )}
                 {approx && (
                   <div className="mt-1 text-[11px] italic text-[var(--ink-3)]">
-                    ≈ approx (town-level{f.properties.confidence ? `, ${f.properties.confidence}` : ''})
+                    Approximate location (town level{f.properties.confidence ? `, ${f.properties.confidence} confidence` : ''})
                   </div>
                 )}
               </div>

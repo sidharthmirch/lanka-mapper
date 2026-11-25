@@ -28,9 +28,13 @@ export interface DistrictFeature {
 /** ldflk + nuuuwan are the live upstream catalogs; local = static datasets we curate (data.gov.lk / CBSL / DCS). */
 export type DatasetSource = 'ldflk' | 'nuuuwan' | 'local'
 
-/** A transparent, presentation-only adjustment made to upstream metadata. */
+/**
+ * A transparent, presentation-only adjustment made to upstream metadata, or
+ * (`value`) a reviewed data-quality finding from src/data/data-quality.json:
+ * `from` says where, `to` what the app does, `reason` the evidence.
+ */
 export interface DatasetPresentationChange {
-  field: 'title' | 'unit' | 'metric'
+  field: 'title' | 'unit' | 'metric' | 'value'
   from: string
   to: string
   reason: string

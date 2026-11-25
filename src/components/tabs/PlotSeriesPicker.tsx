@@ -2,15 +2,17 @@
 
 import { useMemo, useState } from 'react'
 import CheckIcon from '@mui/icons-material/Check'
-import { getSeriesColors } from '@/lib/uiThemePresets'
+import { assignSeriesColors, MAX_SERIES_COLORS, seriesPalette } from '@/lib/seriesPalette'
 import { orderSeriesByMagnitude } from '@/lib/seriesOrder'
 
 interface PlotSeriesPickerProps {
   seriesNames: string[]
   /** Selected names. */
   selected: string[]
-  /** Values per series — drives the largest → smallest order + swatch colors. */
+  /** Values per series as plotted (rates when normalised) — drives the largest → smallest order + swatch colors. */
   seriesData: Record<string, Record<number, number>>
+  /** Selected and pinned regions: always drawn and coloured first, as on the plot. */
+  priority?: string[]
   onChange: (names: string[]) => void
   isDark: boolean
 }
@@ -25,14 +27,20 @@ const ALL_SERIES_CONFIRM_THRESHOLD = 12
  * roomy row with a checkbox and a swatch matching its chart line. Selecting
  * appends (preserving chart color order); a filter appears once the list is long.
  */
-export default function PlotSeriesPicker({ seriesNames, selected, seriesData, onChange, isDark }: PlotSeriesPickerProps) {
+export default function PlotSeriesPicker({ seriesNames, selected, seriesData, priority = [], onChange, isDark }: PlotSeriesPickerProps) {
   const [query, setQuery] = useState('')
-  const colors = getSeriesColors(isDark)
+  const palette = seriesPalette(isDark)
 
   const selectedSet = useMemo(() => new Set(selected), [selected])
   // Largest → smallest, matching the chart's line order.
   const orderedAll = useMemo(() => orderSeriesByMagnitude(seriesData, seriesNames), [seriesData, seriesNames])
   const orderedSelected = useMemo(() => orderedAll.filter((n) => selectedSet.has(n)), [orderedAll, selectedSet])
+  // The same assignment as the plot, so a swatch always matches its line.
+  const colorOf = useMemo(() => {
+    const lower = new Map(orderedSelected.map((n) => [n.toLowerCase(), n]))
+    const keys = priority.map((p) => lower.get(p.toLowerCase())).filter((n): n is string => Boolean(n))
+    return assignSeriesColors(orderedSelected, palette, keys)
+  }, [orderedSelected, palette, priority])
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return orderedAll
@@ -110,7 +118,7 @@ export default function PlotSeriesPicker({ seriesNames, selected, seriesData, on
         ) : (
           filtered.map((name) => {
             const on = selectedSet.has(name)
-            const color = colors[orderedSelected.indexOf(name) % colors.length]
+            const color = colorOf.get(name)
             return (
               <li key={name}>
                 <button
@@ -130,13 +138,21 @@ export default function PlotSeriesPicker({ seriesNames, selected, seriesData, on
                   <span className="min-w-0 flex-1 break-words text-[12.5px] leading-snug text-[var(--ink)]">
                     {name}
                   </span>
-                  {on && (
+                  {on && color && (
                     <span
                       aria-hidden
                       className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
                       style={{ backgroundColor: color }}
-                      title="Line color on plot"
+                      title="Line colour on plot"
                     />
+                  )}
+                  {on && !color && (
+                    <span
+                      className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full border border-[var(--ink-3)]"
+                      title={`Not drawn: the plot shows at most ${MAX_SERIES_COLORS} lines`}
+                    >
+                      <span className="sr-only">Not drawn: the plot shows at most {MAX_SERIES_COLORS} lines</span>
+                    </span>
                   )}
                 </button>
               </li>

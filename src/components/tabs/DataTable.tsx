@@ -1,11 +1,17 @@
 'use client'
 
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Box, TextField, useMediaQuery } from '@mui/material'
+import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward'
+import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import type { AppTab, DatasetManifestEntry, MeasureSpec, TabularData } from '@/types'
 import type { RegionModel, RegionRow } from '@/lib/regionModel'
+import type { ValueQuality } from '@/lib/qualityRegister'
+import SuspectMark from '@/components/ui/SuspectMark'
+import { summarizeRanking } from '@/lib/viewSummary'
+import { hoverEnter, hoverLeave, useHoveredElsewhere } from '@/store/hover'
 import {
   formatCount,
   formatRelativeChange,
@@ -27,9 +33,23 @@ interface DataTableProps {
   onYearChange: (year: number) => void
   onOpenTab: (tab: AppTab) => void
   loading: boolean
+  /** Flag / withhold from the data-quality register for a region (and metric column) in this year. */
+  qualityAt?: (region: string, metric?: string) => ValueQuality | null
+  /**
+   * The rate the map shows when it divides the published value by a
+   * denominator: shown beside the published value, with the denominator named.
+   */
+  rate?: {
+    model: RegionModel
+    measure: MeasureSpec
+    /** "per 100,000 residents". */
+    label: string
+    /** "Population: 2012 census". */
+    denominator: string | null
+  } | null
 }
 
-type SortKey = 'rank' | 'name' | 'share' | 'change'
+type SortKey = 'rank' | 'name' | 'share' | 'change' | 'rate'
 type View = 'regions' | 'source'
 
 const DESKTOP_ROW_HEIGHT = 37
@@ -103,6 +123,8 @@ export default function DataTable({
   onYearChange,
   onOpenTab,
   loading,
+  qualityAt,
+  rate = null,
 }: DataTableProps) {
   // Null until the analyst picks a view: the region table leads whenever regions exist.
   const [view, setView] = useState<View | null>(null)
@@ -111,6 +133,8 @@ export default function DataTable({
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'rank', dir: 'asc' })
   const isMobile = useMediaQuery('(max-width: 599px)')
   const selectedRowRef = useRef<HTMLTableRowElement | null>(null)
+  const summaryId = useId()
+  const hoveredElsewhere = useHoveredElsewhere('table')
 
   const effectiveView: View = model ? view ?? 'regions' : 'source'
   const unit = measureUnitLabel(measure, 'table')
@@ -130,14 +154,16 @@ export default function DataTable({
     const rows = q ? model.rows.filter((r) => r.name.toLowerCase().includes(q) || (r.province ?? '').toLowerCase().includes(q)) : [...model.rows]
     const dir = sort.dir === 'asc' ? 1 : -1
     const changeOf = (r: RegionRow) => (r.previous ? r.value - r.previous.value : -Infinity)
+    const rateOf = (r: RegionRow) => rate?.model.byName.get(r.name.toLowerCase())?.value ?? -Infinity
     rows.sort((a, b) => {
       if (sort.key === 'name') return a.name.localeCompare(b.name) * dir
+      if (sort.key === 'rate') return (rateOf(a) - rateOf(b)) * dir || a.name.localeCompare(b.name)
       if (sort.key === 'share') return ((a.share ?? 0) - (b.share ?? 0)) * dir
       if (sort.key === 'change') return (changeOf(a) - changeOf(b)) * dir
       return (a.rank - b.rank) * dir || a.name.localeCompare(b.name)
     })
     return rows
-  }, [model, deferredQuery, sort])
+  }, [model, deferredQuery, sort, rate])
 
   // Keep the shared selection in view when it changes from the map or plot.
   useEffect(() => {
@@ -151,11 +177,13 @@ export default function DataTable({
   }
   const ariaSort = (key: SortKey): 'ascending' | 'descending' | 'none' => (sort.key === key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none')
 
-  const sortHeader = (key: SortKey, label: string, align: 'left' | 'right' = 'right') => (
+  const sortHeader = (key: SortKey, label: string, align: 'left' | 'right' = 'right', title?: string) => (
     <th scope="col" aria-sort={ariaSort(key)} className={`border-b border-[var(--border-2)] px-2 py-2 sm:px-3 ${align === 'right' ? 'text-right' : 'text-left'}`}>
-      <button type="button" onClick={() => toggleSort(key)} className={`inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] ${align === 'right' ? 'flex-row-reverse' : ''}`}>
+      <button type="button" title={title} onClick={() => toggleSort(key)} className={`inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] ${align === 'right' ? 'flex-row-reverse' : ''}`}>
         <span>{label}</span>
-        <span aria-hidden className="w-2 text-[11px] text-[var(--accent)]">{sort.key === key ? (sort.dir === 'asc' ? '▲' : '▼') : ''}</span>
+        <span aria-hidden className="inline-flex w-3 text-[var(--accent)]">
+          {sort.key === key ? (sort.dir === 'asc' ? <ArrowUpwardIcon sx={{ fontSize: 13 }} /> : <ArrowDownwardIcon sx={{ fontSize: 13 }} />) : null}
+        </span>
       </button>
     </th>
   )
@@ -204,11 +232,16 @@ export default function DataTable({
   const start = Math.max(0, Math.floor(scrollTop / DESKTOP_ROW_HEIGHT) - ROW_OVERSCAN)
   const end = Math.min(rawRows.length, start + Math.ceil(viewportHeight / DESKTOP_ROW_HEIGHT) + ROW_OVERSCAN * 2)
 
-  const renderRawCell = (cell: unknown, columnIndex: number) => {
+  const renderRawCell = (cell: unknown, columnIndex: number, row: unknown[]) => {
     const domain = rawColumnDomains[columnIndex]
     if (domain) {
       const n = numericCell(cell)
-      return n === null ? <span className="text-[var(--ink-3)]" aria-label="no value">—</span> : formatValue(n, RAW_MEASURE, 'table', { domain })
+      if (n === null) return <span className="text-[var(--ink-3)]" aria-label="no value">—</span>
+      // Published rows stay as published; a reviewed finding is marked, never hidden.
+      const label = row.find((c) => typeof c === 'string')
+      const quality = typeof label === 'string' && tableData ? qualityAt?.(label, tableData.columns[columnIndex]) ?? null : null
+      const text = formatValue(n, RAW_MEASURE, 'table', { domain })
+      return quality ? <span className="inline-flex items-center gap-1"><SuspectMark text={quality.text} size={12} />{text}</span> : text
     }
     return cell === null || cell === undefined || cell === '' ? <span className="text-[var(--ink-3)]">—</span> : String(cell)
   }
@@ -237,6 +270,11 @@ export default function DataTable({
                 ? `${model.count} of ${model.expectedCount} ${noun}s reported · values in ${unit || 'source units'}`
                 : `${formatCount(rawRows.length)}${rawRows.length !== (tableData?.rows.length ?? 0) ? ` of ${formatCount(tableData?.rows.length ?? 0)}` : ''} rows as published`}
             </p>
+            {effectiveView === 'regions' && rate && (
+              <p data-testid="table-rate-note" className="text-[12px] text-[var(--ink-3)]">
+                {isMobile ? 'Second figure' : 'Rate column'}: the published value {rate.label}, as the map shows it{rate.denominator ? `. ${rate.denominator}` : ''}
+              </p>
+            )}
           </div>
           <YearStepper year={year} years={years} disabled={loading} onChange={onYearChange} />
           {model && (
@@ -282,7 +320,17 @@ export default function DataTable({
             </div>
           ) : (
             <div className="min-h-0 flex-1 overflow-auto rounded-md border border-[var(--border)]" data-testid="region-table">
-              <table className="w-full border-collapse text-[13px]" aria-label={`${dataset?.name ?? 'Values'} by ${noun}, ${year}`}>
+              <p id={summaryId} data-testid="view-summary" className="sr-only">
+                {summarizeRanking({
+                  measure: [dataset?.name ?? 'Values', unit].filter(Boolean).join(', '),
+                  year,
+                  values: model.rows,
+                  expected: model.expectedCount,
+                  noun: `${noun}s`,
+                  format: (v) => formatValue(v, measure, 'inline', { domain: model.domain, withUnit: false }),
+                })}
+              </p>
+              <table className="w-full border-collapse text-[13px]" aria-label={`${dataset?.name ?? 'Values'} by ${noun}, ${year}`} aria-describedby={summaryId}>
                 <thead className="sticky top-0 z-10 bg-[var(--surface-2)]">
                   <tr>
                     {sortHeader('rank', 'Rank')}
@@ -291,6 +339,7 @@ export default function DataTable({
                       <span className="text-[12px] font-semibold text-[var(--ink-2)]">{year}</span>
                       {unit && !isMobile && <span className="unit ml-1.5">{unit}</span>}
                     </th>
+                    {rate && !isMobile && sortHeader('rate', rate.label, 'right', `${rate.label}, computed from the published value`)}
                     {total !== null && !isMobile && sortHeader('share', 'Share')}
                     {hasChange && !isMobile && sortHeader('change', changeHeader)}
                   </tr>
@@ -299,14 +348,19 @@ export default function DataTable({
                   {regionRows.map((row) => {
                     const isSelected = selectedRegion?.toLowerCase() === row.name.toLowerCase()
                     const isCompared = compared.has(row.name.toLowerCase())
+                    const isHovered = hoveredElsewhere === row.name.toLowerCase()
+                    const rateRow = rate?.model.byName.get(row.name.toLowerCase()) ?? null
                     return (
                       <tr
                         key={row.name}
                         ref={isSelected ? selectedRowRef : undefined}
                         aria-selected={isSelected}
+                        data-hovered={isHovered || undefined}
                         onClick={() => onSelectRegion(row.name)}
+                        onMouseEnter={() => hoverEnter(row.name, 'table')}
+                        onMouseLeave={() => hoverLeave(row.name, 'table')}
                         className={`cursor-pointer border-t border-rule/60 transition-colors ${
-                          isSelected ? 'bg-[var(--accent-soft)]' : 'hover:bg-[var(--surface-2)]'
+                          isSelected ? 'bg-[var(--accent-soft)]' : isHovered ? 'bg-[var(--surface-2)] outline outline-1 -outline-offset-1 outline-[var(--ink-3)]' : 'hover:bg-[var(--surface-2)]'
                         }`}
                         style={{ height: DESKTOP_ROW_HEIGHT }}
                       >
@@ -329,8 +383,27 @@ export default function DataTable({
                           )}
                         </td>
                         <td className={`num px-2 text-right sm:px-3 ${isSelected ? 'font-bold text-[var(--accent)]' : 'text-[var(--ink)]'}`}>
-                          {formatValue(row.value, measure, 'table', { domain: model.domain })}
+                          {(() => {
+                            const quality = qualityAt?.(row.name) ?? null
+                            const text = formatValue(row.value, measure, 'table', { domain: model.domain })
+                            return quality?.action === 'flag'
+                              ? <span data-testid="table-suspect" className="inline-flex items-center gap-1"><SuspectMark text={quality.text} size={12} />{text}</span>
+                              : text
+                          })()}
+                          {rate && isMobile && rateRow && (
+                            <span className="block text-[11.5px] font-normal text-[var(--ink-2)]">
+                              {formatValue(rateRow.value, rate.measure, 'table', { domain: rate.model.domain })}
+                              <span className="sr-only"> {rate.label}</span>
+                            </span>
+                          )}
                         </td>
+                        {rate && !isMobile && (
+                          <td className="num px-2 text-right text-[var(--ink)] sm:px-3">
+                            {rateRow
+                              ? formatValue(rateRow.value, rate.measure, 'table', { domain: rate.model.domain })
+                              : <span className="text-[var(--ink-3)]">No denominator</span>}
+                          </td>
+                        )}
                         {total !== null && !isMobile && (
                           <td className="num w-16 px-2 text-right text-[var(--ink-2)] sm:w-20 sm:px-3">{formatShare(row.share)}</td>
                         )}
@@ -362,6 +435,7 @@ export default function DataTable({
                     <td className="num px-2 py-2 text-right font-semibold sm:px-3 text-[var(--ink)]">
                       {formatValue(total ?? model.mean, measure, 'table', { domain: model.domain, derived: total === null })}
                     </td>
+                    {rate && !isMobile && <td />}
                     {total !== null && !isMobile && <td className="num px-3 py-2 text-right text-[var(--ink-2)]">{formatShare(1)}</td>}
                     {hasChange && !isMobile && <td />}
                   </tr>
@@ -397,7 +471,7 @@ export default function DataTable({
                     <tr key={rowIndex} aria-rowindex={rowIndex + 2} style={{ height: DESKTOP_ROW_HEIGHT }} className="border-t border-rule/60 hover:bg-[var(--surface-2)]">
                       {row.map((cell, ci) => (
                         <td key={ci} className={`whitespace-nowrap px-3 ${rawColumnDomains[ci] ? 'num text-right text-[var(--ink)]' : 'text-left text-[var(--ink-2)]'}`}>
-                          {renderRawCell(cell, ci)}
+                          {renderRawCell(cell, ci, row)}
                         </td>
                       ))}
                     </tr>
@@ -415,7 +489,7 @@ export default function DataTable({
                   <div key={ci} className="flex items-baseline justify-between gap-3 py-0.5">
                     <span className="shrink-0 text-[12px] text-[var(--ink-3)]">{col}</span>
                     <span className={`min-w-0 text-right text-[13px] ${rawColumnDomains[ci] ? 'num text-[var(--ink)]' : 'break-words text-[var(--ink-2)]'}`}>
-                      {renderRawCell(row[ci], ci)}
+                      {renderRawCell(row[ci], ci, row)}
                     </span>
                   </div>
                 ))}

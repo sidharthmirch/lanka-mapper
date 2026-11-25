@@ -7,6 +7,7 @@ import { sourceFullLabel, sourceShortLabel } from '@/lib/sourceLabels'
 import { measureUnitLabel } from '@/lib/formatDataValue'
 import { formatDataTime, formatObservationPeriod, parseDataTime } from '@/lib/freshness'
 import { getParseDiagnostics } from '@/services/dataService'
+import { datasetQualityEntries } from '@/lib/qualityRegister'
 
 const MAX_OPTIONS = 180
 
@@ -76,6 +77,10 @@ export default function DatasetSummary({
 
   // Rows the data layer left out of this year's regions (totals, unknown labels).
   const diagnostics = active ? getParseDiagnostics()[`${active.path}@${year}`] : undefined
+  // Reviewed upstream findings (src/data/data-quality.json); details in the Sources tab.
+  const findings = active ? datasetQualityEntries(active.id) : []
+  const withheldCount = findings.filter((f) => f.action === 'withhold').length
+  const flaggedCount = findings.filter((f) => f.action === 'flag').length
   const latest = formatObservationPeriod(active?.latestObservation)
   const fetched = parseDataTime(active?.fetchedAt)
   const unit = measureUnitLabel(measure, 'table')
@@ -188,6 +193,14 @@ export default function DatasetSummary({
                 diagnostics.totals.length ? `${diagnostics.totals.length} total row${diagnostics.totals.length === 1 ? '' : 's'} excluded` : null,
                 diagnostics.dropped.length ? `${diagnostics.dropped.length} unrecognised label${diagnostics.dropped.length === 1 ? '' : 's'} left out` : null,
               ].filter(Boolean).join(' · ')} in <span className="num">{year}</span>.
+            </p>
+          )}
+          {(withheldCount > 0 || flaggedCount > 0) && (
+            <p data-testid="summary-quality" className="text-[var(--ink-3)]">
+              Reviewed upstream issues: {[
+                withheldCount ? `${withheldCount} withheld as no data` : null,
+                flaggedCount ? `${flaggedCount} marked suspect` : null,
+              ].filter(Boolean).join(', ')}. Details under View source.
             </p>
           )}
           <button

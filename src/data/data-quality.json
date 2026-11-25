@@ -1,0 +1,1888 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "datasetId": "ldflk-datasets-ministry-news",
+      "kind": "dead-series",
+      "action": "purge",
+      "evidence": "a list of news items (title, date, link), with no numbers to map or plot",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "ldflk-datasets-mission-news",
+      "kind": "dead-series",
+      "action": "purge",
+      "evidence": "a list of news items (title, date, link), with no numbers to map or plot",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "ldflk-datasets-news-from-other-sources",
+      "kind": "dead-series",
+      "action": "purge",
+      "evidence": "a list of news items (title, date, link), with no numbers to map or plot",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "ldflk-datasets-special-notices",
+      "kind": "dead-series",
+      "action": "purge",
+      "evidence": "a list of news items (title, date, link), with no numbers to map or plot",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-agriculture-subsidiary-food-crops-national",
+      "region": "SORGHUM Production",
+      "year": 2017,
+      "kind": "spike",
+      "action": "flag",
+      "evidence": "1.3 Mn in 2017 vs about 0.16 in neighbouring years",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-education-university-education-national-count-1-students",
+      "region": "No. of University Students Graduated - Architecture and Quantity Surveying (B.Sc.)",
+      "year": 2006,
+      "kind": "spike",
+      "action": "flag",
+      "evidence": "13 students in 2006 vs about 82 in neighbouring years",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-education-university-education-national-count-1-students",
+      "region": "No. of University Students Graduated - Dental Surgery (B.D.S.)",
+      "year": 2018,
+      "kind": "spike",
+      "action": "flag",
+      "evidence": "12 students in 2018 vs about 87 in neighbouring years",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-education-university-education-national-count-1-students",
+      "region": "No. of University Students Graduated - Engineering (B.Sc. (Eng.))",
+      "year": 2012,
+      "kind": "spike",
+      "action": "flag",
+      "evidence": "167 students in 2012 vs about 1,300 in neighbouring years",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-education-university-education-national-count-1-students",
+      "region": "No. of University Students Graduated - Medicine (M.B.B.S.)",
+      "year": 2018,
+      "kind": "spike",
+      "action": "flag",
+      "evidence": "182 students in 2018 vs about 1,100 in neighbouring years",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-education-university-education-national-count-1-students",
+      "region": "University education - New enrolment",
+      "year": 2011,
+      "kind": "spike",
+      "action": "withhold",
+      "evidence": "7 students in 2011 vs about 10,000 in neighbouring years",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-education-university-education-national-rate-1",
+      "region": "University education - Age specific enrolment ratio (age 19-23 yrs)",
+      "year": 2010,
+      "kind": "spike",
+      "action": "withhold",
+      "evidence": "81 in 2010 vs about 4.5 in neighbouring years",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-health-personel-national-count-1",
+      "region": "No.of Hospital Midwives",
+      "year": 2019,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "0 in 2019 between 2,694 and 2,610; 2019 was not reported",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-health-personel-national-count-1",
+      "region": "No.of School Dental Therapists",
+      "year": 2019,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "0 in 2019 between 350 and 364; 2019 was not reported",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-health-personel-national-count-1-persons",
+      "region": "No.of Dental Surgeons",
+      "year": 2019,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "0 persons in 2019 between 1,561 and 1,561; 2019 was not reported",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-health-personel-national-count-1-persons",
+      "region": "No.of Dispensers",
+      "year": 2019,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "0 persons in 2019 between 1,698 and 1,640; 2019 was not reported",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-health-personel-national-count-1-persons",
+      "region": "No.of ECG Recordists",
+      "year": 2019,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "0 persons in 2019 between 377 and 418; 2019 was not reported",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-health-personel-national-count-1-persons",
+      "region": "No.of EEG Recordists",
+      "year": 2019,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "0 persons in 2019 between 97 and 110; 2019 was not reported",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-health-personel-national-count-1-persons",
+      "region": "No.of Medical Laboratory Technologists",
+      "year": 2019,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "0 persons in 2019 between 1,843 and 2,099; 2019 was not reported",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-health-personel-national-count-1-persons",
+      "region": "No.of Pharmacists",
+      "year": 2019,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "0 persons in 2019 between 1,744 and 1,974; 2019 was not reported",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-health-personel-national-count-1-persons",
+      "region": "No.of Physiotherapists",
+      "year": 2019,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "0 persons in 2019 between 624 and 738; 2019 was not reported",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-health-personel-national-count-1-persons",
+      "region": "No.of Public Health Inspectors",
+      "year": 2019,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "0 persons in 2019 between 1,971 and 2,183; 2019 was not reported",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-health-personel-national-count-1-persons",
+      "region": "No.of Public Health Midwives",
+      "year": 2019,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "0 persons in 2019 between 6,158 and 6,189; 2019 was not reported",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-health-personel-national-count-1-persons",
+      "region": "No.of Public Health Nursing Sisters",
+      "year": 2019,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "0 persons in 2019 between 314 and 325; 2019 was not reported",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-health-personel-national-count-1-persons",
+      "region": "No.of Radiographers",
+      "year": 2019,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "0 persons in 2019 between 632 and 728; 2019 was not reported",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-health-personel-national-count-1-registrations",
+      "region": "No.of Registered-Assistant Medical Offices",
+      "year": 2019,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "0 registrations in 2019 between 789 and 738; 2019 was not reported",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-industry-and-housing-electricity-sales-electricity-sales-units-total-province",
+      "region": "Southern Province",
+      "year": 2001,
+      "kind": "spike",
+      "action": "withhold",
+      "evidence": "46,622 GWh in 2001 vs about 460–470 in 2000 and 2002; looks like 466.22 with the decimal point lost",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-expenditure-of-provincial-councils-revenue-and-expenditure-of-provincial-councils-expenditure-capital-expenditure-province",
+      "region": "North Central Province",
+      "year": 2013,
+      "kind": "spike",
+      "action": "flag",
+      "evidence": "Rs 298 Mn in 2013 vs Rs 1,687 Mn in 2012 and Rs 1,578 Mn in 2014",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-expenditure-of-provincial-councils-national",
+      "region": "Revenue and Expenditure of Provincial Councils-Expenditure-Capital Expenditure-Total",
+      "year": 2000,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "Rs 0 Mn in 2000 between Rs 2,433 Mn in 1999 and Rs 2,138 Mn in 2001",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-licence-fee-others-province",
+      "region": "Central Province",
+      "year": 2011,
+      "kind": "spike",
+      "action": "flag",
+      "evidence": "Rs 1,369 Mn in 2011 vs about 1 in neighbouring years",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-licence-fee-others-province",
+      "region": "North Central Province",
+      "year": 2007,
+      "kind": "spike",
+      "action": "flag",
+      "evidence": "Rs 147 Mn in 2007 vs about 2.5 in neighbouring years",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-licence-fee-others-province",
+      "region": "North Central Province",
+      "year": 2011,
+      "kind": "spike",
+      "action": "flag",
+      "evidence": "Rs 861 Mn in 2011 vs about 3.5 in neighbouring years",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-licence-fee-others-province",
+      "region": "North Western Province",
+      "year": 2011,
+      "kind": "spike",
+      "action": "flag",
+      "evidence": "Rs 1,366 Mn in 2011 vs about 0.5 in neighbouring years",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-licence-fee-others-province",
+      "region": "Western Province",
+      "year": 2011,
+      "kind": "spike",
+      "action": "flag",
+      "evidence": "Rs 7,359 Mn in 2011 vs about 89 in neighbouring years",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-licence-fee-others-province",
+      "region": "Western Province",
+      "year": 2012,
+      "untilYear": 2021,
+      "kind": "placeholder-zero",
+      "action": "flag",
+      "evidence": "Rs 0 Mn every year 2012–2021 after Rs 28–96 Mn a year in 2000–2010",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-licence-fee-vehicles-province",
+      "region": "Uva Province",
+      "year": 2006,
+      "kind": "spike",
+      "action": "flag",
+      "evidence": "Rs 4 Mn in 2006 vs Rs 50 Mn in 2005 and Rs 61 Mn in 2007",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-profit-and-dividends-province",
+      "year": 2011,
+      "untilYear": 2021,
+      "kind": "placeholder-zero",
+      "action": "note",
+      "evidence": "every province reports 0 from 2011 after real amounts to 2010; the revenue line looks discontinued, so later zeros may mean not collected",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-total-revenue-province",
+      "region": "North Western Province",
+      "year": 1999,
+      "untilYear": 2004,
+      "kind": "copied-row",
+      "action": "withhold",
+      "evidence": "North Western Province 1999–2004 repeats Central Province’s figures exactly (194, 574, 624, 978, 1,077); Receipts - Revenue gives 546–980 for those years",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-national",
+      "region": "Analysis of Revenue Collection of Provincial Councils-Licence Fee - Others-Total",
+      "year": 2011,
+      "kind": "spike",
+      "action": "flag",
+      "evidence": "Rs 11,024 Mn in 2011 vs about Rs 130 Mn in neighbouring years (the province spikes add up to it)",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-transport-motor-vehicles-national",
+      "region": "Transport - Vehicle registrations",
+      "year": 2018,
+      "kind": "spike",
+      "action": "withhold",
+      "evidence": "5,190,526,464 vehicles in 2018 vs about 470,000 in neighbouring years",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-transport-port-services-national-count-1",
+      "region": "Port Services - Vessels arrived",
+      "year": 2018,
+      "kind": "spike",
+      "action": "withhold",
+      "evidence": "145,834 in 2018 vs about 4,900 in neighbouring years",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-e-district",
+      "kind": "dead-series",
+      "action": "purge",
+      "evidence": "every district reports 0 km in every year 2005–2021 (425 region-years)",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-e-province",
+      "year": 2006,
+      "untilYear": 2021,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "every province reports 0 km from 2006 after 39–912 km in 2005; the class looks dropped or reclassified, not removed",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-expressways-province",
+      "region": "Sabaragamuwa Province",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "0 km in 2020 between 2 km in 2019 and 2 km in 2021",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-transport-road-network-national",
+      "region": "Road Network-Class E Roads",
+      "year": 2006,
+      "untilYear": 2022,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "0 km every year 2006–2022 after 1,968 km in 2005; the class looks dropped or reclassified, not removed",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-transport-sltb-or-regional-bus-companies-national-rate-1",
+      "region": "Public road transport - Operated average busses",
+      "year": 2018,
+      "kind": "spike",
+      "action": "withhold",
+      "evidence": "3,802,611 in 2018 vs about 5,300 in neighbouring years; looks like 3,802.611 read as a whole number",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "ldflk-datasets-slbfe-registration-by-country",
+      "duplicateOf": "ldflk-datasets-slbfe-registration-all-sources-by-country",
+      "kind": "duplicate-series",
+      "action": "note",
+      "evidence": "2022 figures match SLBFE Registration All Sources by Country (56 of 57 countries)",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-banking-sector-licensed-commercial-banks-licensed-commercial-banks-number-of-other-banking-outlets-district",
+      "year": 2019,
+      "untilYear": 2020,
+      "duplicateOf": "nuuuwan-group-cbsl-banking-sector-all-banks-banking-sector-number-of-other-banking-outlets-district",
+      "kind": "duplicate-series",
+      "action": "note",
+      "evidence": "in 2019–2020 every district matches the All Banks figure exactly, as if specialised banks had no other outlets",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-revenue-and-expenditure-of-provincial-councils-receipts-revenue-province",
+      "duplicateOf": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-total-revenue-province",
+      "kind": "duplicate-series",
+      "action": "note",
+      "evidence": "125 of 182 region-years match Total Revenue exactly; the two CBSL tables differ mainly in 2006–2008 and 2019–2020",
+      "reviewedAt": "2026-11-25",
+      "origin": "audit"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-transport-motor-vehicles-motor-vehicles-by-land-vehicles-province",
+      "year": 2010,
+      "kind": "swapped-columns",
+      "action": "withhold",
+      "evidence": "2010 figures look swapped with Goods Transport Vehicles: Western 88,570 here vs about 15,000 in 2009 and 2011, and 15,404 there vs about 82,000",
+      "reviewedAt": "2026-11-25",
+      "origin": "manual"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-transport-motor-vehicles-motor-vehicles-by-goods-transport-vehicles-province",
+      "year": 2010,
+      "kind": "swapped-columns",
+      "action": "withhold",
+      "evidence": "2010 figures look swapped with Land Vehicles: Western 15,404 here vs about 82,000 in 2009 and 2011, and 88,570 there vs about 15,000",
+      "reviewedAt": "2026-11-25",
+      "origin": "manual"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-national",
+      "year": 2000,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "every series reports 0 in 2000, including Total Revenue (Rs 6,993 Mn in 1999, Rs 7,536 Mn in 2001)",
+      "reviewedAt": "2026-11-25",
+      "origin": "manual"
+    },
+    {
+      "datasetId": "province-gdp-by-sector",
+      "region": "Southern Province",
+      "year": 2006,
+      "kind": "copied-row",
+      "action": "withhold",
+      "evidence": "the source repeats Central Province’s 2006 row for Southern Province",
+      "reviewedAt": "2026-11-25",
+      "origin": "manual"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-turnover-tax-province",
+      "year": 2012,
+      "kind": "level-shift",
+      "action": "note",
+      "evidence": "collections fall from Rs 2,186 Mn (Western, 2011) to Rs 87 Mn in 2012 in every province; the tax was largely replaced in 2011, so the drop is real",
+      "reviewedAt": "2026-11-25",
+      "origin": "manual"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-excise-duty-on-liquor-province",
+      "year": 2012,
+      "kind": "level-shift",
+      "action": "note",
+      "evidence": "collections jump from near 0 to Rs 22–295 Mn in 2012 in most provinces; this looks like a change in what the line covers, not an error",
+      "reviewedAt": "2026-11-25",
+      "origin": "manual"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-population-statistics-mid-year-population-by-province-mid-year-population-province",
+      "year": 2012,
+      "kind": "level-shift",
+      "action": "note",
+      "evidence": "estimates are rebased on the 2012 census, so 2011 to 2012 is not a real change (Central 2,727 to 2,582 thousand)",
+      "reviewedAt": "2026-11-25",
+      "origin": "manual"
+    }
+  ],
+  "rejected": [
+    {
+      "datasetId": "ldflk-datasets-deportations-by-nationality",
+      "region": "Chinese",
+      "year": 2022,
+      "kind": "spike",
+      "reason": "small counts by country swing for real reasons",
+      "evidence": "1 in 2022 vs about 9 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-deportations-by-nationality",
+      "region": "Nepalese",
+      "year": 2022,
+      "kind": "spike",
+      "reason": "small counts by country swing for real reasons",
+      "evidence": "1 in 2022 vs about 11 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-deportations-by-nationality",
+      "region": "Ivorian",
+      "year": 2022,
+      "kind": "placeholder-zero",
+      "reason": "small counts by country swing for real reasons",
+      "evidence": "0 in 2022 between 1 and 1",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-deportations-by-nationality",
+      "region": "Thai",
+      "year": 2021,
+      "kind": "placeholder-zero",
+      "reason": "small counts by country swing for real reasons",
+      "evidence": "0 in 2021 between 12 and 23",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-number-of-complaints-received",
+      "kind": "dead-series",
+      "reason": "valid one-number-a-year tables; the series reader does not parse a table without a label column (app limitation, not bad data)",
+      "evidence": "No values.",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-number-of-complaints-resolved",
+      "kind": "dead-series",
+      "reason": "valid one-number-a-year tables; the series reader does not parse a table without a label column (app limitation, not bad data)",
+      "evidence": "No values.",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-slbfe-registration-by-country-vs-manpower-level",
+      "region": "Iraq",
+      "year": 2021,
+      "kind": "placeholder-zero",
+      "reason": "small counts by country swing for real reasons",
+      "evidence": "0 registrations in 2021 between 95 and 141",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-slbfe-registration-by-country-vs-manpower-level",
+      "region": "Ethiopia",
+      "year": 2023,
+      "untilYear": 2024,
+      "kind": "placeholder-zero",
+      "reason": "small counts by country swing for real reasons",
+      "evidence": "0 registrations every year 2023–2024 after 6 in 2022",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Bhutan",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "1 persons in 2021 vs about 25 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "China",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "258 persons in 2021 vs about 4,500 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Ecuador",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "2 persons in 2021 vs about 10 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Japan",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "159 persons in 2021 vs about 1,600 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Malaysia",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "158 persons in 2021 vs about 990 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Malta",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "9 persons in 2021 vs about 71 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Mauritius",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "13 persons in 2021 vs about 120 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Monaco",
+      "year": 2022,
+      "kind": "spike",
+      "reason": "not clearly an upstream error",
+      "evidence": "31 persons in 2022 vs about 3 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Myanmar",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "9 persons in 2021 vs about 65 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "New Zealand",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "167 persons in 2021 vs about 930 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Papua New Guinea",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "2 persons in 2021 vs about 18 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "South Africa",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "109 persons in 2021 vs about 580 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "South Korea",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "120 persons in 2021 vs about 640 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Algeria",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 49 and 21",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Bahrain",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 110 and 81",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Bangladesh",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 1,029 and 544",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Belarus",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 400 and 359",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Belgium",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 1,316 and 639",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Colombia",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 110 and 37",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Egypt",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 485 and 268",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "France",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 6,824 and 3,021",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Georgia",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 56 and 60",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Hungary",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 599 and 322",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "India",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 48,442 and 23,566",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Indonesia",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 543 and 188",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Iran",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 277 and 181",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Iraq",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 88 and 115",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Jordan",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 517 and 323",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Kuwait",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 331 and 98",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Kyrgyzstan",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 84 and 67",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Latvia",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 314 and 170",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Lebanon",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 479 and 252",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Luxembourg",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 58 and 43",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Moldova",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 74 and 38",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Oman",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 318 and 132",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Pakistan",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 1,431 and 1,004",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Palestinian Territories",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 99 and 38",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Romania",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 937 and 581",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Russian Federation",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 17,559 and 10,793",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Saudi Arabia",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 896 and 741",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Slovakia",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 577 and 311",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Sudan",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 57 and 69",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Sweden",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 4,906 and 1,070",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Tunisia",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 278 and 55",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Ukraine",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 6,063 and 3,562",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "United Arab Emirates",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 369 and 169",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-country-and-month",
+      "region": "Yemen",
+      "year": 2020,
+      "kind": "placeholder-zero",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "0 persons in 2020 between 47 and 21",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-month",
+      "region": "April",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "4,168 persons in 2021 vs about 83,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-month",
+      "region": "August",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "5,040 persons in 2021 vs about 72,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-month",
+      "region": "February",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "3,366 persons in 2021 vs about 100,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-month",
+      "region": "January",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "1,682 persons in 2021 vs about 92,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-month",
+      "region": "July",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "2,429 persons in 2021 vs about 58,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-month",
+      "region": "June",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "1,614 persons in 2021 vs about 32,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-month",
+      "region": "March",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "4,581 persons in 2021 vs about 120,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-month",
+      "region": "May",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "COVID-19: arrivals collapsed in 2020–2021",
+      "evidence": "1,497 persons in 2021 vs about 19,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-tourist-arrivals-by-port",
+      "region": "Mattala Rajapaksa International Airport",
+      "year": 2022,
+      "kind": "placeholder-zero",
+      "reason": "Mattala had almost no international traffic; not clearly an error",
+      "evidence": "0 persons in 2022 between 14,406 and 71,093",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-banking-sector-licensed-commercial-banks-national-currency-rs-1000000",
+      "region": "Licensed Commercial Banks- Provision for Bad and Doubtful Debts and Loan Write-offs (net)",
+      "year": 2010,
+      "kind": "spike",
+      "reason": "provisions swing with the credit cycle; plausible",
+      "evidence": "Rs 1,073 Mn in 2010 vs about 9,200 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-banking-sector-licensed-specialised-banks-national-count-1",
+      "region": "Licensed Specialised Banks- Number of Other Banking Outlets GAMPAHA",
+      "year": 2019,
+      "untilYear": 2020,
+      "kind": "placeholder-zero",
+      "reason": "specialised banks report no other outlets anywhere from 2019; consistent with All Banks = Licensed Commercial Banks (noted there)",
+      "evidence": "0 every year 2019–2020 after 27 in 2018",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-central-government-finance-debt-statistics-national-currency-rs-1000000",
+      "region": "Outstanding Rupee Loans",
+      "year": 2023,
+      "untilYear": 2026,
+      "kind": "placeholder-zero",
+      "reason": "Rupee loans were retired; zero outstanding can be real",
+      "evidence": "Rs 0 Mn every year 2023–2026 after 24,088 in 2022",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-adb-external-indebtedness-as-of-end-of-year-million-national-percent-1",
+      "region": "Average terms of new commitments - Grant element (Pct.)",
+      "year": 2018,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.1602% in 2018 vs about 13 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-adb-external-indebtedness-as-of-end-of-year-million-national-percent-1",
+      "region": "EXTERNAL Average terms of new commitments Grace period (years) Private nonguaranteed Debt service (Pct. of exports of goods and services) Changes in inventories",
+      "year": 2018,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.1602% in 2018 vs about 13 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-adb-government-financeu-fiscal-year-ending-31-december-slrs-million-national-currency-rs-1000000",
+      "region": "GOVERNMENT Revenue Taxes Taxes on international trade and transaction Other taxes on income profits and capital gains Changes in inventories",
+      "year": 2018,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "Rs 1,068.676 Mn in 2018 vs about 24,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-imf-imf-sri-lanka-data-national-currency-1",
+      "region": "Other Investment Liabilities",
+      "year": 1998,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "17.14 in 1998 vs about 300 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-imf-imf-sri-lanka-data-national-currency-1",
+      "region": "Other Investment Liabilities",
+      "year": 2001,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "40.44 in 2001 vs about 300 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-national-accounts-gdp-at-constant-prices-base-year-2002-national-currency-rs-1000000",
+      "region": "GDP - Exp. at Constant (2002) Prices - GDCF - Changes in Stocks",
+      "year": 2012,
+      "kind": "spike",
+      "reason": "changes in stocks can be close to zero; plausible",
+      "evidence": "Rs 884.86 Mn in 2012 vs about 52,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-national-accounts-gdp-at-current-prices-base-year-2010-national-currency-rs-1000000",
+      "region": "GDP - Current Market Prices (2010 Series) - Industries - Manufacture of coke and refined petroleum p",
+      "year": 2016,
+      "kind": "spike",
+      "reason": "refinery output varies with shutdowns; plausible",
+      "evidence": "Rs 5,048.89 Mn in 2016 vs about 38,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-adb-price-indexes-period-averages-national-index-1-index",
+      "region": "PRICE Retail prices (SLRs or L) Implicit GDP deflator_ 1998 _ 2002 _ 2015 = 100 Miscellaneous goods and services Consumer price indexr Changes in inventories",
+      "year": 2019,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.7587 index in 2019 vs about 6.3 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-adb-price-indexes-period-averages-national-index-1-index",
+      "region": "Retail prices (SLRs or L) - Implicit GDP deflator_ 1998 _ 2002 _ 2015 = 100 - Miscellaneous goods and services - Food and nonalcoholic beverages price indexr",
+      "year": 2019,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.7587 index in 2019 vs about 6.3 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-licence-fee-others-province",
+      "region": "North Central Province",
+      "year": 2009,
+      "kind": "spike",
+      "reason": "dip only because 2007 next to it is a spike; 4 is normal for this series",
+      "evidence": "Rs 4 Mn in 2009 vs about 74 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-turnover-tax-province",
+      "region": "Sabaragamuwa Province",
+      "year": 2012,
+      "kind": "spike",
+      "reason": "turnover tax collapsed after the 2011 reform; small post-2011 amounts are real",
+      "evidence": "Rs 5 Mn in 2012 vs about 100 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-turnover-tax-province",
+      "region": "Uva Province",
+      "year": 2012,
+      "kind": "spike",
+      "reason": "turnover tax collapsed after the 2011 reform; small post-2011 amounts are real",
+      "evidence": "Rs 8 Mn in 2012 vs about 100 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-turnover-tax-province",
+      "region": "Uva Province",
+      "year": 2013,
+      "kind": "spike",
+      "reason": "turnover tax collapsed after the 2011 reform; small post-2011 amounts are real",
+      "evidence": "Rs 4 Mn in 2013 vs about 62 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-turnover-tax-province",
+      "region": "Eastern Province",
+      "year": 2012,
+      "untilYear": 2021,
+      "kind": "placeholder-zero",
+      "reason": "turnover tax collapsed after the 2011 reform; small post-2011 amounts are real",
+      "evidence": "Rs 0 Mn every year 2012–2021 after 246 in 2011",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-national",
+      "region": "Analysis of Revenue Collection of Provincial Councils-Licence Fee - Others-Total",
+      "year": 2012,
+      "kind": "spike",
+      "reason": "not clearly an upstream error",
+      "evidence": "Rs 1 Mn in 2012 vs about 6 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-national",
+      "region": "Analysis of Revenue Collection of Provincial Councils-Licence Fee - Liquor-Total",
+      "year": 2000,
+      "kind": "placeholder-zero",
+      "reason": "covered by the dataset-wide 2000 withhold (every series 0 that year)",
+      "evidence": "Rs 0 Mn in 2000 between 118 and 126",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-national",
+      "region": "Analysis of Revenue Collection of Provincial Councils-Turnover Tax-Total",
+      "year": 2000,
+      "kind": "placeholder-zero",
+      "reason": "covered by the dataset-wide 2000 withhold (every series 0 that year)",
+      "evidence": "Rs 0 Mn in 2000 between 3,361 and 3,705",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-thrift-credit-co-operative-societies-loans-national",
+      "region": "Thrift & Credit Co-operative Societies-Loans Granted-Commerce & Other Projects",
+      "year": 2020,
+      "untilYear": 2022,
+      "kind": "placeholder-zero",
+      "reason": "loan category may have been discontinued; not clearly an error",
+      "evidence": "Rs 0 Mn every year 2020–2022 after 6,344 in 2019",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-transport-motor-vehicles-motor-vehicles-by-goods-transport-vehicles-province",
+      "region": "Western Province",
+      "year": 2010,
+      "kind": "spike",
+      "reason": "covered by the dataset-wide 2010 withhold (land and goods columns swapped)",
+      "evidence": "15,404 vehicles in 2010 vs about 82,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-transport-motor-vehicles-motor-vehicles-by-land-vehicles-province",
+      "region": "Central Province",
+      "year": 2010,
+      "kind": "spike",
+      "reason": "covered by the dataset-wide 2010 withhold (land and goods columns swapped)",
+      "evidence": "22,817 vehicles in 2010 vs about 4,300 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-transport-motor-vehicles-motor-vehicles-by-land-vehicles-province",
+      "region": "Sabaragamuwa Province",
+      "year": 2010,
+      "kind": "spike",
+      "reason": "covered by the dataset-wide 2010 withhold (land and goods columns swapped)",
+      "evidence": "12,804 vehicles in 2010 vs about 2,400 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-transport-motor-vehicles-motor-vehicles-by-land-vehicles-province",
+      "region": "Western Province",
+      "year": 2010,
+      "kind": "spike",
+      "reason": "covered by the dataset-wide 2010 withhold (land and goods columns swapped)",
+      "evidence": "88,570 vehicles in 2010 vs about 15,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-adb-uncategorized-national-currency-1",
+      "region": "Revenue - Taxes - Other taxes",
+      "year": 2018,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "1,068.676 in 2018 vs about 24,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-adb-uncategorized-national-index-1-index",
+      "region": "Agriculture_ 2014–2016 = 100 - Implicit GDP deflator_ 1998 _ 2002 _ 2015 = 100 - Miscellaneous goods and services - Food and nonalcoholic beverages price indexr",
+      "year": 2019,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.7587 index in 2019 vs about 6.3 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-adb-uncategorized-national-percent-1",
+      "region": "Total debt outstanding and disbursed - Grant element (Pct.)",
+      "year": 2018,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.1602% in 2018 vs about 13 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-count-1",
+      "region": "Children out of school primary",
+      "year": 2013,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "4,795 in 2013 vs about 94,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-count-1",
+      "region": "Industrial design applications nonresident by count",
+      "year": 1992,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "115 in 1992 vs about 15 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-count-1",
+      "region": "Industrial design applications nonresident by count",
+      "year": 1993,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "4 in 1993 vs about 47 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-count-1-casualties",
+      "region": "Number of deaths ages 5-9 years",
+      "year": 2004,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "3,864 casualties in 2004 vs about 680 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-count-1-persons",
+      "region": "Battle-related deaths (number of people)",
+      "year": 2003,
+      "kind": "spike",
+      "reason": "ceasefire years: fewer battle deaths is real",
+      "evidence": "29 persons in 2003 vs about 1,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-count-1-persons",
+      "region": "Battle-related deaths (number of people)",
+      "year": 2005,
+      "kind": "spike",
+      "reason": "ceasefire years: fewer battle deaths is real",
+      "evidence": "88 persons in 2005 vs about 590 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-1",
+      "region": "Arms imports (SIPRI trend indicator values)",
+      "year": 1989,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "6,000,000 in 1989 vs about 65,000,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-rs-1",
+      "region": "Other taxes (current LCU)",
+      "year": 2003,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "Rs 51,000,000 in 2003 vs about 5,500,000,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-rs-1",
+      "region": "Other taxes (current LCU)",
+      "year": 2018,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "Rs 1,068,676,362 in 2018 vs about 24,000,000,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-rs-1",
+      "region": "Other taxes (current LCU)",
+      "year": 2020,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "Rs 45,372,386,625 in 2020 vs about 8,100,000,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-us-1",
+      "region": "Foreign direct investment net outflows (BoP current US$)",
+      "year": 2001,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "US$ 1,000 in 2001 vs about 13,000,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-us-1",
+      "region": "Investment in energy with private participation (current US$)",
+      "year": 2006,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "US$ 1,000,000 in 2006 vs about 46,000,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-us-1",
+      "region": "Net bilateral aid flows from DAC donors Belgium (current US$)",
+      "year": 2001,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "US$ 10,000 in 2001 vs about 55,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-us-1",
+      "region": "Net bilateral aid flows from DAC donors European Union institutions (current US$)",
+      "year": 1972,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "US$ 10,000 in 1972 vs about 580,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-us-1",
+      "region": "Net bilateral aid flows from DAC donors Ireland (current US$)",
+      "year": 2005,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "US$ 5,030,000 in 2005 vs about 710,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-us-1",
+      "region": "Net bilateral aid flows from DAC donors Ireland (current US$)",
+      "year": 2017,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "US$ 13,152 in 2017 vs about 130,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-us-1",
+      "region": "Net bilateral aid flows from DAC donors Lithuania (current US$)",
+      "year": 2015,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "US$ 1,178 in 2015 vs about 12,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-us-1",
+      "region": "Net bilateral aid flows from DAC donors New Zealand (current US$)",
+      "year": 2010,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "US$ 190,000 in 2010 vs about 1,100,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-us-1",
+      "region": "Net bilateral aid flows from DAC donors Poland (current US$)",
+      "year": 2011,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "US$ 10,000 in 2011 vs about 70,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-us-1",
+      "region": "Net bilateral aid flows from DAC donors Sweden (current US$)",
+      "year": 1970,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "US$ 30,000 in 1970 vs about 150,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-us-1",
+      "region": "Net official flows from UN agencies UNHCR (current US$)",
+      "year": 2006,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "US$ 100,000 in 2006 vs about 1,100,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-us-1",
+      "region": "Net official flows from UN agencies UNHCR (current US$)",
+      "year": 2019,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "US$ 354,346 in 2019 vs about 1,800,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-us-1",
+      "region": "Net official flows from UN agencies WFP (current US$)",
+      "year": 2018,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "US$ 38,207 in 2018 vs about 550,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-us-1",
+      "region": "Public private partnerships investment in energy (current US$)",
+      "year": 2006,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "US$ 1,000,000 in 2006 vs about 46,000,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-currency-us-1",
+      "region": "Stocks traded total value (current US$)",
+      "year": 1996,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "US$ 58,900,000 in 1996 vs about 300,000,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "CO2 emissions from solid fuel consumption (Pct. of total)",
+      "year": 1972,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.1035% in 1972 vs about 0.67 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Electricity production from renewable sources excluding hydroelectric (Pct. of total)",
+      "year": 2014,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "16.2444% in 2014 vs about 3.1 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Foreign direct investment net outflows (Pct. of GDP)",
+      "year": 2001,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.000006% in 2001 vs about 0.082 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Fuel exports (Pct. of merchandise exports)",
+      "year": 1974,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "7.5063% in 1974 vs about 0.35 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Fuel exports (Pct. of merchandise exports)",
+      "year": 1975,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.0465% in 1975 vs about 0.44 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Fuel exports (Pct. of merchandise exports)",
+      "year": 1976,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.4940% in 1976 vs about 3.1 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Fuel exports (Pct. of merchandise exports)",
+      "year": 2005,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.0082% in 2005 vs about 0.072 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Insurance and financial services (Pct. of commercial service exports)",
+      "year": 2001,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "31.6853% in 2001 vs about 4.2 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Insurance and financial services (Pct. of service exports BoP)",
+      "year": 2001,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "31.1823% in 2001 vs about 4.1 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Interest rate spread (lending rate minus deposit rate Pct.)",
+      "year": 2014,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.34% in 2014 vs about 2.2 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Lower secondary completion rate total (Pct. of relevant age group)",
+      "year": 1976,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "7.1869% in 1976 vs about 49 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Machinery and transport equipment (Pct. of value added in manufacturing)",
+      "year": 2006,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.3764% in 2006 vs about 3.5 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Merchandise exports to low- and middle-income economies in Latin America & the Caribbean (Pct. of total merchandise exports)",
+      "year": 1976,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.0049% in 1976 vs about 0.32 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Merchandise imports from low- and middle-income economies in Latin America & the Caribbean (Pct. of total merchandise imports)",
+      "year": 1982,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.1150% in 1982 vs about 0.61 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Other taxes (Pct. of revenue)",
+      "year": 2003,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.0179% in 2003 vs about 2.2 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Other taxes (Pct. of revenue)",
+      "year": 2018,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.0553% in 2018 vs about 1.7 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Share of tariff lines with specific rates all products (Pct.)",
+      "year": 2015,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "5.0465% in 2015 vs about 0.22 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Share of tariff lines with specific rates manufactured products (Pct.)",
+      "year": 2008,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.3660% in 2008 vs about 0.032 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Share of tariff lines with specific rates manufactured products (Pct.)",
+      "year": 2015,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "4.0754% in 2015 vs about 0.22 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Share of tariff lines with specific rates manufactured products (Pct.)",
+      "year": 2019,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.0124% in 2019 vs about 0.063 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "Share of tariff lines with specific rates primary products (Pct.)",
+      "year": 2015,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "11.4379% in 2015 vs about 0.31 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "PM2.5 pollution population exposed to levels exceeding WHO Interim Target-1 value (Pct. of total)",
+      "year": 2016,
+      "untilYear": 2017,
+      "kind": "placeholder-zero",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0% every year 2016–2017 after 2.5265 in 2015",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-percent-1",
+      "region": "PM2.5 pollution population exposed to levels exceeding WHO Interim Target-2 value (Pct. of total)",
+      "year": 2016,
+      "untilYear": 2017,
+      "kind": "placeholder-zero",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0% every year 2016–2017 after 57.7886 in 2015",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-quantity-1000-tonnes",
+      "region": "CO2 emissions from solid fuel consumption (kt)",
+      "year": 1972,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "3.667 tonnes ('000) in 1972 vs about 22 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-quantity-1000000-tonnes-co2e",
+      "region": "Carbon dioxide (CO2) emissions from Power Industry (Energy) (Mt CO2e)",
+      "year": 1985,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.0375 tonnes CO2e (Mn) in 1985 vs about 0.26 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-quantity-1000000-tonnes-co2e",
+      "region": "Carbon dioxide (CO2) emissions from Power Industry (Energy) (Mt CO2e)",
+      "year": 1986,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.0062 tonnes CO2e (Mn) in 1986 vs about 0.12 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-quantity-1000000-tonnes-co2e",
+      "region": "Carbon dioxide (CO2) emissions from Power Industry (Energy) (Mt CO2e)",
+      "year": 1990,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.0062 tonnes CO2e (Mn) in 1990 vs about 0.11 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-quantity-1000000-tonnes-co2e",
+      "region": "Nitrous oxide (N2O) emissions from Power Industry (Energy) (Mt CO2e)",
+      "year": 1985,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.0001 tonnes CO2e (Mn) in 1985 vs about 0.0005 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-quantity-1000000-tonnes-co2e",
+      "region": "Nitrous oxide (N2O) emissions from Fugitive Emissions (Energy) (Mt CO2e)",
+      "year": 2018,
+      "untilYear": 2024,
+      "kind": "placeholder-zero",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0 tonnes CO2e (Mn) every year 2018–2024 after 0.0005 in 2017",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-rate-1",
+      "region": "Incidence of HIV ages 15-24 (per 1 000 uninfected population ages 15-24)",
+      "year": 2018,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "0.01 in 2018 vs about 0.055 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-world-bank-world-bank-sri-lanka-data-national-rate-1-per-1-000",
+      "region": "Probability of dying among children ages 5-9 years (per 1 000)",
+      "year": 2004,
+      "kind": "spike",
+      "reason": "international-agency national series: one-off swings are common and often real (conflict, tsunami, aid that starts and stops); not clearly an upstream error",
+      "evidence": "11.2 per 1,000 in 2004 vs about 2 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "ldflk-datasets-slbfe-registration-through-private-sources-by-country",
+      "duplicateOf": "ldflk-datasets-slbfe-registration-by-country",
+      "kind": "duplicate-series",
+      "reason": "small counts by country swing for real reasons",
+      "evidence": "80 of 101 shared region-years (79%) match SLBFE Registration by Country exactly",
+      "reviewedAt": "2026-11-25"
+    }
+  ],
+  "pending": []
+}

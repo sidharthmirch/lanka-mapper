@@ -4,7 +4,7 @@
 # (.github/workflows/data-refresh.yml), a Linux VPS (systemd timer or cron)
 # and the macOS LaunchAgent (via scripts/ceb-refresh.sh). See README.md here.
 #
-# Usage: scripts/pipeline/refresh.sh [all|ceb|catalogs[,...]]     (default: all)
+# Usage: scripts/pipeline/refresh.sh [all|ceb|catalogs|population[,...]]     (default: all)
 #
 # Environment (all optional):
 #   LANKA_MAPPER_REPO    checkout to refresh (default: the repo containing this script)
@@ -58,8 +58,8 @@ die() { log "ERROR: $*"; RESULT=error; exit 1; }
 skip() { log "skipping run: $*"; RESULT=ok; exit 0; }
 
 case "$JOBS" in
-  *,all,* | *,ceb,* | *,catalogs,*) ;;
-  *) die "unknown job list '${1:-}'; use all, ceb or catalogs" ;;
+  *,all,* | *,ceb,* | *,catalogs,* | *,population,*) ;;
+  *) die "unknown job list '${1:-}'; use all, ceb, catalogs or population" ;;
 esac
 
 cd "$REPO" 2>/dev/null || die "repo not found: ${REPO:-<unset>} (set LANKA_MAPPER_REPO)"
@@ -136,6 +136,7 @@ while :; do
 
   wanted ceb && run_job ceb scripts/build-ceb-generation.mjs
   wanted catalogs && run_job catalogs scripts/pipeline/snapshot-catalogs.mjs
+  wanted population && run_job population scripts/pipeline/snapshot-population.mjs
   "$NODE_BIN" scripts/pipeline/status.mjs reevaluate >/dev/null || die "status re-evaluation failed"
 
   # Validation gate: nothing invalid is ever committed.

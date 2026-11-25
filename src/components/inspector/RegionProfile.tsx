@@ -164,7 +164,7 @@ export default function RegionProfile({
                 {comparisonText(row.value, model.mean, measure, domain)}
               </Row>
               {provinceMean !== undefined && provinceSize > 1 && row.province && (
-                <Row label={`vs ${row.province.replace(/ Province$/, '')} mean`} hint={`${provinceSize} districts`}>
+                <Row label={`vs ${row.province.replace(/ Province$/, '')} mean`} hint={provinceSize <= 2 ? `only ${provinceSize} districts: a small group` : `${provinceSize} districts`}>
                   {comparisonText(row.value, provinceMean, measure, domain)}
                 </Row>
               )}

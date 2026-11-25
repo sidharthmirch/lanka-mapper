@@ -7,6 +7,7 @@ Scheduled jobs that keep lanka-mapper's baked data fresh and say honestly when i
 | `ceb-generation` | `public/data/ceb-generation.json` | `edlcare.edl.lk/api/gensum/load-curve` | every 3 h | CEB data (`dataAsOf`) older than 36 h |
 | `catalog-nuuuwan` | `public/data/snapshots/nuuuwan-all.json` | `nuuuwan/lanka_data_timeseries@data:all.json` | daily 01:23 UTC | no successful check for 72 h |
 | `catalog-ldflk` | `public/data/snapshots/ldflk-tree.json` | `LDFLK/datasets@main` git tree | daily 01:23 UTC | no successful check for 72 h |
+| `population-cbsl` | `public/data/snapshots/cbsl-mid-year-population.json` | CBSL ESS Table 3.21 xlsx (newest edition) | daily 01:23 UTC | no successful check for 72 h |
 
 Every run writes `public/data/pipeline-status.json` (`PipelineStatus` in `src/types/index.ts`). The UI should read it rather than call anything "live", and should treat a job as stale once its `dataAsOf` (CEB) or `lastSuccessAt` (catalogs) passes the threshold above, even when the file says `ok`: if the scheduler dies, nothing is left to rewrite the file.
 
@@ -20,6 +21,8 @@ Every run writes `public/data/pipeline-status.json` (`PipelineStatus` in `src/ty
 4. **Gate:** `validate.mjs` checks every pipeline file: schema, CEB plausibility (300–4,500 MW, shares sum to ~100%, no NaN), and that each snapshot's sha256 matches its manifest entry. If the gate fails, the files are restored and nothing is committed.
 5. It commits only if something changed (`chore(data): refresh pipeline data`, no skip marker) and pushes. If the push is rejected, it drops its own commit and redoes the run on the new tip. It never force-pushes.
 
+The population snapshot feeds `src/data/denominators.json`, which the pipeline does not rebuild, because that needs `npm ci`. When a new CBSL edition lands, `npm run validate` warns until someone runs `npm run build-denominators` (docs/data/population-sources.md).
+
 Unchanged data never churns git. Status timestamps for an unchanged verdict are refreshed at most every 20 h, which works as a heartbeat. In practice that's one or two commits, and deploys, a day.
 
 **Trigger chain to deploy:** On GitHub, `data-refresh.yml` pushes with `GITHUB_TOKEN`, which never fires `on: push`. Its `deploy` job therefore calls `nextjs.yml` through `workflow_call`, passing the pushed SHA. From a VPS or Mac, the push uses a deploy key, so `nextjs.yml` runs on `push` as normal. `nextjs.yml` runs `validate.mjs` before every build.
@@ -31,6 +34,7 @@ Unchanged data never churns git. Status timestamps for an unchanged verdict are 
 ```bash
 node scripts/build-ceb-generation.mjs          # CEB only, no git
 node scripts/pipeline/snapshot-catalogs.mjs    # catalogs only, no git
+node scripts/pipeline/snapshot-population.mjs  # CBSL mid-year population only, no git
 node scripts/pipeline/validate.mjs             # the gate
 node scripts/pipeline/status.mjs print         # what the UI will see
 node --test scripts/pipeline/test/             # unit tests (no npm install needed)
@@ -77,3 +81,16 @@ Register a runner on the VPS (repo > Settings > Actions > Runners > New self-hos
 ## Adding a job
 
 Register it in `JOBS` in `lib/status.mjs` (id, label, source, cadence, stale rule). Call `recordRun(id, outcome)` at the end of the job script. Add a validator in `lib/validators.mjs` and wire it into `validate.mjs`. Add the job to `refresh.sh` and to the output paths there (`PATHS`).
+
+## Data quality register
+
+Upstream snapshots are never edited. Values that look wrong are recorded in `src/data/data-quality.json`, and the data layer applies the register (`src/lib/qualityRegister.ts`):
+
+| action | what the app does |
+| --- | --- |
+| `flag` | The value stays visible, with a suspect mark in the map tooltip, legend caption, plot point and table cell. It is left out of class breaks, the legend's min/max and the symbol scale. |
+| `withhold` | The region-year is treated as no data, and the tooltip gives the reason. A year withheld for every region is dropped from the time axis. |
+| `purge` | The dataset (or metric) is removed from the catalog and listed under "Removed from the catalog" in the Sources tab. Use this only when the series is entirely unusable: all zero, empty, or an exact duplicate. |
+| `note` | The finding is shown in the Sources tab only, for example a real level shift. |
+
+`npm run audit:data` runs the detector (`src/lib/dataQuality.ts`: isolated spikes, placeholder zero runs, dead/constant series, copied rows, duplicate datasets) over the offline catalog. Add `--network` to include the LDFLK per-year tables. The script rewrites `pending` and never touches the reviewed `entries` or `rejected` lists. To review, move each pending candidate into `entries` (with `action` and `reviewedAt`) or into `rejected` (with a `reason`). Hand-written entries carry `"origin": "manual"`. `npm run validate` warns about unreviewed candidates and entries the detector no longer finds. It fails only on a malformed entry. When you purge a mappable dataset, also delete its decision from `src/data/map-decisions.json`, then run `npm run review:datasets -- --check`.

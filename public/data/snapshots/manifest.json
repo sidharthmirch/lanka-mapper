@@ -1,5 +1,16 @@
 {
   "snapshots": {
+    "cbsl-mid-year-population.json": {
+      "jobId": "population-cbsl",
+      "upstream": "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table3.21_e.xlsx",
+      "edition": 2026,
+      "upstreamCommittedAt": "2026-09-29T12:52:17.000Z",
+      "sha256": "6aa826387fe6ee5018ff3a6d938d1f767f907204064bc8b0c3a2c28c46f85a83",
+      "bytes": 6832,
+      "records": 300,
+      "years": "2014-2025",
+      "updatedAt": "2026-11-25T20:27:49.118Z"
+    },
     "ldflk-tree.json": {
       "jobId": "catalog-ldflk",
       "upstream": "https://api.github.com/repos/LDFLK/datasets/git/trees/main?recursive=1",

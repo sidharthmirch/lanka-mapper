@@ -11,6 +11,7 @@ import {
   normalizationOptions,
   normalizeMapRows,
   normalizeSeries,
+  populationBasisCoverage,
   populationFor,
   resolveMapDecision,
   type MapDecision,
@@ -47,17 +48,34 @@ const E: Record<string, Entry> = {
 describe('populationFor', () => {
   it.each<[string, string, 'district' | 'province', number, ReturnType<typeof populationFor>]>([
     ['census year', 'Colombo', 'district', 2012, { value: 2324349, basisYear: 2012, basis: 'census' }],
+    ['census beats the estimate for the same year', 'Colombo', 'district', 2024, { value: 2375415, basisYear: 2024, basis: 'census' }],
     ['upstream spelling', 'Monaragala', 'district', 2012, { value: 451058, basisYear: 2012, basis: 'census' }],
-    ['mid-year estimate (stored in persons)', 'Western Province', 'province', 2015, { value: 5974000, basisYear: 2015, basis: 'estimate' }],
+    ['official estimate after the last census (stored in persons)', 'Colombo', 'district', 2025, { value: 2371000, basisYear: 2025, basis: 'estimate' }],
+    ['official estimate adjusted to the censuses around it', 'Western Province', 'province', 2015, { value: 5974873, basisYear: 2015, basis: 'estimate-adjusted', bracket: [2012, 2024] }],
     ['census sum beats the estimate', 'Uva', 'province', 2012, { value: 1266463, basisYear: 2012, basis: 'census' }],
-    ['between two censuses', 'Mannar', 'district', 2010, { value: 99998, basisYear: 2010, basis: 'interpolated', bracket: [1981, 2012] }],
+    ['census share between two censuses', 'Mannar', 'district', 2010, { value: 99659, basisYear: 2010, basis: 'share-interpolated', bracket: [1981, 2012] }],
+    ['straight line between stored years (pre-1981 province)', 'Uva', 'province', 1975, { value: 850880, basisYear: 1975, basis: 'interpolated', bracket: [1971, 1981] }],
     ['nearest year within 10 years', 'Jaffna', 'district', 2005, { value: 583882, basisYear: 2012, basis: 'nearest' }],
-    ['after the last census', 'Colombo', 'district', 2030, { value: 2375415, basisYear: 2024, basis: 'nearest' }],
+    ['after the last estimate', 'Colombo', 'district', 2030, { value: 2371000, basisYear: 2025, basis: 'nearest' }],
     ['more than 10 years from any count', 'Jaffna', 'district', 2001, null],
     ['before the district existed, beyond 10 years', 'Gampaha', 'district', 1965, null],
     ['unknown region', 'Atlantis', 'district', 2012, null],
   ])('%s', (_label, region, level, year, expected) => {
     expect(populationFor(region, level, year)).toEqual(expected)
+  })
+})
+
+describe('populationBasisCoverage', () => {
+  // One rule: each region-year is counted once under its basis ('none' when there is no denominator).
+  it.each<[string, 'district' | 'province', number[], ReturnType<typeof populationBasisCoverage>]>([
+    ['a census year', 'district', [2012], { census: 1 }],
+    ['the 2001 census skipped 7 districts', 'district', [2001], { census: 18 / 25, 'share-interpolated': 5 / 25, none: 2 / 25 }],
+    ['census and estimate years mixed', 'province', [2024, 2025], { census: 0.5, estimate: 0.5 }],
+    ['no years', 'district', [], {}],
+  ])('%s', (_label, level, years, expected) => {
+    const got = populationBasisCoverage(level, years)
+    expect(Object.keys(got).sort()).toEqual(Object.keys(expected).sort())
+    for (const [k, v] of Object.entries(expected)) expect(got[k as keyof typeof got]).toBeCloseTo(v as number, 10)
   })
 })
 
@@ -135,19 +153,19 @@ describe('normalizeSeries / normalizeMapRows', () => {
   const revenue = E.provincialRevenue.measure!
 
   it('divides by the same-year denominator and leaves missing denominators as no data', () => {
-    // Western Province 2015: 5,974,000 residents; Rs 59,740 Mn → Rs 10,000 per resident.
-    const result = normalizeSeries({ 'Western Province': { 2015: 59740, 2040: 1000 }, Atlantis: { 2015: 5 } }, 'province', 'per-capita', revenue)
-    expect(result.values['Western Province']).toEqual({ 2015: 10000 })
-    expect(result.denominators['Western Province'][2015]).toEqual({ kind: 'population', value: 5974000, year: 2015, basis: 'estimate' })
-    expect(result.noData).toEqual([{ region: 'Western Province', year: 2040 }, { region: 'Atlantis', year: 2015 }])
+    // Western Province 2025: 6,104,000 residents (official estimate); Rs 61,040 Mn → Rs 10,000 per resident.
+    const result = normalizeSeries({ 'Western Province': { 2025: 61040, 2040: 1000 }, Atlantis: { 2025: 5 } }, 'province', 'per-capita', revenue)
+    expect(result.values['Western Province']).toEqual({ 2025: 10000 })
+    expect(result.denominators['Western Province'][2025]).toEqual({ kind: 'population', value: 6104000, year: 2025, basis: 'estimate' })
+    expect(result.noData).toEqual([{ region: 'Western Province', year: 2040 }, { region: 'Atlantis', year: 2025 }])
     expect(result.values.Atlantis).toEqual({})
   })
 
   it('gives every district row of a province the province rate', () => {
-    const rows: MapData[] = ['Colombo', 'Gampaha', 'Kalutara'].map((d) => ({ name: d, district: d, value: 59740, originalName: 'Western' }))
-    const { rows: out, noData } = normalizeMapRows(rows, 'province', 2015, 'per-capita', revenue)
+    const rows: MapData[] = ['Colombo', 'Gampaha', 'Kalutara'].map((d) => ({ name: d, district: d, value: 61040, originalName: 'Western' }))
+    const { rows: out, noData } = normalizeMapRows(rows, 'province', 2025, 'per-capita', revenue)
     expect(out.map((r) => r.value)).toEqual([10000, 10000, 10000])
-    expect(out.every((r) => r.rawValue === 59740)).toBe(true)
+    expect(out.every((r) => r.rawValue === 61040)).toBe(true)
     expect(noData).toEqual([])
   })
 })

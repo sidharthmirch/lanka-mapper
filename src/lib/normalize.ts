@@ -22,19 +22,39 @@ export type RegionLevel = 'district' | 'province'
 // Denominators
 // ---------------------------------------------------------------------------
 
-/** How a population denominator was obtained for the requested year. */
-export type PopulationBasis = 'census' | 'estimate' | 'interpolated' | 'nearest'
+/**
+ * How a population denominator was obtained for the requested year, strongest
+ * first (docs/data/population-sources.md):
+ *   census              census count
+ *   estimate            official mid-year estimate as published
+ *   estimate-adjusted   official mid-year estimate adjusted to the censuses on either side
+ *   share-interpolated  share of the parent interpolated between two censuses × the parent's yearly figure
+ *   interpolated        straight line between two stored years (runtime; pre-1981 provinces)
+ *   nearest             the nearest stored year, within NEAREST_YEAR_LIMIT (runtime)
+ * The first four are stored in denominators.json; the last two are computed here.
+ */
+export type PopulationBasis = 'census' | 'estimate' | 'estimate-adjusted' | 'share-interpolated' | 'interpolated' | 'nearest'
+
+/** Stored bases. */
+export type StoredPopulationBasis = Extract<PopulationBasis, 'census' | 'estimate' | 'estimate-adjusted' | 'share-interpolated'>
+
+/** Weakest last: what a legend caption names when bases are mixed. */
+export const POPULATION_BASIS_ORDER: readonly PopulationBasis[] = ['census', 'estimate', 'estimate-adjusted', 'share-interpolated', 'interpolated', 'nearest']
 
 export interface PopulationValue {
   /** Resident population (persons). */
   value: number
   /**
-   * The year the figure describes: the requested year for census / estimate /
-   * interpolated values, the year actually used for `nearest`.
+   * The year the figure describes: the requested year for every basis but
+   * `nearest`, where it is the year actually used.
    */
   basisYear: number
   basis: PopulationBasis
-  /** The two known years an interpolated value lies between. */
+  /**
+   * estimate-adjusted: the censuses the estimate was adjusted to;
+   * share-interpolated: the censuses the share lies between;
+   * interpolated: the two stored years the value lies between.
+   */
   bracket?: [number, number]
 }
 
@@ -45,7 +65,7 @@ export interface AreaValue {
   basis: 'official' | 'geodesic'
 }
 
-interface StoredPopulation { value: number; basis: string }
+interface StoredPopulation { value: number; basis: StoredPopulationBasis; source?: string; bracket?: [number, number] }
 type PopulationTable = Record<string, Record<string, StoredPopulation>>
 type AreaTable = Record<string, { km2: number; basis: string }>
 
@@ -71,10 +91,11 @@ function knownYears(level: RegionLevel, region: string): number[] {
 }
 
 /**
- * Resident population of a region in a year. Known years return their own
- * basis (census or mid-year estimate); between two known years the value is
- * linearly interpolated; outside the known range the nearest year is used if
- * it is within NEAREST_YEAR_LIMIT years, otherwise null.
+ * Resident population of a region in a year. Stored years (every year from
+ * 1981 for districts and provinces, except Jaffna and Kilinochchi before 2012)
+ * return their own basis; between two stored years the value is linearly
+ * interpolated; outside the stored range the nearest year is used if it is
+ * within NEAREST_YEAR_LIMIT years, otherwise null.
  */
 export function populationFor(region: string, level: RegionLevel, year: number): PopulationValue | null {
   const name = canonicalRegion(region, level)
@@ -84,7 +105,7 @@ export function populationFor(region: string, level: RegionLevel, year: number):
   if (!table || years.length === 0) return null
 
   const exact = table[String(year)]
-  if (exact) return { value: exact.value, basisYear: year, basis: exact.basis as PopulationBasis }
+  if (exact) return { value: exact.value, basisYear: year, basis: exact.basis, ...(exact.bracket ? { bracket: [exact.bracket[0], exact.bracket[1]] as [number, number] } : {}) }
 
   const first = years[0]
   const last = years[years.length - 1]
@@ -348,6 +369,26 @@ export function optionAvailable(option: NormalizationOption | NormalizationOptio
   if (LAND_OPTIONS.has(id)) return regions.length > 0
   const candidates = years && years.length > 0 ? years : [2012]
   return candidates.some((y) => regions.every((r) => populationFor(r, level, y) !== null))
+}
+
+export type PopulationCoverage = Partial<Record<PopulationBasis | 'none', number>>
+
+/**
+ * For a dataset's years at a level: the share (0–1) of region-years whose
+ * population denominator has each basis ('none' = no denominator). Shares sum
+ * to 1; empty when there are no years. Used by npm run report:denominators.
+ */
+export function populationBasisCoverage(level: RegionLevel, years: readonly number[]): PopulationCoverage {
+  const regions = Object.keys(AREA[level])
+  const counts: Record<string, number> = {}
+  for (const y of years) {
+    for (const r of regions) {
+      const key = populationFor(r, level, y)?.basis ?? 'none'
+      counts[key] = (counts[key] ?? 0) + 1
+    }
+  }
+  const n = years.length * regions.length
+  return n === 0 ? {} : Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, v / n]))
 }
 
 export type DisplayMode = 'choropleth' | 'normalized-choropleth' | 'symbols'

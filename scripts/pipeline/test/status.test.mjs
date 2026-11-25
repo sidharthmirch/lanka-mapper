@@ -14,7 +14,7 @@ const job = (doc, id) => doc.jobs.find((j) => j.id === id)
 describe('pipeline status', () => {
   it('seeds every registered job as stale with a message', () => {
     const doc = loadStatus(tmpFile())
-    assert.deepEqual(doc.jobs.map((j) => j.id), ['ceb-generation', 'catalog-nuuuwan', 'catalog-ldflk'])
+    assert.deepEqual(doc.jobs.map((j) => j.id), ['ceb-generation', 'catalog-nuuuwan', 'catalog-ldflk', 'population-cbsl'])
     for (const j of doc.jobs) {
       assert.equal(j.status, 'stale')
       assert.equal(j.lastSuccessAt, null)

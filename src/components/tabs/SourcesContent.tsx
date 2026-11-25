@@ -14,6 +14,7 @@ import { PRESENTATION_TEXT_RULES } from '@/lib/presentationText'
 import { sourceFullLabel } from '@/lib/sourceLabels'
 import { measureUnitLabel } from '@/lib/formatDataValue'
 import { formatDataTime, formatObservationPeriod, parseDataTime } from '@/lib/freshness'
+import { getPurgedDatasets } from '@/services/dataService'
 
 const LDFLK_PORTAL = 'https://ldflk.github.io/datasets/'
 const LDFLK_REPO = 'https://github.com/LDFLK/datasets'
@@ -223,6 +224,8 @@ function ActiveDatasetCard({ dataset, measure, agencyName, onOpenTab }: {
   ]
   if (latest) facts.push(['Latest observation', latest])
   if (fetched) facts.push(['Fetched', formatDataTime(fetched)])
+  const qualityChanges = (dataset.presentationChanges ?? []).filter((c) => c.field === 'value')
+  const displayChanges = (dataset.presentationChanges ?? []).filter((c) => c.field !== 'value')
 
   return (
     <section aria-labelledby="active-source-heading" data-testid="active-source" className="mt-4 rounded-md border border-[var(--accent)] bg-[var(--surface)] p-4">
@@ -259,11 +262,24 @@ function ActiveDatasetCard({ dataset, measure, agencyName, onOpenTab }: {
           </Link>
         </p>
       )}
-      {dataset.presentationChanges && dataset.presentationChanges.length > 0 && (
+      {qualityChanges.length > 0 && (
+        <div data-testid="data-quality-findings" className="mt-3 border-t border-[var(--border)] pt-2">
+          <p className="text-[12px] font-semibold text-[var(--ink-2)]">Reviewed upstream data issues (source files unchanged)</p>
+          <ul className="mt-1 space-y-0.5 text-[12px] text-[var(--ink-2)]">
+            {qualityChanges.map((change) => (
+              <li key={`${change.from}-${change.to}`}>
+                <span className="mono">{change.from}</span> → <span className="font-medium text-[var(--ink)]">{change.to}</span>
+                <span className="text-[var(--ink-3)]"> · {change.reason}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {displayChanges.length > 0 && (
         <div className="mt-3 border-t border-[var(--border)] pt-2">
           <p className="text-[12px] font-semibold text-[var(--ink-2)]">Display adjustments (source values unchanged)</p>
           <ul className="mt-1 space-y-0.5 text-[12px] text-[var(--ink-2)]">
-            {dataset.presentationChanges.map((change) => (
+            {displayChanges.map((change) => (
               <li key={`${change.field}-${change.from}-${change.to}`}>
                 <span className="capitalize">{change.field}</span>: <span className="mono">{change.from || '(blank)'}</span> → <span className="font-medium text-[var(--ink)]">{change.to || '(none)'}</span>
                 <span className="text-[var(--ink-3)]"> · {change.reason}</span>
@@ -272,6 +288,35 @@ function ActiveDatasetCard({ dataset, measure, agencyName, onOpenTab }: {
           </ul>
         </div>
       )}
+    </section>
+  )
+}
+
+/**
+ * Datasets the reviewed data-quality register removed from the catalog
+ * (src/data/data-quality.json): listed with the reason, so nothing disappears
+ * silently.
+ */
+function PurgedDatasets({ manifestSize }: { manifestSize: number }) {
+  // Re-read when the catalog changes size (a sync rebuilds the purge list).
+  const purged = useMemo(() => getPurgedDatasets(), [manifestSize]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (purged.length === 0) return null
+  return (
+    <section aria-labelledby="purged-heading" data-testid="purged-datasets" className="mt-8 rounded-md border border-[var(--border)] bg-[var(--surface)] p-4">
+      <h2 id="purged-heading" className="text-[13px] font-semibold text-[var(--ink)]">Removed from the catalog</h2>
+      <p className="mt-1 max-w-[72ch] text-[12px] leading-relaxed text-[var(--ink-3)]">
+        These upstream datasets have nothing usable in them, so they are not offered for mapping or plotting.
+      </p>
+      <ul className="mt-2 space-y-1 text-[12px] text-[var(--ink-2)]">
+        {purged.map((p) => (
+          <li key={`${p.datasetId}-${p.metric ?? ''}`}>
+            <span className="font-medium text-[var(--ink)]">{p.name}</span>
+            {p.metric ? <span>, {p.metric}</span> : null}
+            <span className="text-[var(--ink-3)]"> · {p.evidence}</span>
+            <span className="mono block text-[11px] text-[var(--ink-3)]">{p.datasetId}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
@@ -484,6 +529,8 @@ export default function SourcesContent({ datasetManifest, activeDataset, measure
           )
         })}
       </Box>
+
+      <PurgedDatasets manifestSize={datasetManifest.length} />
 
       <NadaArchive />
 

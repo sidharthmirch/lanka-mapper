@@ -36,13 +36,19 @@ import {
   getAccentUiPalette,
   getGradientColors,
 } from '@/lib/uiThemePresets'
-import { formatRank, formatValue } from '@/lib/formatDataValue'
+import { formatRank, formatValue, measureUnitLabel } from '@/lib/formatDataValue'
 import type { MapViewportPlacement } from '@/lib/mapViewport'
 import { useActiveDataset, useActiveMeasure, useRegionModel } from '@/hooks/useAnalysis'
 import { useDisplayedValues } from '@/hooks/useDisplayedValues'
+import { valueQuality } from '@/lib/qualityRegister'
 import { classColors as classColorsFor } from '@/lib/mapPalette'
-import { displayTitle, shownAsSuffix, symbolRMax } from '@/lib/displayedValues'
+import { displayTitle, shownAsSuffix, SUSPECT_LEGEND_CAPTION, symbolRMax } from '@/lib/displayedValues'
 import { readUrlState, useUrlSync } from '@/hooks/useUrlSync'
+import { rankingScale } from '@/lib/rankingScale'
+import { summarizeRanking } from '@/lib/viewSummary'
+
+/** Set once the first-load map hint is dismissed (or a region is picked). */
+const MAP_HINT_KEY = 'lanka-mapper:map-hint-dismissed'
 
 const SriLankaMap = dynamic(() => import('@/components/map/SriLankaMap'), {
   ssr: false,
@@ -195,8 +201,29 @@ export default function HomePage() {
   // The Table tab stays on published values; every map view reads the displayed model.
   const regionModel = useRegionModel()
   const displayed = useDisplayedValues()
+  // The table's year is the shared year (never a playback frame); its source view names metric columns.
+  const activeDatasetId = activeDataset?.id
+  const tableQualityAt = useCallback(
+    (region: string, metric?: string) => valueQuality(activeDatasetId, metric ?? selectedMetric, region, currentYear),
+    [activeDatasetId, selectedMetric, currentYear],
+  )
   const mapModel = displayed.model
   const mapMeasure = displayed.measure
+  // Rankings bars keep one scale over every year of the displayed series
+  // (flagged values left out, as for the colour classes): D57, R8.3.
+  const displayedSeries = displayed.series.values
+  const displayedQuality = displayed.quality
+  const displayedMidpoint = displayed.midpoint
+  const mapDomain = mapModel?.domain
+  const rankingsScale = useMemo(() => {
+    const pooled: number[] = []
+    for (const [region, byYear] of Object.entries(displayedSeries)) {
+      for (const [y, v] of Object.entries(byYear)) {
+        if (Number.isFinite(v) && displayedQuality(region, Number(y))?.action !== 'flag') pooled.push(v)
+      }
+    }
+    return rankingScale(pooled, pooled.length > 0 ? [] : mapDomain ?? [], mapMeasure, displayedMidpoint)
+  }, [displayedSeries, displayedQuality, displayedMidpoint, mapDomain, mapMeasure])
   const [mapZoom, setMapZoom] = useState(8)
   const symbolMaxRadius = symbolRMax(mapZoom)
 
@@ -227,6 +254,33 @@ export default function HomePage() {
   const isDarkMode = themeMode === 'dark' || (themeMode === 'system' && prefersDark)
 
   const selectedRegionName = selectedProvince ?? selectedDistrict
+
+  // One quiet first-load hint for the map (D68, R10.6): dismissible, remembered,
+  // and retired by the first selection the reader makes.
+  const [mapHintDismissed, setMapHintDismissed] = useState(true)
+  const initialSelectionRef = useRef<string | null | undefined>(undefined)
+  useEffect(() => {
+    try {
+      setMapHintDismissed(window.localStorage.getItem(MAP_HINT_KEY) === '1')
+    } catch {
+      setMapHintDismissed(false)
+    }
+  }, [])
+  const dismissMapHint = useCallback(() => {
+    setMapHintDismissed(true)
+    try {
+      window.localStorage.setItem(MAP_HINT_KEY, '1')
+    } catch {
+      // storage blocked: the hint stays dismissed for this visit
+    }
+  }, [])
+  useEffect(() => {
+    if (initialSelectionRef.current === undefined) {
+      initialSelectionRef.current = selectedRegionName
+      return
+    }
+    if (selectedRegionName && selectedRegionName !== initialSelectionRef.current && !mapHintDismissed) dismissMapHint()
+  }, [selectedRegionName, mapHintDismissed, dismissMapHint])
 
   // A dataset can be painted at its native granularity or any finer one
   // (values inherit downward).
@@ -260,6 +314,21 @@ export default function HomePage() {
   )
   /** What the map shows: "Crime by District per 100,000 residents". */
   const shownTitle = activeDataset ? displayTitle(activeDataset.name, displayed.option) : null
+  // Text equivalent of the map (D89): measure, year, extremes, median, coverage.
+  const mapSummary = useMemo(() => {
+    if (!mapModel) return null
+    const unit = measureUnitLabel(mapMeasure, 'table')
+    const measureTitle = shownTitle ? (!unit || shownTitle.includes(unit) ? shownTitle : `${shownTitle}, ${unit}`) : unit
+    const noun = mapModel.level === 'province' ? 'provinces' : 'districts'
+    return summarizeRanking({
+      measure: measureTitle,
+      year: mapModel.year,
+      values: mapModel.rows,
+      expected: mapModel.expectedCount,
+      noun,
+      format: (v) => formatValue(v, mapMeasure, 'inline', { domain: mapModel.domain, withUnit: false }),
+    })
+  }, [mapModel, mapMeasure, shownTitle])
   const tooltipYear = mapPlaybackActive && playbackLinearYear !== null ? Math.round(playbackLinearYear) : currentYear
   const selectedRow = selectedRegionName && mapModel ? mapModel.byName.get(selectedRegionName.toLowerCase()) ?? null : null
   // The profile lives in the inspector; on the map a compact readout appears
@@ -497,6 +566,8 @@ export default function HomePage() {
   }
 
   const mapHasRegions = Boolean(data && data.length > 0 && mapModel)
+  const showMapHint = currentTab === 'map' && mapHasRegions && !mapHintDismissed && !selectedRegionName
+  const hintNoun = mapModel?.level === 'province' ? 'province' : 'district'
 
   const openProfile = () => {
     setInspectorOpenRequest((n) => n + 1)
@@ -616,7 +687,9 @@ export default function HomePage() {
                 aria-busy={loading}
                 style={{
                   '--map-rail-clearance': isMobileLayout && !sidebarOpen ? '3.8rem' : '0px',
-                  '--map-timeline-clearance': activeDataset ? (isMobileLayout ? (showSelectionChip ? '8.75rem' : '5.5rem') : '8.5rem') : '0px',
+                  '--map-timeline-clearance': activeDataset
+                    ? `calc(${isMobileLayout ? (showSelectionChip ? '8.75rem' : '5.5rem') : '8.5rem'} + ${showMapHint ? '2.75rem' : '0rem'})`
+                    : '0px',
                 } as CSSProperties}
               >
                 {currentTab === 'map' && (
@@ -645,6 +718,7 @@ export default function HomePage() {
                       option={displayed.option}
                       rowsByName={displayed.byName}
                       missingDenominator={displayed.missingDenominator}
+                      qualityAt={displayed.qualityAt}
                       classification={displayed.classification}
                       classColors={mapClassColors}
                       rawMax={displayed.rawMax}
@@ -658,7 +732,9 @@ export default function HomePage() {
                       rankingsVisible={mapHasRegions && !rankingsHidden}
                       railVisible={isMobileLayout && !sidebarOpen}
                       selectionVisible={showSelectionChip}
+                      describedBy={mapSummary ? 'map-summary' : undefined}
                     />
+                    {mapSummary && <p id="map-summary" data-testid="view-summary" className="sr-only">{mapSummary}</p>}
 
                     {data && data.length === 0 && !loading && (
                       <Box className="absolute left-1/2 top-1/2 z-[860] w-[min(22rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-[var(--border)] bg-surface/95 px-5 py-4 text-center shadow-[var(--shadow-lg)] backdrop-blur-md">
@@ -681,9 +757,12 @@ export default function HomePage() {
                           defaultCollapsed
                           model={mapModel}
                           measure={mapMeasure}
+                          scale={rankingsScale}
+                          multiYear={sortedYears.length > 1 && Object.keys(displayed.series.values).length > 0}
                           title={shownTitle}
                           selected={selectedRegionName}
                           onSelect={selectRegion}
+                          qualityAt={displayed.qualityAt}
                           playbackActive={mapPlaybackActive}
                           animationDurationMs={mapPlaybackFrameMs}
                         />
@@ -700,9 +779,12 @@ export default function HomePage() {
                         <RankingsChart
                           model={mapModel}
                           measure={mapMeasure}
+                          scale={rankingsScale}
+                          multiYear={sortedYears.length > 1 && Object.keys(displayed.series.values).length > 0}
                           title={shownTitle}
                           selected={selectedRegionName}
                           onSelect={selectRegion}
+                          qualityAt={displayed.qualityAt}
                           playbackActive={mapPlaybackActive}
                           animationDurationMs={mapPlaybackFrameMs}
                         />
@@ -741,6 +823,7 @@ export default function HomePage() {
                           metricLabel={availableMetrics.length > 1 ? selectedMetric : null}
                           denominatorCaption={displayed.denominatorCaption}
                           note={displayed.note}
+                          suspectCaption={displayed.suspectCount > 0 ? SUSPECT_LEGEND_CAPTION : null}
                           rawMax={displayed.rawMax}
                           rMax={symbolMaxRadius}
                           showTotals={showCentroids && displayed.display === 'normalized-choropleth' && displayed.rawMeasure.additive}
@@ -778,6 +861,28 @@ export default function HomePage() {
                         {/* On phones the readout docks above the timeline, inside the measured
                             bottom band, so the fitted island is never under it. */}
                         {showSelectionChip && isMobileLayout && selectionReadout}
+                        {showMapHint && (
+                          <div
+                            data-testid="map-hint"
+                            role="note"
+                            // Floats above the time card without changing its measured size, so the map framing never shifts for it.
+                            className="pointer-events-auto absolute bottom-full left-0 mb-2 flex max-w-full items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] py-1 pl-3 pr-1 text-[12px] leading-snug text-[var(--ink-2)] shadow-[var(--shadow-md)]"
+                          >
+                            <span>
+                              {isMobileLayout
+                                ? `Tap a ${hintNoun} for details.`
+                                : `Hover a ${hintNoun} for its value. Click to select it in every tab; pin it from its profile to compare.`}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={dismissMapHint}
+                              aria-label="Dismiss hint"
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--ink-3)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+                            >
+                              <CloseIcon sx={{ fontSize: 14 }} />
+                            </button>
+                          </div>
+                        )}
                         <MapTimeToolbar
                           compact={isMobileLayout}
                           currentYear={currentYear}
@@ -807,6 +912,7 @@ export default function HomePage() {
                     seriesData={displayed.option ? displayed.series.values : seriesData}
                     dataset={activeDataset}
                     measure={displayed.option ? mapMeasure : measure}
+                    title={displayed.option && shownTitle ? shownTitle : null}
                     metric={availableMetrics.length > 1 ? selectedMetric : null}
                     secondarySource={currentDatasetSecondarySource}
                     yearRange={plotYearRange ?? [sortedYears[0] ?? currentYear, sortedYears[sortedYears.length - 1] ?? currentYear]}
@@ -818,6 +924,7 @@ export default function HomePage() {
                     onYearChange={handleYearChange}
                     onOpenTab={setCurrentTab}
                     isDark={isDarkMode}
+                    qualityAt={displayed.quality}
                   />
                 )}
 
@@ -835,6 +942,10 @@ export default function HomePage() {
                     onYearChange={handleYearChange}
                     onOpenTab={setCurrentTab}
                     loading={loading}
+                    qualityAt={tableQualityAt}
+                    rate={displayed.option && mapModel && displayed.display === 'normalized-choropleth'
+                      ? { model: mapModel, measure: mapMeasure, label: displayed.option.label, denominator: displayed.denominatorCaption }
+                      : null}
                   />
                 )}
 

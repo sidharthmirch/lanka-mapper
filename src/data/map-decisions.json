@@ -520,16 +520,11 @@
       "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
       "signature": "20e1ca06"
     },
-    "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-e-district::Value": {
-      "display": "symbols",
-      "note": "Upstream reports 0 km for nearly all regions and years",
-      "reason": "Upstream reports zero km of Class E road almost everywhere, so there is no pattern to shade; circles show any non-zero length.",
-      "signature": "92b45580"
-    },
     "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-e-province::Value": {
-      "display": "symbols",
-      "note": "Upstream reports 0 km for nearly all regions and years",
-      "reason": "Upstream reports zero km of Class E road almost everywhere, so there is no pattern to shade; circles show any non-zero length.",
+      "display": "normalized-choropleth",
+      "normalization": "per-100km2",
+      "note": "Reported 2002–2005 only; the zeros upstream reports from 2006 are withheld",
+      "reason": "Road km per 100 km² of land (road density), as for the other road classes; the 2006–2021 zeros are a reporting gap (src/data/data-quality.json), not roads removed.",
       "signature": "b97ddf20"
     },
     "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-expressways-district::Value": {

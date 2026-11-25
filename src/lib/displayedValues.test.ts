@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { DatasetManifestEntry, MeasureSpec } from '@/types'
 import { resolveMapDecision } from './normalize'
+import { classIndexFor } from './classify'
 import {
   buildDisplayBase,
   buildDisplayFrame,
   denominatorCaption,
+  denominatorText,
   legendFormatter,
   resolveDisplay,
   showAsChoices,
@@ -62,15 +64,35 @@ describe('valueMode resolution', () => {
 describe('denominatorCaption', () => {
   const pop = (basis: DenominatorInfo['basis'], year: number, bracket?: [number, number]): DenominatorInfo =>
     ({ kind: 'population', value: 1, year, basis, ...(bracket ? { bracket } : {}) })
-  // One rule: the caption names the weakest basis on screen (nearest > interpolated > estimate > census).
+  // One rule: the caption names the weakest basis on screen (nearest > interpolated >
+  // share-interpolated > estimate-adjusted > estimate > census), with "(n of m)" when only some regions use it.
   it.each<[string, DenominatorInfo[], string | null]>([
     ['census', [pop('census', 2012), pop('census', 2012)], 'Population: 2012 census'],
-    ['estimate', [pop('estimate', 2015), pop('census', 2015)], 'Population: 2015 estimate'],
-    ['interpolated', [pop('interpolated', 2018, [2012, 2024]), pop('census', 2018)], 'Population interpolated 2012–2024'],
-    ['nearest', [pop('nearest', 2024), pop('interpolated', 2028, [2012, 2024])], 'Population: nearest figure (2024)'],
+    ['estimate', [pop('estimate', 2025), pop('estimate', 2025)], 'Population: 2025 official estimate'],
+    ['adjusted estimate', [pop('estimate-adjusted', 2018, [2012, 2024]), pop('estimate-adjusted', 2018, [2012, 2024])], 'Population: 2018 official estimate, census-adjusted'],
+    ['census shares, some regions', [pop('share-interpolated', 2001, [1981, 2012]), pop('census', 2001), pop('census', 2001)], 'Population estimated from census shares, 1981–2012 (1 of 3)'],
+    ['census shares, widest bracket', [pop('share-interpolated', 2005, [2001, 2012]), pop('share-interpolated', 2005, [1981, 2012])], 'Population estimated from census shares, 1981–2012'],
+    ['interpolated', [pop('interpolated', 1975, [1971, 1981]), pop('interpolated', 1975, [1971, 1981])], 'Population interpolated 1971–1981'],
+    ['nearest', [pop('nearest', 2025), pop('share-interpolated', 2028, [2012, 2024])], 'Population: nearest figure (2025) (1 of 2)'],
     ['none', [], null],
   ])('%s', (_label, infos, expected) => {
     expect(denominatorCaption(normalizationOption('per-1000'), infos)).toBe(expected)
+  })
+})
+
+describe('denominatorText', () => {
+  const pop = (basis: DenominatorInfo['basis'], year: number, bracket?: [number, number]): DenominatorInfo =>
+    ({ kind: 'population', value: 2_440_000, year, basis, ...(bracket ? { bracket } : {}) })
+  // One rule: the tooltip names the basis and, where there is one, the census bracket.
+  it.each<[DenominatorInfo, RegExp]>([
+    [pop('census', 2012), /, 2012 census$/],
+    [pop('estimate', 2025), /, 2025 official estimate$/],
+    [pop('estimate-adjusted', 2018, [2012, 2024]), /, 2018 official estimate, adjusted to the 2012 and 2024 censuses$/],
+    [pop('share-interpolated', 2005, [2001, 2012]), /, estimated from census shares 2001–2012$/],
+    [pop('interpolated', 1975, [1971, 1981]), /, interpolated 1971–1981$/],
+    [pop('nearest', 2012), /, nearest figure \(2012\)$/],
+  ])('%o', (info, expected) => {
+    expect(denominatorText(info)).toMatch(expected)
   })
 })
 
@@ -119,5 +141,36 @@ describe('classes through playback', () => {
     const at = (y: number) => late.base.series.values.Colombo[y]
     expect(colombo.value).toBeGreaterThan(Math.min(at(2005), at(2010)))
     expect(colombo.value).toBeLessThan(Math.max(at(2005), at(2010)))
+  })
+})
+
+describe('flagged values and the colour scale', () => {
+  // One rule: a value the data-quality register flags never sets the breaks or
+  // the legend's ends, but is still drawn (in the top class) and counted as suspect.
+  const regions = ['Colombo', 'Gampaha', 'Kandy', 'Galle', 'Jaffna', 'Kurunegala', 'Ratnapura', 'Badulla', 'Matara', 'Kegalle']
+  const seriesData = Object.fromEntries(regions.map((r, i) => [r, { 2000: 50 + i, 2005: r === 'Colombo' ? 9000 : 60 + i, 2010: 70 + i * 2 }]))
+  const rows = regions.map((r) => ({ name: r, district: r, value: seriesData[r][2005] }))
+  const entry = { ...literacy, years: [2000, 2005, 2010], hasTime: true } as unknown as DatasetManifestEntry
+  const flagged = (region: string, year: number) => region === 'Colombo' && year === 2005
+  const quality = (region: string, year: number) => (flagged(region, year)
+    ? { action: 'flag' as const, kind: 'spike' as const, evidence: '9,000 in 2005', text: 'Suspect value: upstream value looks wrong (9,000 in 2005)' }
+    : null)
+
+  it.each<[string, boolean, number, number]>([
+    ['with the flag', true, 88, 1],
+    ['without it the typo sets the maximum', false, 9000, 0],
+  ])('%s', (_label, withFlag, max, suspectCount) => {
+    const base = buildDisplayBase({
+      entry, metric: 'Value', level: 'district', rawMeasure: literacy.measure, valueMode: 'auto', seriesData, data: null, year: 2005,
+      ...(withFlag ? { flagged, quality } : {}),
+    })
+    const frame = buildDisplayFrame(base, rows, 2005, null, 25)
+    expect(base.classification?.max).toBe(max)
+    expect(frame.suspectCount).toBe(suspectCount)
+    // Still on the map, in the top class.
+    const colombo = frame.byName.get('colombo')!
+    expect(colombo.value).toBe(9000)
+    expect(classIndexFor(colombo.value, base.classification!)).toBe(base.classification!.k - 1)
+    expect(frame.qualityAt('Colombo')?.action ?? null).toBe(withFlag ? 'flag' : null)
   })
 })

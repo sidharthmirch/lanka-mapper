@@ -3,6 +3,7 @@ name: Data refresh
 # Scheduled data pipelines (scripts/pipeline/README.md):
 #   CEB generation mix         every 3 h (CEB posts each day's curve with a lag; commits only when it changes)
 #   Catalog snapshots          daily (LDFLK git tree, nuuuwan all.json)
+#   CBSL mid-year population   daily check of an annual table (district denominators)
 # Every run validates its output, commits only on change, updates
 # public/data/pipeline-status.json (a failed job records 'failed' and keeps
 # the last good data), then deploys Pages by calling nextjs.yml. Pushes made
@@ -16,14 +17,14 @@ name: Data refresh
 
 on:
   schedule:
-    - cron: '23 1 * * *' # 06:53 Sri Lanka: catalogs + CEB
+    - cron: '23 1 * * *' # 06:53 Sri Lanka: catalogs + population + CEB
     - cron: '23 */3 * * *' # CEB only
   workflow_dispatch:
     inputs:
       jobs:
         description: Pipeline jobs to run
         type: choice
-        options: [all, ceb, catalogs]
+        options: [all, ceb, catalogs, population]
         default: all
 
 permissions:

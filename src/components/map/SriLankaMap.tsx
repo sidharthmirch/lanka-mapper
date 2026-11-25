@@ -14,6 +14,9 @@ import type { RegionModel } from '@/lib/regionModel'
 import { classIndexFor, symbolRadius, type Classification } from '@/lib/classify'
 import { NEUTRAL_BASE, NO_DATA_STYLE, SYMBOL_STYLE } from '@/lib/mapPalette'
 import { denominatorText, noDataText, type DisplayedRow } from '@/lib/displayedValues'
+import type { ValueQuality } from '@/lib/qualityRegister'
+import SuspectMark from '@/components/ui/SuspectMark'
+import { hoverEnter, hoverLeave, useHoveredElsewhere } from '@/store/hover'
 import type { DisplayMode, NormalizationOption } from '@/lib/normalize'
 import {
   calculateMapSafeInsets,
@@ -58,6 +61,8 @@ interface SriLankaMapProps {
   rowsByName: Map<string, DisplayedRow>
   /** Lowercased regions whose raw value has no denominator this year. */
   missingDenominator: Set<string>
+  /** Flag / withhold from the data-quality register for a region in the year on screen. */
+  qualityAt?: (region: string) => ValueQuality | null
   /** Fixed breaks over all years; null for symbols. */
   classification: Classification | null
   /** One colour per class, lowest first. */
@@ -86,6 +91,8 @@ interface SriLankaMapProps {
   rankingsVisible: boolean
   railVisible: boolean
   selectionVisible: boolean
+  /** Id of the text equivalent of the map's current state (D89). */
+  describedBy?: string
 }
 
 /** Generic boundary feature; the property set depends on the level. */
@@ -201,8 +208,10 @@ interface HoverTooltipState {
   detail: string | null
   /** "3rd of 25 districts" (hidden during playback). */
   context: string | null
-  /** Shown instead of a value: "No data for 1971", "No population estimate for 1971". */
+  /** Shown instead of a value: "No data for 1971", "No population estimate for 1971", or why a value is withheld. */
   empty: string | null
+  /** Why the value on screen is marked suspect (data-quality register). */
+  suspect: string | null
   x: number
   y: number
 }
@@ -463,6 +472,7 @@ export default function SriLankaMap({
   option,
   rowsByName,
   missingDenominator,
+  qualityAt,
   classification,
   classColors,
   rawMax,
@@ -476,8 +486,11 @@ export default function SriLankaMap({
   rankingsVisible,
   railVisible,
   selectionVisible,
+  describedBy,
 }: SriLankaMapProps) {
   const accentColor = accentColorProp ?? getAccentPreset(DEFAULT_ACCENT_ID).main
+  /** Hover outline: neutral ink, so the accent keeps meaning "selected" (D31, D33). */
+  const hoverInk = isDarkMode ? '#ece6db' : '#22201c'
   const isSymbols = display === 'symbols'
   /** Total circles over a rate choropleth (rate = colour, total = size), additive sources only. */
   const showTotalCircles = showCentroids && display === 'normalized-choropleth' && rawMeasure.additive
@@ -491,12 +504,14 @@ export default function SriLankaMap({
   const describeHover = (
     owner: string | null,
     row: DisplayedRow | undefined,
-  ): Pick<HoverTooltipState, 'value' | 'detail' | 'context' | 'empty'> => {
+  ): Pick<HoverTooltipState, 'value' | 'detail' | 'context' | 'empty' | 'suspect'> => {
+    const quality = owner ? qualityAt?.(owner) ?? null : null
     if (!row || !Number.isFinite(row.value)) {
       const missing = owner && missingDenominator.has(owner.toLowerCase()) && option
         ? (option.denominator === 'land-area' ? 'land-area' : 'population')
         : 'value'
-      return { value: null, detail: null, context: null, empty: noDataText(year, missing) }
+      const empty = quality?.action === 'withhold' ? quality.text : noDataText(year, missing)
+      return { value: null, detail: null, context: null, empty, suspect: null }
     }
     const value = `${formatValue(row.value, measure, 'tooltip', { domain: model?.domain })} · ${year}`
     const detail = option && row.denominator
@@ -512,7 +527,7 @@ export default function SriLankaMap({
       const share = ranked.share !== null ? ` · ${formatShare(ranked.share)} of total` : ''
       context = `${formatRank(ranked.rank, model.count)} ${noun}${share}`
     }
-    return { value, detail, context, empty: null }
+    return { value, detail, context, empty: null, suspect: quality?.action === 'flag' ? quality.text : null }
   }
   // One persistent slot per boundary level. Loading into separate states (rather
   // than overwriting a single one on every level switch) is what keeps the layer
@@ -572,6 +587,8 @@ export default function SriLankaMap({
   const districtDataMapRef = useRef(new Map<string, number>())
   const provinceDataMapRef = useRef(new Map<string, number>())
   const accentColorRef = useRef(accentColor)
+  const hoverInkRef = useRef(hoverInk)
+  hoverInkRef.current = hoverInk
   const showTooltipsRef = useRef(showTooltips)
   const describeHoverRef = useRef(describeHover)
   const rowForPropsRef = useRef<(props: RegionProperties | undefined) => DisplayedRow | undefined>(() => undefined)
@@ -877,8 +894,11 @@ export default function SriLankaMap({
         lastHoveredRef.current = target
 
         // Hover changes the outline only, never the fill (R9.5).
-        target.setStyle({ weight: 2.5, color: accentColorRef.current })
+        target.setStyle({ weight: 2.5, color: hoverInkRef.current })
         target.bringToFront()
+        // Share the hover so rankings, table and plot echo it (D66).
+        const hoverName = renderLevel === 'province' || isProvinceData ? labels.province : labels.district
+        if (hoverName) hoverEnter(hoverName, 'map')
 
         if (showTooltipsRef.current && !centroidHoverRef.current) {
           const value = valueForProps(props)
@@ -913,6 +933,8 @@ export default function SriLankaMap({
         if (geoJsonRef.current) {
           geoJsonRef.current.resetStyle(target)
         }
+        const hoverName = renderLevel === 'province' || isProvinceData ? labels.province : labels.district
+        if (hoverName) hoverLeave(hoverName, 'map')
         if (lastHoveredRef.current === target) {
           lastHoveredRef.current = null
         }
@@ -939,6 +961,41 @@ export default function SriLankaMap({
     const styleFn = polygonStyle as unknown as StyleFunction
     applyGeoJsonStyle(layer, styleFn)
   }, [polygonStyle, data, accentColor, selectedDistrict, selectedProvince, comparisonRegions])
+
+  // Echo a region hovered in another view (rankings, table, plot): outline only,
+  // never a fill change (D64, R9.5). Provincial data outlines the province's districts.
+  const hoveredElsewhere = useHoveredElsewhere('map')
+  const echoedRef = useRef<L.Path[]>([])
+  useEffect(() => {
+    const layer = geoJsonRef.current
+    if (!layer) return
+    for (const path of echoedRef.current) {
+      try {
+        layer.resetStyle(path)
+      } catch {
+        // the layer was replaced
+      }
+    }
+    echoedRef.current = []
+    if (!hoveredElsewhere) return
+    layer.eachLayer((l) => {
+      const props = ((l as L.Path & { feature?: RegionFeature }).feature?.properties ?? {}) as RegionProperties
+      const keys = [props.name, props.district, isProvinceData && props.name ? DISTRICT_TO_PROVINCE[props.name] : undefined]
+      if (keys.some((k) => k && k.toLowerCase() === hoveredElsewhere)) {
+        const path = l as L.Path
+        path.setStyle({ weight: 2.5, color: hoverInkRef.current })
+        path.bringToFront()
+        echoedRef.current.push(path)
+      }
+    })
+  }, [hoveredElsewhere, polygonStyle, isProvinceData])
+
+  useEffect(() => {
+    if (!mapInstance) return
+    const container = mapInstance.getContainer()
+    if (describedBy) container.setAttribute('aria-describedby', describedBy)
+    else container.removeAttribute('aria-describedby')
+  }, [mapInstance, describedBy])
 
   return (
     <div className="relative h-full w-full">
@@ -1024,8 +1081,8 @@ export default function SriLankaMap({
               pane="markerPane"
               radius={radius}
               pathOptions={{
-                color: isSelected ? accentColor : style.stroke,
-                weight: isSelected ? 2.5 : 1.25,
+                color: isSelected ? accentColor : hoveredElsewhere === regionName.toLowerCase() ? hoverInk : style.stroke,
+                weight: isSelected || hoveredElsewhere === regionName.toLowerCase() ? 2.5 : 1.25,
                 fillColor: style.fill,
                 fillOpacity: style.opacity,
               }}
@@ -1036,6 +1093,7 @@ export default function SriLankaMap({
                 },
                 mouseover: (e: LeafletMouseEvent) => {
                   centroidHoverRef.current = regionName
+                  hoverEnter(regionName, 'map')
                   if (!showTooltips) return
                   const { x, y } = clampPoint(e)
                   setHoverTooltip({
@@ -1056,6 +1114,7 @@ export default function SriLankaMap({
                 },
                 mouseout: () => {
                   centroidHoverRef.current = null
+                  hoverLeave(regionName, 'map')
                   setHoverTooltip((prev) => (prev?.districtName === regionName && prev.centroid ? null : prev))
                 },
               }}
@@ -1108,6 +1167,12 @@ export default function SriLankaMap({
               <div className="num mt-1 text-[15px] font-bold text-[var(--accent)]">{hoverTooltip.value}</div>
               {hoverTooltip.detail && <div className="num mt-0.5 text-[11.5px] text-[var(--ink-2)]">{hoverTooltip.detail}</div>}
               {hoverTooltip.context && <div className="num mt-0.5 text-[11.5px] text-[var(--ink-2)]">{hoverTooltip.context}</div>}
+              {hoverTooltip.suspect && (
+                <div data-testid="map-tooltip-suspect" className="mt-1 flex items-start gap-1 text-[11.5px] leading-snug text-[var(--ink-2)]">
+                  <SuspectMark text={hoverTooltip.suspect} size={12} decorative />
+                  <span>{hoverTooltip.suspect}</span>
+                </div>
+              )}
             </>
           ) : (
             <div className="mt-1 text-[12px] text-[var(--ink-3)]">{hoverTooltip.empty}</div>

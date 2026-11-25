@@ -8,6 +8,7 @@ import { DISTRICT_COUNT, PROVINCE_COUNT } from '@/lib/regionNames'
 import { buildDisplayBase, buildDisplayFrame, type DisplayBase, type DisplayFrame } from '@/lib/displayedValues'
 import { measureSignature } from '@/lib/measure'
 import { buildRegionModel, type RegionModel } from '@/lib/regionModel'
+import { flaggedPredicate, valueQuality } from '@/lib/qualityRegister'
 import { useActiveDataset, useActiveMeasure } from './useAnalysis'
 
 export type DisplayedValues = DisplayBase & DisplayFrame & {
@@ -76,6 +77,8 @@ export function useDisplayedValues(): DisplayedValues {
       data: rowsForBase,
       year,
       decisions: MAP_DECISIONS,
+      flagged: flaggedPredicate(dataset?.id, metric),
+      quality: dataset ? (region, y) => valueQuality(dataset.id, metric, region, y) : null,
     }))
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `year` only matters without a series
   }, [dataset, metric, level, valueMode, rawMeasure, seriesData, rowsForBase, hasSeries ? 0 : year])

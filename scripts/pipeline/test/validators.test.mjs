@@ -3,7 +3,8 @@ import path from 'node:path'
 import { describe, it } from 'node:test'
 import { buildCebSnapshot, slLocalToIso, unknownColumns } from '../lib/ceb.mjs'
 import { CEB_PATH, SNAPSHOT_DIR, STATUS_PATH, readJson } from '../lib/files.mjs'
-import { validateCeb, validateLdflkTree, validateNuuuwanSeries, validateStatus } from '../lib/validators.mjs'
+import { POPULATION_SNAPSHOT_FILE, parseTable321 } from '../lib/population.mjs'
+import { validateCeb, validateLdflkTree, validateNuuuwanSeries, validatePopulationSnapshot, validateStatus } from '../lib/validators.mjs'
 
 const NOW = new Date('2026-11-25T04:00:00.000Z')
 const row = (time, scale = 1, extra = {}) => ({
@@ -73,11 +74,43 @@ describe('validation gate', () => {
       [STATUS_PATH, validateStatus],
       [path.join(SNAPSHOT_DIR, 'nuuuwan-all.json'), validateNuuuwanSeries],
       [path.join(SNAPSHOT_DIR, 'ldflk-tree.json'), validateLdflkTree],
+      [path.join(SNAPSHOT_DIR, POPULATION_SNAPSHOT_FILE), validatePopulationSnapshot],
     ]
     for (const [file, validate] of checks) {
       const doc = readJson(file)
       if (doc) assert.deepEqual(validate(doc), [], file)
     }
+  })
+
+  it('rejects population tables with missing districts, broken totals, jumps or an older edition', () => {
+    const good = readJson(path.join(SNAPSHOT_DIR, POPULATION_SNAPSHOT_FILE))
+    if (!good) return
+    const { Colombo, ...withoutColombo } = good.districts
+    const cases = [
+      [{ ...good, districts: withoutColombo }, {}, /districts missing: Colombo/],
+      [{ ...good, total: { ...good.total, [good.years[0]]: good.total[good.years[0]] + 500 } }, {}, /total row says/],
+      [{ ...good, districts: { ...good.districts, Colombo: { ...Colombo, [good.years[1]]: Colombo[good.years[0]] * 2 } } }, {}, /more than 35%/],
+      [good, { previousEdition: good.edition + 1 }, /older than the snapshot/],
+    ]
+    assert.deepEqual(validatePopulationSnapshot(good), [])
+    for (const [doc, options, expected] of cases) assert.match(validatePopulationSnapshot(doc, options).join(' | '), expected)
+  })
+
+  it('parses table 3.21: year flags, canonical names, and province rows that disagree with their districts', () => {
+    const cells = {
+      B4: 'Province/District', C4: 2024, D4: '2025(c )',
+      B5: 'Uva', C5: 1404, D5: 1,
+      B6: 'Badulla', C6: 895, D6: 873,
+      B7: 'Monaragala', C7: 509, D7: 528,
+      B8: 'Total', C8: 1404, D8: 1401,
+      A10: '(c)', B10: 'Provisional',
+    }
+    const doc = parseTable321(cells, { edition: 2026, url: 'u', modified: null })
+    assert.deepEqual(doc.years, [2024, 2025])
+    assert.deepEqual(doc.yearFlags, { 2025: ['provisional'] })
+    assert.deepEqual(Object.keys(doc.districts), ['Badulla', 'Moneragala'])
+    assert.deepEqual(doc.sourceIssues, ['Uva Province 2025: province row 1 but its districts sum to 1401'])
+    assert.throws(() => parseTable321({ ...cells, B9: 'Atlantis', C9: 1 }, { edition: 2026 }), /unrecognised row "Atlantis"/)
   })
 
   it('requires a message on every non-ok job', () => {

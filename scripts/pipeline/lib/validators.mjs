@@ -4,6 +4,7 @@
  * error: old-but-correct data is valid and is reported via pipeline-status.
  */
 import { CEB_MAX_MW, CEB_MIN_MW, slLocalToIso } from './ceb.mjs'
+import { DISTRICT_PROVINCE } from './population.mjs'
 import { JOBS } from './status.mjs'
 
 const MAX_ERRORS = 8
@@ -106,6 +107,43 @@ export function validateLdflkTree(doc, { previousDatasets } = {}) {
 }
 
 export const countLdflkDatasets = (doc) => doc.tree.filter((e) => typeof e?.path === 'string' && LDFLK_DATA_PATH.test(e.path)).length
+
+/**
+ * public/data/snapshots/cbsl-mid-year-population.json (CBSL Table 3.21,
+ * '000 persons): all 25 districts for every year, plausible sizes, districts
+ * add up to the published total, no implausible jumps, and never an older
+ * edition than the one it replaces.
+ */
+export function validatePopulationSnapshot(doc, { previousEdition } = {}) {
+  if (!doc || typeof doc !== 'object' || !doc.districts || typeof doc.districts !== 'object') return ['population: snapshot has no districts object']
+  const errors = []
+  const names = Object.keys(DISTRICT_PROVINCE)
+  const missing = names.filter((d) => !doc.districts[d])
+  const extra = Object.keys(doc.districts).filter((d) => !names.includes(d))
+  if (missing.length) errors.push(`population: districts missing: ${missing.join(', ')}`)
+  if (extra.length) errors.push(`population: unknown districts: ${extra.join(', ')}`)
+  const years = Array.isArray(doc.years) ? doc.years : []
+  if (years.length < 5) errors.push(`population: only ${years.length} years (expected at least 5)`)
+  if (years.some((y, i) => !Number.isInteger(y) || (i > 0 && y !== years[i - 1] + 1))) errors.push('population: years are not consecutive integers')
+  if (!Number.isInteger(doc.edition) || doc.edition < 2000) errors.push(`population: edition ${JSON.stringify(doc.edition)} invalid`)
+  if (previousEdition && doc.edition < previousEdition) errors.push(`population: edition ${doc.edition} is older than the snapshot's ${previousEdition}`)
+  if (typeof doc.note !== 'string' || !doc.note) errors.push('population: the estimates note (census basis) is missing')
+  for (const d of names.filter((n) => doc.districts[n])) {
+    years.forEach((y, i) => {
+      const v = doc.districts[d][y]
+      if (!isNum(v) || v < 30 || v > 4000) return void errors.push(`population: ${d} ${y} = ${v} is not a plausible '000 count`)
+      const prev = doc.districts[d][years[i - 1]]
+      if (i > 0 && isNum(prev) && Math.abs(v / prev - 1) > 0.35) errors.push(`population: ${d} ${years[i - 1]}->${y} changes by more than 35%`)
+    })
+  }
+  for (const y of years) {
+    const sum = names.reduce((s, d) => s + (doc.districts[d]?.[y] ?? 0), 0)
+    const total = doc.total?.[y]
+    if (!isNum(total)) errors.push(`population: no published total for ${y}`)
+    else if (Math.abs(sum - total) > names.length / 2 + 1) errors.push(`population: districts sum to ${sum} in ${y} but the total row says ${total}`)
+  }
+  return cap(errors)
+}
 
 const STATUSES = ['ok', 'stale', 'failed']
 const CADENCES = ['hourly', 'daily', 'weekly', 'manual']

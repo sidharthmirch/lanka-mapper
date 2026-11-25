@@ -28,6 +28,7 @@ import {
 import { isTotalLabel, regionAliasKeys, resolveDistrict, resolveProvince } from '@/lib/regions'
 import { prettifyDatasetName, stripGluedFootnotes } from '@/lib/datasetNaming'
 import { normalizePresentationText } from '@/lib/presentationText'
+import { applyCatalogQuality, withholdRows, withholdSeries, type QualityEntry } from '@/lib/qualityRegister'
 
 const BASE_URL = 'https://raw.githubusercontent.com/LDFLK/datasets/main/data/statistics'
 const LDFLK_GIT_TREE_URL = 'https://api.github.com/repos/LDFLK/datasets/git/trees/main?recursive=1'
@@ -1273,7 +1274,12 @@ export async function fetchDatasetCatalog(options: FetchOptions = {}): Promise<D
 
     const nuuuwanCatalog = buildNuuuwanCatalogEntries(nuuuwanGroups, nuuuwanCatalogCache?.fetchedAt ?? new Date().toISOString())
     // Local (curated) entries first so they surface at the top of the catalog.
-    const manifest = [...localCatalog, ...ldflkCatalog, ...nuuuwanCatalog].map(enrichDatasetName)
+    const enriched = [...localCatalog, ...ldflkCatalog, ...nuuuwanCatalog].map(enrichDatasetName)
+    // Reviewed data-quality register: purged datasets leave the catalog (and
+    // are listed by getPurgedDatasets); other findings become presentation changes.
+    const { manifest, purged } = applyCatalogQuality(enriched)
+    const names = new Map(enriched.map((e) => [e.id, e.name]))
+    purgedState = purged.map((entry) => ({ ...entry, name: names.get(entry.datasetId) ?? entry.datasetId }))
 
     datasetManifestState = manifest
     catalogLastSyncedAt = Date.now()
@@ -1289,6 +1295,18 @@ export async function fetchDatasetCatalog(options: FetchOptions = {}): Promise<D
   } catch {
     return datasetManifestState
   }
+}
+
+export interface PurgedDataset extends QualityEntry {
+  /** Display name the dataset had before it was removed. */
+  name: string
+}
+
+let purgedState: PurgedDataset[] = []
+
+/** Datasets (or metrics) the data-quality register removed from the catalog, so nothing disappears silently. */
+export function getPurgedDatasets(): PurgedDataset[] {
+  return purgedState.map((p) => ({ ...p }))
 }
 
 export function getCatalogMeta() {
@@ -1498,7 +1516,19 @@ export async function fetchDataset(year: number, datasetPath: string, options: F
   return presented
 }
 
+/** One year's district rows, with region-years the data-quality register withholds removed. */
 export async function fetchDistrictData(
+  year: number,
+  datasetPath: string,
+  valueColumn?: string,
+  options: FetchOptions = {},
+): Promise<DistrictData[]> {
+  const rows = await fetchDistrictRows(year, datasetPath, valueColumn, options)
+  const entry = findManifestEntryByPath(datasetPath, year)
+  return withholdRows(entry?.id, valueColumn || entry?.defaultMetric, year, rows, (row) => row.district)
+}
+
+async function fetchDistrictRows(
   year: number,
   datasetPath: string,
   valueColumn?: string,
@@ -1564,7 +1594,19 @@ export async function fetchDistrictData(
   } as DistrictData))
 }
 
+/** One year's province rows, with region-years the data-quality register withholds removed. */
 export async function fetchProvinceData(
+  year: number,
+  datasetPath: string,
+  valueColumn?: string,
+  options: FetchOptions = {},
+): Promise<ProvinceData[]> {
+  const rows = await fetchProvinceRows(year, datasetPath, valueColumn, options)
+  const entry = findManifestEntryByPath(datasetPath, year)
+  return withholdRows(entry?.id, valueColumn || entry?.defaultMetric, year, rows, (row) => row.province)
+}
+
+async function fetchProvinceRows(
   year: number,
   datasetPath: string,
   valueColumn?: string,
@@ -1638,15 +1680,23 @@ export interface DatasetSeriesPoint {
   values: Record<number, number>
 }
 
+/** Every region's series, with region-years the data-quality register withholds removed. */
 export async function fetchDatasetSeries(
   datasetId: string,
   metric?: string,
   options: FetchOptions = {},
 ): Promise<DatasetSeriesPoint[]> {
   const dataset = findManifestEntry(datasetId)
-  if (!dataset) {
-    return []
-  }
+  if (!dataset) return []
+  const points = await fetchSeriesPoints(dataset, metric, options)
+  return withholdSeries(datasetId, metric || dataset.defaultMetric, points)
+}
+
+async function fetchSeriesPoints(
+  dataset: DatasetManifestEntry,
+  metric: string | undefined,
+  options: FetchOptions,
+): Promise<DatasetSeriesPoint[]> {
 
   if (isLocalPath(dataset.path)) {
     const ds = await fetchLocalDataset(getLocalDatasetId(dataset.path), options)

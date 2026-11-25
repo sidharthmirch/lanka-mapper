@@ -7,6 +7,7 @@ import { classLabels, symbolLegendValues, symbolRadius, type Classification } fr
 import { legendFormatter } from '@/lib/displayedValues'
 import { noDataSwatchCss, SYMBOL_STYLE } from '@/lib/mapPalette'
 import type { DisplayMode } from '@/lib/normalize'
+import SuspectMark from '@/components/ui/SuspectMark'
 
 interface MapColorLegendProps {
   display: DisplayMode
@@ -30,6 +31,8 @@ interface MapColorLegendProps {
   denominatorCaption?: string | null
   /** Curated caveat from the map decision. */
   note?: string
+  /** Shown while a value flagged suspect is on screen (it is left out of the scale). */
+  suspectCaption?: string | null
   /** Circle scale: largest raw value over all years and the largest radius at this zoom. */
   rawMax: number
   rMax: number
@@ -55,8 +58,15 @@ function NestedCircles({ rawMax, rMax, measure, isDark, overlay }: {
   const radii = values.map((v) => symbolRadius(v, rawMax, rMax))
   const top = radii[0]
   const labelX = top * 2 + 10
-  const height = top * 2 + 2
-  const base = height - 1
+  const LABEL_GAP = 13
+  // Labels sit level with each circle's top, pushed down just enough never to overlap (R8.6).
+  const labelYs: number[] = []
+  for (const r of radii) {
+    const want = top * 2 + 1 - 2 * r
+    labelYs.push(labelYs.length ? Math.max(want, labelYs[labelYs.length - 1] + LABEL_GAP) : want)
+  }
+  const height = Math.max(top * 2 + 2, (labelYs[labelYs.length - 1] ?? 0) + 7)
+  const base = top * 2 + 1
   return (
     <svg
       width={labelX + 64}
@@ -68,11 +78,12 @@ function NestedCircles({ rawMax, rMax, measure, isDark, overlay }: {
       {values.map((v, i) => {
         const r = radii[i]
         const cy = base - r
+        const ly = labelYs[i]
         return (
           <g key={v}>
             <circle cx={top + 1} cy={cy} r={r} fill={style.fill} fillOpacity={style.opacity} stroke={style.stroke} strokeWidth={1.25} />
-            <line x1={top + 1} y1={cy - r} x2={labelX - 3} y2={cy - r} stroke="var(--border-2)" strokeWidth={1} />
-            <text x={labelX} y={cy - r} dominantBaseline="middle" className="num" fontSize={11.5} fill="var(--ink)">
+            <polyline points={`${top + 1},${cy - r} ${labelX - 9},${cy - r} ${labelX - 3},${ly}`} fill="none" stroke="var(--border-2)" strokeWidth={1} />
+            <text x={labelX} y={ly} dominantBaseline="middle" className="num" fontSize={11.5} fill="var(--ink)">
               {formatValue(v, measure, 'legend')}
             </text>
           </g>
@@ -100,6 +111,7 @@ export default function MapColorLegend({
   metricLabel,
   denominatorCaption,
   note,
+  suspectCaption,
   rawMax,
   rMax,
   showTotals,
@@ -125,10 +137,16 @@ export default function MapColorLegend({
 
   const captions = (
     <>
-      {(denominatorCaption || note) && (
+      {(denominatorCaption || note || suspectCaption) && (
         <div className="mt-1.5 space-y-0.5 text-[11px] leading-snug text-[var(--ink-3)]">
           {denominatorCaption && <p>{denominatorCaption}</p>}
           {note && <p>{note}</p>}
+          {suspectCaption && (
+            <p data-testid="legend-suspect" className="flex items-start gap-1">
+              <SuspectMark text={suspectCaption} size={12} decorative />
+              <span>{suspectCaption}</span>
+            </p>
+          )}
         </div>
       )}
     </>

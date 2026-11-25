@@ -17,6 +17,10 @@
  *   with no reviewed decision in src/data/map-decisions.json, or a stale /
  *   rejected one (scripts/review-datasets.mjs --offline). They fall back to
  *   the rule table until reviewed.
+ * Data quality (src/data/data-quality.json; scripts/audit-data-quality.mjs
+ *   --json, offline): the suspect-value detector over every series. New
+ *   unreviewed candidates and stale entries warn; a malformed register entry
+ *   fails.
  * Upstream (skipped with --offline): the LDFLK district/province tables
  *   (latest year each) and nuuuwan all.json parse, and their region labels
  *   resolve with the app's own rules (src/lib/regions.ts and
@@ -33,6 +37,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { DISTRICT_PROVINCE } from './pipeline/lib/population.mjs'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = new Set(process.argv.slice(2))
@@ -505,18 +510,72 @@ async function checkDenominators() {
       else if (a.basis === 'geodesic' && Math.abs(a.deviationPct) > 1) fail(scope, `${level} ${n}: geodesic area ${a.deviationPct}% from official but stored as geodesic`)
       const years = Object.entries(data.population?.[level]?.[n] ?? {})
       if (years.length === 0) fail(scope, `no population for ${level} ${n}`)
-      for (const [y, p] of years) if (!(p.value > 0) || !['census', 'estimate'].includes(p.basis)) fail(scope, `${level} ${n} ${y}: bad population ${JSON.stringify(p)}`)
+      for (const [y, p] of years) checkPopulationEntry(scope, data, level, n, Number(y), p)
     }
     const extra = Object.keys(data.area?.[level] ?? {}).filter((n) => !names.includes(n))
     if (extra.length) fail(scope, `${level} names not in geojson: ${extra.join(', ')}`)
   }
-  // In sync with its inputs (geojson, census file, nuuuwan snapshot, official table).
+  checkPopulationConsistency(scope, data)
+  // In sync with its inputs (geojson, census file, snapshots, official table). When only the
+  // population inputs moved on (a pipeline refreshed a snapshot), warn: the committed file is
+  // still consistent with the inputs it records, and the pipeline cannot rebuild it.
   try {
     const builder = await import(pathToFileURL(path.join(ROOT, 'scripts/build-denominators.mjs')).href)
-    const fresh = builder.serialize(await builder.buildDenominators())
-    if (fresh !== fs.readFileSync(path.join(ROOT, rel), 'utf8')) fail(scope, `${rel} is out of date with its inputs; run npm run build-denominators`)
+    const built = await builder.buildDenominators()
+    if (builder.serialize(built) !== fs.readFileSync(path.join(ROOT, rel), 'utf8')) {
+      const before = data.provenance?.population?.inputs ?? {}
+      const moved = Object.keys(built.provenance.population.inputs).filter((k) => before[k] !== built.provenance.population.inputs[k])
+      if (moved.length) warn(scope, `population inputs changed since ${rel} was built (${moved.join(', ')}); run npm run build-denominators`)
+      else fail(scope, `${rel} is out of date with its inputs; run npm run build-denominators`)
+    }
   } catch (e) {
     warn(scope, `could not rebuild to check sync: ${e.message}`)
+  }
+}
+
+const POPULATION_BASES = ['census', 'estimate', 'estimate-adjusted', 'share-interpolated']
+
+/** One stored population figure: a known basis, a source for estimates, a bracket around its year, census years equal to the census file. */
+function checkPopulationEntry(scope, data, level, region, year, p) {
+  const tag = `${level} ${region} ${year}`
+  if (!(p.value > 0) || !POPULATION_BASES.includes(p.basis)) return fail(scope, `${tag}: bad population ${JSON.stringify(p)}`)
+  if (p.basis.startsWith('estimate') && !data.provenance?.population?.sources?.[p.source]) fail(scope, `${tag}: estimate without a known source (${p.source})`)
+  if (p.basis === 'estimate-adjusted' || p.basis === 'share-interpolated') {
+    const [c0, c1] = p.bracket ?? []
+    if (!(c0 < year && year < c1)) return fail(scope, `${tag}: ${p.basis} needs a bracket around its year (${JSON.stringify(p.bracket)})`)
+    const series = data.population[level][region]
+    if (p.basis === 'share-interpolated' && (series[c0]?.basis !== 'census' || series[c1]?.basis !== 'census')) fail(scope, `${tag}: share bracket ${c0}–${c1} is not two census years of ${region}`)
+  }
+  if (level === 'district' && p.basis === 'census') {
+    const count = readJson('public/data/local/population-by-district-census.json').valuesByLocation[region]?.[year]?.Value
+    if (count !== p.value) fail(scope, `${tag}: census figure ${p.value} differs from the census file (${count})`)
+  }
+}
+
+/** Districts add up to their province in every year all of them have a figure; no district figure before its first census. */
+function checkPopulationConsistency(scope, data) {
+  const district = data.population?.district ?? {}
+  const province = data.population?.province ?? {}
+  const census = readJson('public/data/local/population-by-district-census.json').valuesByLocation
+  for (const [d, series] of Object.entries(district)) {
+    const own = Object.keys(census[d] ?? {}).map(Number).filter((y) => series[y]?.basis === 'census')
+    const first = Math.min(...own)
+    const early = Object.keys(series).map(Number).filter((y) => y < first)
+    if (early.length) fail(scope, `district ${d}: figures before its first census on today's boundaries (${first}): ${early.slice(0, 3).join(', ')}`)
+  }
+  const byProvince = {}
+  for (const [d, p] of Object.entries(DISTRICT_PROVINCE)) (byProvince[p] ??= []).push(d)
+  for (const [p, members] of Object.entries(byProvince)) {
+    if (!province[p]) {
+      fail(scope, `no population for province ${p}`)
+      continue
+    }
+    for (const [y, entry] of Object.entries(province[p])) {
+      const parts = members.map((d) => district[d]?.[y]?.value)
+      if (parts.some((v) => v === undefined)) continue
+      const sum = parts.reduce((a, b) => a + b, 0)
+      if (Math.abs(sum - entry.value) > members.length) fail(scope, `${p} ${y}: districts sum to ${sum}, province figure is ${entry.value}`)
+    }
   }
 }
 
@@ -550,7 +609,40 @@ function checkMapDecisions() {
 const localCount = checkLocalDatasets()
 const nadaCount = checkNada()
 await checkDenominators()
-const summary = [`${localCount} curated datasets`, `${nadaCount} NADA studies`, 'geo 25/9', 'denominators 25/9', checkMapDecisions()]
+// ---------------------------------------------------------------------------
+// Data quality (src/data/data-quality.json): new candidates warn, malformed entries fail
+// ---------------------------------------------------------------------------
+
+function checkDataQuality() {
+  const scope = 'data-quality'
+  let report
+  try {
+    // The audit exits 1 when candidates are unreviewed; its JSON report is on stdout either way.
+    let out
+    try {
+      out = execFileSync(process.execPath, ['--no-warnings', path.join(ROOT, 'scripts/audit-data-quality.mjs'), '--json'], {
+        cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
+      })
+    } catch (e) {
+      if (!e.stdout) throw e
+      out = e.stdout
+    }
+    report = JSON.parse(out)
+  } catch (e) {
+    warn(scope, `could not run the audit: ${String(e.message).split('\n')[0]}`)
+    return 'data quality (not checked)'
+  }
+  for (const m of report.malformed) fail(scope, `malformed register entry ${m}`)
+  if (report.unreviewed.length) {
+    const ids = report.unreviewed.map((c) => `${c.datasetId}${c.region ? ` ${c.region}` : ''}${c.year ? ` ${c.year}` : ''} [${c.kind}]`)
+    warn(scope, `${report.unreviewed.length} unreviewed suspect-value candidate(s) (run npm run audit:data, then review src/data/data-quality.json): ${ids.join('; ')}`)
+  }
+  if (report.noLongerFound.length) warn(scope, `${report.noLongerFound.length} reviewed entries the detector no longer finds (upstream fixed?): ${report.noLongerFound.join('; ')}`)
+  if (report.unknownDatasets.length) warn(scope, `${report.unknownDatasets.length} entries for datasets no longer in the catalog: ${report.unknownDatasets.join('; ')}`)
+  return `data quality ${report.reviewed} reviewed, ${report.unreviewed.length} unreviewed`
+}
+
+const summary = [`${localCount} curated datasets`, `${nadaCount} NADA studies`, 'geo 25/9', 'denominators 25/9', checkMapDecisions(), checkDataQuality()]
 if (!OFFLINE) {
   for (const [label, check] of [['LDFLK tables', checkLdflk], ['nuuuwan series', checkNuuuwan]]) {
     try {

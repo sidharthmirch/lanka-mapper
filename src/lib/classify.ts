@@ -476,7 +476,8 @@ export function classLabels(c: Classification, format: (value: number) => string
 export function symbolRadius(value: number | null | undefined, maxValue: number, rMax: number): number {
   if (value === null || value === undefined || !Number.isFinite(value) || value <= 0) return 0
   if (!Number.isFinite(maxValue) || maxValue <= 0) return 0
-  return rMax * Math.sqrt(value / maxValue)
+  // A flagged value above the scale's maximum (left out of it) draws at the largest size.
+  return Math.min(rMax, rMax * Math.sqrt(value / maxValue))
 }
 
 function niceAtMost(v: number): number {
