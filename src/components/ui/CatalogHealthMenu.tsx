@@ -96,8 +96,14 @@ export default function CatalogHealthMenu({ counts, lastSync, loading, onSync }:
         className="flex min-h-[32px] items-center gap-1.5 rounded-md px-2 py-1 text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
       >
         {loading ? <CircularProgress size={10} thickness={6} sx={{ color: 'var(--ink-3)' }} /> : <StateDot state={feedState} />}
-        <span className="num text-[11.5px] font-medium">{formatCount(counts.total)}</span>
-        <span className="hidden text-[11.5px] sm:inline">datasets</span>
+        {counts.total === 0 && loading ? (
+          <span className="text-[11.5px]">Loading</span>
+        ) : (
+          <>
+            <span className="num text-[11.5px] font-medium">{formatCount(counts.total)}</span>
+            <span className="hidden text-[11.5px] sm:inline">datasets</span>
+          </>
+        )}
         {catalogSnapshot && (
           <span className="hidden text-[11.5px] text-[var(--ink-3)] xl:inline">· as of <span className="num">{formatDataDay(catalogSnapshot)}</span></span>
         )}

@@ -82,8 +82,13 @@ type PendingTooltipMove =
 
 const SRI_LANKA_CENTER: [number, number] = [7.8731, 80.7718]
 const DEFAULT_ZOOM = 8
-/** A generous water margin keeps the map island-focused without a hard edge. */
-const SRI_LANKA_BOUNDS: L.LatLngBoundsExpression = [[5.05, 78.65], [10.8, 82.85]]
+/**
+ * A generous water margin keeps the map island-focused without a hard edge.
+ * It must be wider than any fitted view: when the view is wider than these
+ * bounds Leaflet locks the centre, which cancelled the framing offset and
+ * slid the island back under the rankings panel.
+ */
+const SRI_LANKA_BOUNDS: L.LatLngBoundsExpression = [[0.5, 71.5], [15.5, 90]]
 const SRI_LANKA_FIT_BOUNDS: L.LatLngBoundsExpression = [[5.88, 79.52], [9.98, 82.02]]
 const PUBLIC_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 
@@ -298,6 +303,7 @@ function SriLankaViewport({
     const container = map.getContainer()
     container.dataset.mapFramePlacement = placement
     container.dataset.mapFrameX = canvasFraction.toFixed(4)
+    container.dataset.mapInsets = `${insets.top} ${insets.right} ${insets.bottom} ${insets.left}`
     map.fitBounds(SRI_LANKA_FIT_BOUNDS, {
       animate: false,
       paddingTopLeft: [insets.left, insets.top],
@@ -656,6 +662,7 @@ export default function SriLankaMap({
     const noDataStroke = isDarkMode ? '#4a534a' : '#b9ae98'
     const sepStroke = isDarkMode ? '#0f1311' : '#fdfbf6'
     const compared = new Set(comparisonRegions.map((r) => r.toLowerCase()))
+    const hasLayer = districtDataMap.size > 0
     const valueFor = (props: RegionProperties): number | undefined => {
       if (renderLevel === 'province') return provinceDataMap.get((props.name ?? '').toLowerCase())
       if (renderLevel === 'city') return districtDataMap.get((props.district ?? '').toLowerCase())
@@ -703,7 +710,8 @@ export default function SriLankaMap({
           fillOpacity: 0.9,
           color: noDataStroke,
           weight: baseWeight,
-          dashArray: '3 3',
+          // Dashed only when a layer is loaded and this region is missing from it.
+          dashArray: hasLayer ? '3 3' : undefined,
           ...emphasis,
         }
       }

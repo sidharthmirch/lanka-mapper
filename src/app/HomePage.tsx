@@ -604,7 +604,7 @@ export default function HomePage() {
                       </button>
                     )}
 
-                    <div className="pointer-events-none absolute right-[calc(var(--map-rail-clearance)+0.75rem)] top-3 z-[var(--layer-map-overlay)] flex max-w-[min(18rem,calc(100%-1.5rem))] flex-col items-end gap-2">
+                    <div className="pointer-events-none absolute right-[calc(var(--map-rail-clearance)+0.75rem)] top-3 z-[var(--layer-map-overlay)] max-md:top-[5.75rem] flex max-w-[min(18rem,calc(100%-1.5rem))] flex-col items-end gap-2">
                       {mapHasRegions && showChoropleth && (
                         <MapColorLegend
                           colorScale={colorScale}
@@ -673,7 +673,7 @@ export default function HomePage() {
                               ? 'left-3 right-3'
                               : 'left-3 right-[calc(4.5rem+env(safe-area-inset-right))]'
                             : sidebarOpen
-                              ? 'left-4 right-auto w-[min(46rem,calc(100%-2rem))]'
+                              ? 'left-4 right-auto w-[min(46rem,calc(100%-5.5rem))]'
                               : 'left-1/2 w-[min(46rem,calc(100%-2rem))] -translate-x-1/2'
                         }`}
                       >

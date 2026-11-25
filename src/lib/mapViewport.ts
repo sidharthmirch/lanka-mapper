@@ -69,7 +69,9 @@ export function calculateMapSafeInsets(
   const placementOffset = Math.round(viewport.width * (viewport.mode === 'mobile' ? 0.18 : 0.32))
 
   let left = MAP_EDGE + ranking
-  let right = MAP_EDGE + (measured.right !== undefined ? Math.max(rail, measured.right) : Math.max(rail, legend, selection))
+  // On handsets the selection readout floats over the sea above the island; reserving its width would leave no map.
+  const measuredRight = viewport.mode === 'mobile' ? undefined : measured.right
+  let right = MAP_EDGE + (measuredRight !== undefined ? Math.max(rail, measuredRight) : Math.max(rail, legend, selection))
   // Auto only steps around the overlays. Adding the explicit-placement offset
   // on top of the rankings inset squeezed the island into a sliver of the
   // canvas; the offset is for an analyst who asked for a side.
@@ -94,5 +96,18 @@ export function calculateMapSafeInsets(
     right = symmetric
   }
 
-  return { top: MAP_EDGE + (measured.top ?? 0), right, bottom: MAP_EDGE + timeline, left }
+  let top = MAP_EDGE + (measured.top ?? 0)
+  let bottom = MAP_EDGE + timeline
+
+  // Never pad the island out of existence: keep at least 40% of each axis.
+  const squeeze = (a: number, b: number, total: number): [number, number] => {
+    const max = total * 0.6
+    if (a + b <= max) return [a, b]
+    const k = max / (a + b)
+    return [Math.round(a * k), Math.round(b * k)]
+  }
+  ;[left, right] = squeeze(left, right, viewport.width)
+  ;[top, bottom] = squeeze(top, bottom, viewport.height)
+
+  return { top, right, bottom, left }
 }
