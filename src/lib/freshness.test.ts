@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PipelineJobStatus } from '@/types'
-import { formatAge, formatDataTime, jobFreshness, parseDataTime } from './freshness'
+import { formatAge, formatDataTime, formatObservationPeriod, jobFreshness, parseDataTime } from './freshness'
 
 const NOW = Date.parse('2026-11-25T06:00:00Z')
 
@@ -45,5 +45,16 @@ describe('data time copy', () => {
     [157 * 86_400_000, '5 months'],
   ])('%d ms → %s', (ms, expected) => {
     expect(formatAge(ms)).toBe(expected)
+  })
+})
+
+describe('formatObservationPeriod keeps the source precision', () => {
+  it.each([
+    ['2012', '2012'],
+    ['2024-03', 'Mar 2024'],
+    ['2026-11-24', '24 Nov 2026'],
+    [null, null],
+  ])('%s → %s', (raw, expected) => {
+    expect(formatObservationPeriod(raw)).toBe(expected)
   })
 })

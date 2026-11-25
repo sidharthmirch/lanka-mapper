@@ -99,6 +99,21 @@ export function formatDataTime(date: Date, withTime = true): string {
   return `${d}, ${hh}:${mm}`
 }
 
+/**
+ * An observation period at the precision the source gives it: "2012" stays
+ * a year, "2024-03" reads "Mar 2024"; a full date reads as a date. Never
+ * invents a day the source did not publish.
+ */
+export function formatObservationPeriod(raw: string | null | undefined): string | null {
+  if (!raw) return null
+  const t = raw.trim()
+  if (/^\d{4}$/.test(t)) return t
+  const month = /^(\d{4})-(\d{2})$/.exec(t)
+  if (month) return `${MONTHS[Number(month[2]) - 1] ?? month[2]} ${month[1]}`
+  const date = parseDataTime(t)
+  return date ? formatDataTime(date, false) : t
+}
+
 /** "24 Nov" (Sri Lanka date), for tight header copy. */
 export function formatDataDay(date: Date): string {
   const local = new Date(date.getTime() + 5.5 * HOUR)

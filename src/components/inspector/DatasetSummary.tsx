@@ -5,7 +5,7 @@ import { Box, Chip, FormControl, InputLabel, MenuItem, Select, Typography } from
 import type { AppTab, DatasetManifestEntry, MeasureSpec } from '@/types'
 import { sourceFullLabel, sourceShortLabel } from '@/lib/sourceLabels'
 import { measureUnitLabel } from '@/lib/formatDataValue'
-import { formatDataTime, parseDataTime } from '@/lib/freshness'
+import { formatDataTime, formatObservationPeriod, parseDataTime } from '@/lib/freshness'
 import { getParseDiagnostics } from '@/services/dataService'
 
 const MAX_OPTIONS = 180
@@ -76,7 +76,7 @@ export default function DatasetSummary({
 
   // Rows the data layer left out of this year's regions (totals, unknown labels).
   const diagnostics = active ? getParseDiagnostics()[`${active.path}@${year}`] : undefined
-  const latest = parseDataTime(active?.latestObservation)
+  const latest = formatObservationPeriod(active?.latestObservation)
   const fetched = parseDataTime(active?.fetchedAt)
   const unit = measureUnitLabel(measure, 'table')
   const agency = !active
@@ -174,7 +174,7 @@ export default function DatasetSummary({
           </p>
           {(latest || fetched) && (
             <p className="text-[var(--ink-3)]">
-              {latest ? <>Latest observation <span className="num">{formatDataTime(latest, false)}</span></> : null}
+              {latest ? <>Latest observation <span className="num">{latest}</span></> : null}
               {latest && fetched ? ' · ' : null}
               {fetched ? <>fetched <span className="num">{formatDataTime(fetched, false)}</span></> : null}
             </p>

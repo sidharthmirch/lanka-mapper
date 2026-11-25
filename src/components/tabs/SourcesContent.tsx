@@ -13,7 +13,7 @@ import type { AppTab, DatasetManifestEntry, MeasureSpec } from '@/types'
 import { PRESENTATION_TEXT_RULES } from '@/lib/presentationText'
 import { sourceFullLabel } from '@/lib/sourceLabels'
 import { measureUnitLabel } from '@/lib/formatDataValue'
-import { formatDataTime, parseDataTime } from '@/lib/freshness'
+import { formatDataTime, formatObservationPeriod, parseDataTime } from '@/lib/freshness'
 
 const LDFLK_PORTAL = 'https://ldflk.github.io/datasets/'
 const LDFLK_REPO = 'https://github.com/LDFLK/datasets'
@@ -210,7 +210,7 @@ function ActiveDatasetCard({ dataset, measure, agencyName, onOpenTab }: {
   agencyName: string | null
   onOpenTab: (tab: AppTab) => void
 }) {
-  const latest = parseDataTime(dataset.latestObservation)
+  const latest = formatObservationPeriod(dataset.latestObservation)
   const fetched = parseDataTime(dataset.fetchedAt)
   const unit = measureUnitLabel(measure, 'table')
   const sorted = [...dataset.years].sort((a, b) => a - b)
@@ -221,7 +221,7 @@ function ActiveDatasetCard({ dataset, measure, agencyName, onOpenTab }: {
     ['Geography', dataset.level === 'national' ? 'National' : `By ${dataset.level}`],
     ['Measures', `${KIND_LABEL[measure.kind]}${unit ? `, ${unit}` : ''}${measure.additive ? '' : '; regions are not summed'}`],
   ]
-  if (latest) facts.push(['Latest observation', formatDataTime(latest, false)])
+  if (latest) facts.push(['Latest observation', latest])
   if (fetched) facts.push(['Fetched', formatDataTime(fetched)])
 
   return (
