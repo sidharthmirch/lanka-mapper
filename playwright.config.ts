@@ -4,7 +4,7 @@ export default defineConfig({
   testDir: './tests',
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3000',
-    screenshot: 'on',
+    screenshot: 'only-on-failure',
     video: 'off',
   },
   timeout: 30000,

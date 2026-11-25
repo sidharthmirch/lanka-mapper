@@ -82,12 +82,3 @@ export function getPlaybackStartFrameIndex(schedule: PlaybackFrame[], currentYea
   const idx = schedule.findIndex((frame) => playbackFrameLinearYear(frame) >= currentYear)
   return idx === -1 ? 0 : idx
 }
-
-/**
- * Integer calendar year for on-screen labels (header, tooltips). Decimal year text
- * reads as flicker during playback; round the linear year to the nearest integer
- * so the CURRENT YEAR pill counts in whole steps.
- */
-export function playbackFrameDisplayYear(frame: PlaybackFrame): number {
-  return Math.round(playbackFrameLinearYear(frame))
-}

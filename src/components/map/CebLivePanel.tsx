@@ -1,6 +1,17 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import type { MeasureSpec } from '@/types'
+import { formatShare, formatValue } from '@/lib/formatDataValue'
+import {
+  assessFreshness,
+  CEB_MAX_AGE_MS,
+  findPipelineJob,
+  formatAge,
+  formatDataTime,
+  jobFreshness,
+} from '@/lib/freshness'
+import { usePipelineStatus } from '@/hooks/usePipelineStatus'
 
 const PUBLIC_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 
@@ -22,24 +33,19 @@ interface CebData {
   sources: CebSource[]
 }
 
-function formatAsOf(asOf: string): string {
-  // "2026-06-20 23:45:00" (Sri Lanka local) → "20 Jun 23:45"
-  const [date, time] = asOf.split(' ')
-  if (!date || !time) return asOf
-  const [, m, d] = date.split('-')
-  const months = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-  return `${Number(d)} ${months[Number(m)] ?? m} ${time.slice(0, 5)}`
-}
+const MEGAWATTS: MeasureSpec = { kind: 'quantity', unit: 'MW', scale: 1, additive: true, sourceDecimals: 1 }
 
 /**
- * Live(ish) Sri Lanka generation mix from the CEB Generation Summary, baked into
- * a static JSON by a scheduled job (a static site can't fetch CEB directly — no
- * CORS). National aggregate, so it floats as a compact map panel rather than a
- * geographic layer.
+ * National generation mix from the CEB Generation Summary. CEB publishes a
+ * daily curve; a scheduled job bakes its last 15-minute reading into static
+ * JSON. That is a published reading, not a live feed, so the panel names the
+ * reading time and flags it amber once the latest day is more than 36 hours
+ * old (computed here, not trusted from the job's own status).
  */
 export default function CebLivePanel() {
   const [data, setData] = useState<CebData | null>(null)
   const [failed, setFailed] = useState(false)
+  const { status: pipeline } = usePipelineStatus()
 
   useEffect(() => {
     let cancelled = false
@@ -56,57 +62,86 @@ export default function CebLivePanel() {
     }
   }, [])
 
-  if (failed || !data) return null
+  if (failed) {
+    return (
+      <div className="pointer-events-auto w-[min(272px,calc(100vw-1.5rem))] rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 text-[12px] text-[var(--ink-2)] shadow-[var(--shadow-lg)]">
+        <p className="font-semibold text-[var(--ink)]">Generation mix unavailable</p>
+        <p className="mt-1">The CEB snapshot could not be loaded. Close this panel and try again later.</p>
+      </div>
+    )
+  }
+  if (!data) return null
 
+  const job = findPipelineJob(pipeline, 'ceb-generation')
+  const freshness = job
+    ? jobFreshness(job)
+    : assessFreshness({ asOf: data.asOf, maxAgeMs: CEB_MAX_AGE_MS })
+  const reading = freshness.asOf ?? null
+  const readingText = reading ? `${formatDataTime(reading)} SLT` : data.asOf
+  const outOfDate = freshness.state === 'stale' || freshness.state === 'failed'
   const top = data.sources.filter((s) => s.mw > 0).slice(0, 6)
+  const domain = data.sources.map((s) => s.mw)
 
   return (
     <div
-      className="pointer-events-auto w-[min(264px,calc(100vw-1.5rem))] rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2.5 shadow-[var(--shadow-lg)]"
-      style={{ fontFamily: 'var(--font-mono), ui-monospace, monospace' }}
+      data-freshness={freshness.state}
+      className={`pointer-events-auto w-[min(272px,calc(100vw-1.5rem))] rounded-lg border bg-[var(--surface)] p-3 shadow-[var(--shadow-lg)] ${
+        outOfDate ? 'border-[color-mix(in_oklab,var(--amber)_50%,var(--border))]' : 'border-[var(--border)]'
+      }`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5">
-          <span className="live-dot" />
-          <span className="term-label" style={{ color: 'var(--good)' }}>CEB live</span>
+      <h3 className="text-[13px] font-semibold text-[var(--ink)]">Generation mix</h3>
+      <p className="num text-[11.5px] text-[var(--ink-2)]">{readingText}</p>
+      <p className={`mt-0.5 flex items-center gap-1.5 text-[11.5px] leading-snug ${outOfDate ? 'text-[var(--amber)]' : 'text-[var(--ink-2)]'}`}>
+        {outOfDate && <span className="stale-dot shrink-0" aria-hidden />}
+        {freshness.state === 'failed'
+          ? `Refresh failed${job?.message ? `: ${job.message}` : ''}. Showing the last published day.`
+          : freshness.state === 'stale' && freshness.ageMs !== null
+            ? `Out of date: this reading is ${formatAge(freshness.ageMs)} old.`
+            : 'Last reading of the latest day CEB published.'}
+      </p>
+
+      <div className="mt-2 flex items-baseline gap-1.5">
+        <span className="num text-[20px] font-bold leading-none text-[var(--ink)]">
+          {formatValue(data.totalMW, MEGAWATTS, 'table')}
         </span>
-        <span className="text-[9px] tracking-[0.04em] text-[var(--ink-3)]">{formatAsOf(data.asOf)}</span>
+        <span className="unit">MW</span>
+        <span className="num ml-auto text-[12px] font-semibold" style={{ color: 'var(--good)' }}>
+          {formatShare(data.cleanPct / 100)} renewable
+        </span>
       </div>
 
-      <div className="mt-1.5 flex items-baseline gap-1.5">
-        <span className="tabular-nums text-[19px] font-bold leading-none text-[var(--ink)]">
-          {data.totalMW.toLocaleString()}
-        </span>
-        <span className="text-[10px] text-[var(--ink-3)]">MW</span>
-        <span className="ml-auto tabular-nums text-[11px] font-semibold" style={{ color: 'var(--good)' }}>
-          {data.cleanPct}% renewable
-        </span>
-      </div>
-
-      {/* Stacked mix bar */}
-      <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded-[3px] border border-[var(--border)]">
+      <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded-[3px] border border-[var(--border)]" aria-hidden>
         {data.sources
           .filter((s) => s.pct > 0)
           .map((s) => (
-            <span key={s.name} title={`${s.label} ${s.pct}%`} style={{ width: `${s.pct}%`, background: s.color }} />
+            <span key={s.name} title={`${s.label} ${formatShare(s.pct / 100)}`} style={{ width: `${s.pct}%`, background: s.color }} />
           ))}
       </div>
 
-      {/* Source list */}
-      <ul className="mt-2 space-y-0.5">
-        {top.map((s) => (
-          <li key={s.name} className="flex items-center gap-2 text-[11px]">
-            <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ background: s.color }} />
-            <span className="min-w-0 flex-1 truncate text-[var(--ink-2)]">{s.label}</span>
-            <span className="tabular-nums text-[var(--ink-3)]">{s.mw.toLocaleString()}</span>
-            <span className="w-9 shrink-0 text-right tabular-nums font-semibold text-[var(--ink)]">{s.pct}%</span>
-          </li>
-        ))}
-      </ul>
+      <table className="mt-2 w-full text-[12px]">
+        <caption className="sr-only">Generation by source in megawatts and share of total</caption>
+        <thead className="sr-only">
+          <tr><th scope="col">Source</th><th scope="col">MW</th><th scope="col">Share</th></tr>
+        </thead>
+        <tbody>
+          {top.map((s) => (
+            <tr key={s.name}>
+              <td className="py-0.5">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ background: s.color }} />
+                  <span className="truncate text-[var(--ink-2)]">{s.label}</span>
+                </span>
+              </td>
+              <td className="num py-0.5 text-right text-[var(--ink-3)]">{formatValue(s.mw, MEGAWATTS, 'table', { domain })}</td>
+              <td className="num w-14 py-0.5 text-right font-semibold text-[var(--ink)]">{formatShare(s.pct / 100)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
-      <div className="mt-2 border-t border-[var(--border)] pt-1.5 text-[8.5px] leading-tight text-[var(--ink-3)]">
-        Source: CEB Generation Summary · snapshot, refreshed periodically
-      </div>
+      <p className="mt-2 border-t border-[var(--border)] pt-1.5 text-[11px] leading-snug text-[var(--ink-3)]">
+        CEB Generation Summary, national total. Times are Sri Lanka time.
+      </p>
     </div>
   )
 }

@@ -153,7 +153,7 @@ export default function MapTimeToolbar({
     '& .MuiSlider-mark': { display: 'none' },
     '& .MuiSlider-markLabel': {
       fontFamily: 'var(--font-mono), ui-monospace, monospace',
-      fontSize: 9.5,
+      fontSize: 11,
       letterSpacing: '0.04em',
       color: 'var(--ink-3)',
       whiteSpace: 'nowrap',
@@ -168,13 +168,13 @@ export default function MapTimeToolbar({
   if (!hasMultipleYears) {
     return (
       <Box
-        className="rounded-md border border-[var(--border)]/85 bg-[var(--surface)]/94 px-4 py-2 shadow-[var(--shadow-md)] backdrop-blur-sm"
+        className="rounded-md border border-rule/85 bg-surface/94 px-4 py-2 shadow-[var(--shadow-md)] backdrop-blur-sm"
         style={{ fontFamily: 'var(--font-mono), ui-monospace, monospace' }}
       >
         <Box className="flex items-center gap-3">
           <span className="term-label">YEAR</span>
           <span className="tabular-nums text-[15px] font-semibold text-[var(--accent)]">{currentYear}</span>
-          <span className="ml-auto text-[10px] tracking-[0.06em] text-[var(--ink-3)]">SINGLE FRAME · NO TIMELINE</span>
+          <span className="ml-auto text-[11px] tracking-[0.06em] text-[var(--ink-3)]">SINGLE FRAME · NO TIMELINE</span>
         </Box>
       </Box>
     )
@@ -183,7 +183,7 @@ export default function MapTimeToolbar({
   return (
     <Box
       data-testid="map-time-toolbar"
-      className="w-full rounded-md border border-[var(--border)]/85 bg-[var(--surface)]/94 px-3 py-2.5 shadow-[var(--shadow-md)] backdrop-blur-sm sm:px-3.5 sm:py-3"
+      className="w-full rounded-md border border-rule/85 bg-surface/94 px-3 py-2.5 shadow-[var(--shadow-md)] backdrop-blur-sm sm:px-3.5 sm:py-3"
       style={{ fontFamily: 'var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace' }}
     >
       {/* Control row */}
@@ -193,7 +193,7 @@ export default function MapTimeToolbar({
           <span className="tabular-nums text-[22px] font-semibold leading-none text-[var(--accent)]">
             {headerYearText}
           </span>
-          <span className="hidden text-[10px] tracking-[0.06em] text-[var(--ink-3)] sm:inline">
+          <span className="hidden text-[11px] tracking-[0.06em] text-[var(--ink-3)] sm:inline">
             {sortedYears[0]}–{sortedYears[sortedYears.length - 1]}
           </span>
         </Box>
@@ -316,7 +316,7 @@ export default function MapTimeToolbar({
               </span>
             </Tooltip>
           </Box>
-          <span className="hidden tabular-nums text-[10px] tracking-[0.06em] text-[var(--ink-3)] min-[440px]:inline">
+          <span className="hidden tabular-nums text-[11px] tracking-[0.06em] text-[var(--ink-3)] min-[440px]:inline">
             {String(currentIndex + 1).padStart(2, '0')}/{String(sortedYears.length).padStart(2, '0')}
           </span>
         </Box>

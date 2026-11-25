@@ -49,11 +49,16 @@
   --accent-dark: #c2632f;
   --accent-light: #ec9a78;
   --accent-soft: #2a1d14;
+  /* Text on a filled accent surface: dark ink on the bright dark-register accent. */
+  --on-accent: #0f1311;
   --accent-2: #74b394;
   --accent-2-soft: #17241c;
   --good: #74b394;
   --bad: #e07a5f;
   --amber: #d6a14a;
+  /* No-data regions: neutral fill, dashed outline (never a ramp colour). */
+  --no-data: #1b211d;
+  --no-data-stroke: #4a534a;
   --info: #6ea3c2;
   --gold: #b08a5b;
   --alert: #e07a5f;
@@ -186,6 +191,7 @@ body.light-mode {
   --accent-dark: #8f4424;
   --accent-light: #c97a52;
   --accent-soft: #f1e3d8;
+  --on-accent: #ffffff;
   --accent-2: #3b665a;
   --accent-2-soft: #dde6e0;
   --good: #2f6b54;
@@ -194,6 +200,8 @@ body.light-mode {
   --info: #356784;
   --gold: #8f6b3d;
   --alert: #9a341f;
+  --no-data: #ece5d8;
+  --no-data-stroke: #b9ae98;
 
   --background: var(--bg);
   --foreground: var(--ink);
@@ -260,9 +268,9 @@ body {
    idiom, not a marketing eyebrow: short, structural, every one earns its row. */
 .term-label {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-3);
 }
@@ -276,6 +284,41 @@ body {
 .mono {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
+}
+
+/* A rendered figure: mono, tabular, and never wrapped or clipped. */
+.num {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Units sit beside a figure in a quieter voice, once per context. */
+.unit {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--accent) 34%, transparent);
+  color: var(--ink);
+}
+
+input,
+textarea {
+  caret-color: var(--accent);
+}
+
+/* Dated data: a hollow amber dot that does not pulse. */
+.stale-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  border: 1.5px solid var(--amber);
 }
 
 /* Live status dot — sage, with a soft breathing ring. */
@@ -318,15 +361,11 @@ body {
    a global basemap. This removes network tile flashes while keeping data and
    boundaries visually dominant. */
 .leaflet-container.sri-lanka-map {
-  background:
-    radial-gradient(circle at 48% 48%, rgba(109, 184, 215, 0.18), transparent 52%),
-    linear-gradient(145deg, #1d4f67, #0b2638);
+  background: linear-gradient(160deg, #173f53, #0c2433);
 }
 
 body.light-mode .leaflet-container.sri-lanka-map {
-  background:
-    radial-gradient(circle at 48% 48%, rgba(255, 255, 255, 0.36), transparent 52%),
-    linear-gradient(145deg, #b8dce8, #82bdcf);
+  background: linear-gradient(160deg, #b4d6e2, #8cc0d0);
 }
 
 .leaflet-popup-content-wrapper {

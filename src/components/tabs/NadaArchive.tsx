@@ -121,7 +121,7 @@ export default function NadaArchive() {
             aria-label="Filter NADA studies"
             className="min-w-0 flex-1 rounded-[5px] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-[13px] text-[var(--ink)] outline-none placeholder:text-[var(--ink-3)] focus:border-[var(--accent)]"
           />
-          <span className="mono shrink-0 px-1 text-[10px] text-[var(--ink-3)]">
+          <span className="mono shrink-0 px-1 text-[11px] text-[var(--ink-3)]">
             {studies == null ? '…' : `${filtered.length}/${studies.length}`}
           </span>
         </Box>
@@ -133,7 +133,7 @@ export default function NadaArchive() {
         ) : filtered.length === 0 ? (
           <Box className="px-3 py-8 text-center text-[12px] text-[var(--ink-3)]">No studies match “{query}”.</Box>
         ) : (
-          <ul className="max-h-[360px] divide-y divide-[var(--border)]/60 overflow-y-auto overscroll-contain">
+          <ul className="max-h-[360px] divide-y divide-rule/60 overflow-y-auto overscroll-contain">
             {filtered.map((s) => (
               <li key={s.id}>
                 <Link
@@ -149,11 +149,11 @@ export default function NadaArchive() {
                       {s.title}
                     </span>
                     {s.authoring_entity && (
-                      <span className="mono block truncate text-[10px] text-[var(--ink-3)]">{s.authoring_entity}</span>
+                      <span className="mono block truncate text-[11px] text-[var(--ink-3)]">{s.authoring_entity}</span>
                     )}
                   </Box>
                   {yearSpan(s) && (
-                    <span className="mono shrink-0 pt-0.5 text-[10px] tabular-nums text-[var(--ink-3)]">{yearSpan(s)}</span>
+                    <span className="mono shrink-0 pt-0.5 text-[11px] tabular-nums text-[var(--ink-3)]">{yearSpan(s)}</span>
                   )}
                   <OpenInNewIcon sx={{ fontSize: 12, mt: '3px', flexShrink: 0, color: 'var(--ink-3)' }} className="transition-colors group-hover:!text-[var(--accent)]" />
                 </Link>

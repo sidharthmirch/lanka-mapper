@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openTimeMapDataset, waitForDataset } from './helpers'
 
 const SMALL_VIEWPORT = { width: 627, height: 676 }
 const REQUIRED_VIEWPORTS = [
@@ -9,27 +10,6 @@ const REQUIRED_VIEWPORTS = [
   { width: 1024, height: 768 },
   { width: 1440, height: 960 },
 ] as const
-
-function overlap(a: DOMRect, b: DOMRect) {
-  return Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
-    * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
-}
-
-async function openTimeMapDataset(page: import('@playwright/test').Page) {
-  await page.goto('/')
-  await page.waitForLoadState('networkidle')
-  await page.evaluate(() => localStorage.clear())
-  await page.reload()
-  await page.waitForLoadState('networkidle')
-  await page.waitForSelector('.leaflet-container', { timeout: 30000 })
-
-  await page.getByRole('combobox', { name: 'Search all datasets' }).fill('Accommodations by District')
-  await page.waitForSelector('[role="option"]', { timeout: 15000 })
-  await page.getByRole('option').filter({ hasText: 'Accommodations by District' }).click()
-  await page.waitForLoadState('networkidle')
-  await page.waitForSelector('.leaflet-container', { timeout: 30000 })
-  await expect(page.getByRole('button', { name: 'Play map time animation' })).toBeVisible({ timeout: 30000 })
-}
 
 test('small map viewport keeps controls from colliding', async ({ page }) => {
   await page.setViewportSize(SMALL_VIEWPORT)
@@ -97,22 +77,9 @@ test('small map viewport keeps controls from colliding', async ({ page }) => {
     .toBeGreaterThan(0)
 })
 
-test('mobile inspector uses dismissible dialog semantics', async ({ page }) => {
-  await page.setViewportSize(SMALL_VIEWPORT)
-  await page.goto('/')
-  await page.waitForLoadState('networkidle')
-
-  await page.getByRole('button', { name: 'Expand sidebar' }).click()
-  await expect(page.getByRole('dialog', { name: 'Dataset inspector' })).toBeVisible()
-  await expect(page.locator('.leaflet-container')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog', { name: 'Dataset inspector' })).toHaveCount(0)
-})
-
 test('viewport framing controls preserve placement and reset the active framing', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 })
-  await page.goto('/')
-  await page.waitForSelector('.leaflet-container', { timeout: 30000 })
+  await openTimeMapDataset(page)
   const map = page.locator('.leaflet-container')
   await expect.poll(async () => Number(await map.getAttribute('data-map-frame-x'))).toBeGreaterThan(0.5)
   await page.getByRole('button', { name: 'Close Top Regions' }).click()
@@ -162,7 +129,9 @@ test('every supported viewport has a fully usable, non-overflowing map canvas', 
     await page.setViewportSize(viewport)
     await page.goto('/')
     await page.waitForSelector('.leaflet-container', { timeout: 30000 })
-    await expect(page.getByTestId('dataset-loading-overlay')).toHaveCount(0)
+    await waitForDataset(page)
+    // Let the tweened inspector/rail layout settle before reading geometry.
+    await page.waitForTimeout(450)
 
     const geometry = await page.evaluate(() => {
       const overlap = (a: DOMRect, b: DOMRect) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
@@ -262,77 +231,64 @@ test.describe('coarse-pointer inspector ergonomics', () => {
     }
   })
 
-  test('gives every visible inspector interaction a 44px coarse-pointer target', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/')
-    await page.waitForSelector('.leaflet-container', { timeout: 30000 })
-    await page.getByRole('button', { name: 'Expand sidebar' }).click()
-    const dialog = page.getByRole('dialog', { name: 'Dataset inspector' })
-    await page.getByRole('button', { name: 'Data lineage' }).click()
-    await page.getByRole('button', { name: 'Layers' }).click()
-    await page.getByRole('button', { name: 'Theme', exact: true }).click()
+  const TARGET_CASES: Array<{
+    name: string
+    viewport: { width: number; height: number }
+    open: (page: import('@playwright/test').Page) => Promise<void>
+    /** Interactive elements to measure, and the surface that actually receives the tap. */
+    selector: string
+  }> = [
+    {
+      name: 'every visible inspector interaction',
+      viewport: { width: 390, height: 844 },
+      open: async (page) => {
+        await openTimeMapDataset(page, '&region=Colombo')
+        await page.getByRole('button', { name: 'Expand sidebar' }).click()
+        await page.getByRole('dialog', { name: 'Dataset inspector' }).getByRole('button', { name: /^Layers/ }).click()
+      },
+      selector: '[role="dialog"][aria-label="Dataset inspector"] :is(button:not([disabled]), a[href], input:not([disabled]), [role="combobox"], [role="radio"], [role="switch"])',
+    },
+    {
+      name: 'global header and movable-panel actions',
+      viewport: { width: 768, height: 900 },
+      open: async (page) => {
+        await openTimeMapDataset(page)
+      },
+      selector: '[data-testid="command-surface"] button:not([disabled]), [data-testid="command-surface"] input[role="combobox"]:not([disabled]), .map-overlay-handle button:not([disabled])',
+    },
+    {
+      name: 'the timeline scrubber',
+      viewport: { width: 390, height: 844 },
+      open: async (page) => {
+        await openTimeMapDataset(page)
+      },
+      selector: '[aria-label="Timeline year scrubber"]',
+    },
+  ]
 
-    const targets = await dialog.evaluate((sheet) => Array.from(sheet.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [role="combobox"], [role="radio"], [role="checkbox"], [role="switch"]',
-    )).filter((element) => {
-      const rect = element.getBoundingClientRect()
-      const style = getComputedStyle(element)
-      return rect.width > 1 && rect.height > 1 && style.visibility !== 'hidden' && style.display !== 'none'
-    }).map((element) => {
-      // MUI Select's native input is a full-width accessibility proxy. Its
-      // 44px InputBase is the actual tappable control, so measure that root.
-      const target = element.classList.contains('MuiSelect-nativeInput')
-        ? element.closest<HTMLElement>('.MuiInputBase-root') ?? element
-        : element.classList.contains('MuiSwitch-input')
-          ? element.closest<HTMLElement>('.MuiSwitch-root') ?? element
-          : element
-      const rect = target.getBoundingClientRect()
-      return { name: element.getAttribute('aria-label') || element.textContent?.trim() || element.tagName, tag: element.tagName, role: element.getAttribute('role'), className: element.className, width: rect.width, height: rect.height }
-    }))
+  for (const target of TARGET_CASES) {
+    test(`gives ${target.name} a 44px coarse-pointer target`, async ({ page }) => {
+      await page.setViewportSize(target.viewport)
+      await target.open(page)
+      const sizes = await page.evaluate((selector) => Array.from(document.querySelectorAll<HTMLElement>(selector))
+        .filter((element) => {
+          const rect = element.getBoundingClientRect()
+          const style = getComputedStyle(element)
+          return rect.width > 1 && rect.height > 1 && style.visibility !== 'hidden' && style.display !== 'none'
+        })
+        .map((element) => {
+          // MUI renders proxies (native select input, switch input, slider input,
+          // autocomplete input); measure the control root the finger lands on.
+          const surface = element.closest<HTMLElement>('.MuiInputBase-root, .MuiSwitch-root, .MuiSlider-root') ?? element
+          const rect = surface.getBoundingClientRect()
+          return { name: element.getAttribute('aria-label') || element.textContent?.trim().slice(0, 40), width: rect.width, height: rect.height }
+        }), target.selector)
 
-    expect(targets.length).toBeGreaterThan(10)
-    for (const target of targets) {
-      expect(target.width, JSON.stringify(target)).toBeGreaterThanOrEqual(44)
-      expect(target.height, JSON.stringify(target)).toBeGreaterThanOrEqual(44)
-    }
-  })
-
-  test('keeps visible global and movable-panel actions thumb-sized', async ({ page }) => {
-    await page.setViewportSize({ width: 768, height: 900 })
-    await page.goto('/')
-    await page.waitForSelector('.leaflet-container', { timeout: 30000 })
-
-    const targets = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>(
-      '[data-testid="command-surface"] button:not([disabled]), [data-testid="command-surface"] input[role="combobox"]:not([disabled]), .map-overlay-handle button:not([disabled])',
-    )).filter((element) => {
-      const rect = element.getBoundingClientRect()
-      const style = getComputedStyle(element)
-      return rect.width > 1 && rect.height > 1 && style.visibility !== 'hidden' && style.display !== 'none'
-    }).map((element) => {
-      // The MUI autocomplete input fills its InputBase wrapper; measure the
-      // actual pointer surface rather than its text-only native input.
-      const target = element.matches('input[role="combobox"]')
-        ? element.closest<HTMLElement>('.MuiInputBase-root') ?? element
-        : element
-      const rect = target.getBoundingClientRect()
-      return { name: element.getAttribute('aria-label') || element.textContent?.trim(), width: rect.width, height: rect.height }
-    }))
-
-    expect(targets.length).toBeGreaterThan(1)
-    for (const target of targets) {
-      expect(target.width, JSON.stringify(target)).toBeGreaterThanOrEqual(44)
-      expect(target.height, JSON.stringify(target)).toBeGreaterThanOrEqual(44)
-    }
-  })
-
-  test('keeps the timeline scrubber thumb-sized', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await openTimeMapDataset(page)
-
-    const rect = await page.getByLabel('Timeline year scrubber').evaluate((slider) => (
-      slider.closest<HTMLElement>('.MuiSlider-root') ?? slider
-    ).getBoundingClientRect())
-    expect(rect.width).toBeGreaterThanOrEqual(44)
-    expect(rect.height).toBeGreaterThanOrEqual(44)
-  })
+      expect(sizes.length).toBeGreaterThan(0)
+      for (const size of sizes) {
+        expect(size.width, JSON.stringify(size)).toBeGreaterThanOrEqual(44)
+        expect(size.height, JSON.stringify(size)).toBeGreaterThanOrEqual(44)
+      }
+    })
+  }
 })

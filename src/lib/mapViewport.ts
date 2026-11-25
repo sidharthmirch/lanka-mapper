@@ -11,6 +11,12 @@ export interface MapSafeViewport {
   selectionVisible: boolean
   timelineVisible: boolean
   railVisible: boolean
+  /**
+   * Pixel footprints of the overlays as rendered, measured from the map
+   * container's edges. When present they replace the width-ratio estimates,
+   * which over- or under-shot panels whose CSS width differs per breakpoint.
+   */
+  measured?: Partial<{ rankings: number; right: number; top: number; timeline: number }>
 }
 
 export interface MapSafeInsets {
@@ -41,12 +47,13 @@ export function calculateMapSafeInsets(
   viewport: MapSafeViewport,
 ): MapSafeInsets {
   const resolved = resolveMapViewportPlacement(placement, viewport)
+  const measured = viewport.measured ?? {}
   const timeline = viewport.timelineVisible
-    ? Math.min(viewport.mode === 'mobile' ? 220 : 154, Math.round(viewport.height * (viewport.mode === 'mobile' ? 0.36 : 0.24)))
+    ? measured.timeline ?? Math.min(viewport.mode === 'mobile' ? 220 : 154, Math.round(viewport.height * (viewport.mode === 'mobile' ? 0.36 : 0.24)))
     : 0
   const rail = viewport.railVisible ? 72 : 0
   const ranking = viewport.rankingsVisible && viewport.mode !== 'mobile'
-    ? Math.min(336, Math.round(viewport.width * 0.28))
+    ? measured.rankings ?? Math.min(336, Math.round(viewport.width * 0.28))
     : 0
   // Match the actual desktop panels: 232–256px scale legend and a selected
   // region readout that may reach 18rem. Use the larger occupied side.
@@ -62,9 +69,16 @@ export function calculateMapSafeInsets(
   const placementOffset = Math.round(viewport.width * (viewport.mode === 'mobile' ? 0.18 : 0.32))
 
   let left = MAP_EDGE + ranking
-  let right = MAP_EDGE + Math.max(rail, legend, selection)
-  if (resolved === 'right') left += placementOffset
-  if (resolved === 'left') right += placementOffset
+  // On handsets the selection readout floats over the sea above the island; reserving its width would leave no map.
+  const measuredRight = viewport.mode === 'mobile' ? undefined : measured.right
+  let right = MAP_EDGE + (measuredRight !== undefined ? Math.max(rail, measuredRight) : Math.max(rail, legend, selection))
+  // Auto only steps around the overlays. Adding the explicit-placement offset
+  // on top of the rankings inset squeezed the island into a sliver of the
+  // canvas; the offset is for an analyst who asked for a side.
+  if (placement !== 'auto') {
+    if (resolved === 'right') left += placementOffset
+    if (resolved === 'left') right += placementOffset
+  }
 
   // Center is a true canvas-center request. Mirror any side safety reserve so
   // a legend or collapsed rail cannot quietly nudge it off centre.
@@ -82,5 +96,18 @@ export function calculateMapSafeInsets(
     right = symmetric
   }
 
-  return { top: MAP_EDGE, right, bottom: MAP_EDGE + timeline, left }
+  let top = MAP_EDGE + (measured.top ?? 0)
+  let bottom = MAP_EDGE + timeline
+
+  // Never pad the island out of existence: keep at least 40% of each axis.
+  const squeeze = (a: number, b: number, total: number): [number, number] => {
+    const max = total * 0.6
+    if (a + b <= max) return [a, b]
+    const k = max / (a + b)
+    return [Math.round(a * k), Math.round(b * k)]
+  }
+  ;[left, right] = squeeze(left, right, viewport.width)
+  ;[top, bottom] = squeeze(top, bottom, viewport.height)
+
+  return { top, right, bottom, left }
 }

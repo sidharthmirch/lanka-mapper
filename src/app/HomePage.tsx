@@ -5,13 +5,12 @@ import dynamic from 'next/dynamic'
 import {
   Box,
   CircularProgress,
-  Typography,
-  Alert,
   ThemeProvider,
   createTheme,
   CssBaseline,
   useMediaQuery,
 } from '@mui/material'
+import CloseIcon from '@mui/icons-material/Close'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useShallow } from 'zustand/react/shallow'
 import Sidebar from '@/components/ui/Sidebar'
@@ -31,20 +30,22 @@ import {
   playbackFrameLinearYear,
   type PlaybackFrame,
 } from '@/lib/mapPlaybackSchedule'
-import type { AppTab, DatasetManifestEntry, MapAdminLevel, MapData } from '@/types'
+import type { AppTab, DatasetManifestEntry, MapAdminLevel } from '@/types'
 import {
   applyRegionShadingGradientCssVars,
   getAccentUiPalette,
   getGradientColors,
 } from '@/lib/uiThemePresets'
-import { formatMetricValue } from '@/lib/formatDataValue'
+import { formatRank, formatValue } from '@/lib/formatDataValue'
 import type { MapViewportPlacement } from '@/lib/mapViewport'
+import { useActiveDataset, useActiveMeasure, useRegionModel } from '@/hooks/useAnalysis'
+import { readUrlState, useUrlSync } from '@/hooks/useUrlSync'
 
 const SriLankaMap = dynamic(() => import('@/components/map/SriLankaMap'), {
   ssr: false,
   loading: () => (
     <Box className="flex h-full w-full items-center justify-center bg-[var(--bg)]">
-      <span className="mono text-[11px] uppercase tracking-[0.16em] text-[var(--ink-3)]">Loading map…</span>
+      <span className="text-[12px] text-[var(--ink-3)]">Loading map…</span>
     </Box>
   ),
 })
@@ -70,16 +71,9 @@ function nearestDataYear(sortedYears: number[], y: number): number {
   return best
 }
 
-function formatSyncTime(lastCatalogSync: number | null): string {
-  if (!lastCatalogSync) return 'Never'
-  return new Date(lastCatalogSync).toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
-
 /** Pick map / plots / table from dataset capabilities and current tab. */
 function resolveTabForDataset(d: DatasetManifestEntry, current: AppTab): AppTab {
+  if (current === 'table') return 'table'
   if (d.hasGeo && !d.hasTime) return 'map'
   if (d.hasTime && !d.hasGeo) return 'plots'
   if (d.hasGeo && d.hasTime) {
@@ -90,11 +84,8 @@ function resolveTabForDataset(d: DatasetManifestEntry, current: AppTab): AppTab 
 }
 
 export default function HomePage() {
-  // Narrowed, shallow-compared selector: destructuring `useAppStore()` with
-  // no selector would cause HomePage to re-render on *every* store change,
-  // including the ~12 fps value ticks emitted during map playback. Using
-  // `useShallow` with a hand-picked slice keeps subscriptions bounded to
-  // the state we actually render.
+  // Narrowed, shallow-compared selector: playback emits ~12 value ticks per
+  // second, so HomePage subscribes only to the state it renders.
   const {
     sidebarOpen,
     currentDataset,
@@ -112,6 +103,7 @@ export default function HomePage() {
     showCebLive,
     selectedDistrict,
     selectedProvince,
+    comparisonRegions,
     colorScale,
     showTooltips,
     selectedMetric,
@@ -119,7 +111,6 @@ export default function HomePage() {
     currentDatasetLevel,
     currentDatasetSource,
     currentDatasetSecondarySource,
-    currentDatasetUnit,
     currentTab,
     tableData,
     seriesData,
@@ -151,6 +142,7 @@ export default function HomePage() {
       showCebLive: s.showCebLive,
       selectedDistrict: s.selectedDistrict,
       selectedProvince: s.selectedProvince,
+      comparisonRegions: s.comparisonRegions,
       colorScale: s.colorScale,
       showTooltips: s.showTooltips,
       selectedMetric: s.selectedMetric,
@@ -158,7 +150,6 @@ export default function HomePage() {
       currentDatasetLevel: s.currentDatasetLevel,
       currentDatasetSource: s.currentDatasetSource,
       currentDatasetSecondarySource: s.currentDatasetSecondarySource,
-      currentDatasetUnit: s.currentDatasetUnit,
       currentTab: s.currentTab,
       tableData: s.tableData,
       seriesData: s.seriesData,
@@ -175,19 +166,19 @@ export default function HomePage() {
     })),
   )
 
-  // Actions are stable references on the store — select them individually so
-  // they never contribute to re-render triggers.
+  // Actions are stable references on the store.
   const initializeCatalog = useAppStore((s) => s.initializeCatalog)
+  const hydrateFromUrl = useAppStore((s) => s.hydrateFromUrl)
   const setPlotYearRange = useAppStore((s) => s.setPlotYearRange)
   const setPlotSeriesSelection = useAppStore((s) => s.setPlotSeriesSelection)
   const setCurrentTab = useAppStore((s) => s.setCurrentTab)
   const setThemeMode = useAppStore((s) => s.setThemeMode)
   const toggleSidebar = useAppStore((s) => s.toggleSidebar)
   const loadDataset = useAppStore((s) => s.loadDataset)
+  const setYear = useAppStore((s) => s.setYear)
   const applyMapYearFromSeries = useAppStore((s) => s.applyMapYearFromSeries)
   const applyMapInterpolatedFrame = useAppStore((s) => s.applyMapInterpolatedFrame)
-  const selectDistrict = useAppStore((s) => s.selectDistrict)
-  const selectProvince = useAppStore((s) => s.selectProvince)
+  const selectRegion = useAppStore((s) => s.selectRegion)
   const setShowChoropleth = useAppStore((s) => s.setShowChoropleth)
   const setShowCentroids = useAppStore((s) => s.setShowCentroids)
   const setMapAdminLevel = useAppStore((s) => s.setMapAdminLevel)
@@ -198,7 +189,12 @@ export default function HomePage() {
   const setShowCebLive = useAppStore((s) => s.setShowCebLive)
   const setSelectedMetric = useAppStore((s) => s.setSelectedMetric)
 
+  const activeDataset = useActiveDataset()
+  const measure = useActiveMeasure()
+  const regionModel = useRegionModel()
+
   const [mounted, setMounted] = useState(false)
+  const [urlReady, setUrlReady] = useState(false)
   const prefersReducedMotion = useReducedMotion() ?? false
   /** Floating "Top Regions" card can be closed (restored via the on-map chip). */
   const [rankingsHidden, setRankingsHidden] = useState(false)
@@ -219,18 +215,12 @@ export default function HomePage() {
   }, [])
   const isMobileLayout = useMediaQuery('(max-width: 767px)')
   const prefersDark = useMediaQuery('(prefers-color-scheme: dark)')
-  // Warm-neutral light by default; warm dark variant via the sidebar toggle.
-  // `system` follows the OS preference until the user explicitly picks light/dark.
   const isDarkMode = themeMode === 'dark' || (themeMode === 'system' && prefersDark)
 
-  const activeDataset = useMemo(
-    () => datasetManifest.find((dataset) => dataset.id === currentDataset) ?? null,
-    [currentDataset, datasetManifest],
-  )
+  const selectedRegionName = selectedProvince ?? selectedDistrict
 
-  // Heat-level toggle: a dataset can be painted at its native granularity or any
-  // finer one (values inherit downward). A district dataset offers district +
-  // city; a province dataset offers province + district + city.
+  // A dataset can be painted at its native granularity or any finer one
+  // (values inherit downward).
   const availableAdminLevels = useMemo<MapAdminLevel[]>(() => {
     if (currentDatasetLevel === 'province') return ['province', 'district', 'city']
     if (currentDatasetLevel === 'district') return ['district', 'city']
@@ -243,63 +233,9 @@ export default function HomePage() {
     return natural
   }, [mapAdminLevel, availableAdminLevels, currentDatasetLevel])
 
-  const rankingsData = useMemo((): MapData[] => {
-    if (!data?.length) return []
-    if (currentDatasetLevel !== 'province') return data
-    const byProvince = new Map<string, MapData>()
-    for (const row of data) {
-      const label =
-        typeof row.originalName === 'string' && row.originalName
-          ? row.originalName
-          : row.name
-      const key = label.toLowerCase()
-      if (!byProvince.has(key)) {
-        byProvince.set(key, { ...row, name: label })
-      }
-    }
-    return Array.from(byProvince.values())
-  }, [data, currentDatasetLevel])
-
-  // Headline stat for the status bar — the current leader region (point-to-point,
-  // so it tracks playback frames). Uses the deduped rankings set.
-  const headlineStat = useMemo(() => {
-    if (!rankingsData.length) return null
-    let top = rankingsData[0]
-    for (const row of rankingsData) {
-      if (row.value > top.value) top = row
-    }
-    return top.value > 0 ? { name: top.name, value: top.value } : null
-  }, [rankingsData])
-
-  const selectedMapItem = useMemo(() => {
-    const selectedName = selectedProvince ?? selectedDistrict
-    if (!selectedName) return null
-    const rows = selectedProvince ? rankingsData : data ?? []
-    const match = rows.find((row) => row.name.toLowerCase() === selectedName.toLowerCase())
-    return match ? { name: match.name, value: match.value, level: selectedProvince ? 'Province' : 'District' } : null
-  }, [data, rankingsData, selectedDistrict, selectedProvince])
-  const handleRankingsSelect = useCallback(
-    (name: string) => {
-      if (currentDatasetLevel === 'province') {
-        selectProvince(name)
-      } else {
-        selectDistrict(name)
-      }
-    },
-    [currentDatasetLevel, selectDistrict, selectProvince],
-  )
-
-  const years = useMemo(
-    () => activeDataset?.years ?? [currentYear],
-    [activeDataset?.years, currentYear],
-  )
-
+  const years = useMemo(() => activeDataset?.years ?? [currentYear], [activeDataset?.years, currentYear])
   const sortedYears = useMemo(() => [...years].sort((a, b) => a - b), [years])
-
-  const mapPlaybackFrameMs = useMemo(
-    () => getMapPlaybackFrameIntervalMs(mapPlaybackSpeed),
-    [mapPlaybackSpeed],
-  )
+  const mapPlaybackFrameMs = useMemo(() => getMapPlaybackFrameIntervalMs(mapPlaybackSpeed), [mapPlaybackSpeed])
 
   const canMapPlayback = Boolean(
     activeDataset?.hasTime
@@ -309,8 +245,13 @@ export default function HomePage() {
     && Object.keys(seriesData).length > 0,
   )
 
-  // Random-pick candidates per tab: map → geographic, plots → time series,
-  // table → any dataset (all have a table). Sources has no dataset view.
+  const noDataCount = regionModel ? Math.max(0, regionModel.expectedCount - regionModel.count) : 0
+  const selectedRow = selectedRegionName && regionModel ? regionModel.byName.get(selectedRegionName.toLowerCase()) ?? null : null
+  // The profile lives in the inspector; on the map a compact readout appears
+  // only when the inspector is out of view.
+  const showSelectionChip = Boolean(selectedRegionName) && (!sidebarOpen || isMobileLayout)
+
+  // Random-pick candidates per tab.
   const randomCandidates = useMemo(() => {
     if (currentTab === 'map') return datasetManifest.filter((d) => d.hasGeo)
     if (currentTab === 'plots') return datasetManifest.filter((d) => d.hasTime)
@@ -318,20 +259,20 @@ export default function HomePage() {
     return []
   }, [currentTab, datasetManifest])
 
-  const randomPickDisabled = randomCandidates.length === 0
-
-  const handleRandomPick = useCallback(() => {
-    const candidates = randomCandidates
-    if (candidates.length === 0) return
-    const pick = candidates[Math.floor(Math.random() * candidates.length)]
-    if (pick.years.length === 0) return
-    const y = pick.years[Math.floor(Math.random() * pick.years.length)]
+  const stopPlayback = useCallback(() => {
     setMapPlaybackActive(false)
     setPlaybackLinearYearSync(null)
     playbackScheduleRef.current = []
     playbackStepIndexRef.current = 0
-    void loadDataset(pick.id, y, selectedMetric ?? undefined)
-  }, [randomCandidates, loadDataset, selectedMetric, setPlaybackLinearYearSync])
+  }, [setPlaybackLinearYearSync])
+
+  const handleRandomPick = useCallback(() => {
+    if (randomCandidates.length === 0) return
+    const pick = randomCandidates[Math.floor(Math.random() * randomCandidates.length)]
+    if (pick.years.length === 0) return
+    stopPlayback()
+    void loadDataset(pick.id, pick.years[pick.years.length - 1])
+  }, [randomCandidates, loadDataset, stopPlayback])
 
   const theme = useMemo(() => {
     const accent = getAccentUiPalette(accentPresetId, accentTone, isDarkMode)
@@ -371,8 +312,13 @@ export default function HomePage() {
 
   useEffect(() => {
     setMounted(true)
-    void initializeCatalog()
-  }, [initializeCatalog])
+    // The URL wins over persisted state: seed it before the catalog loads so
+    // the first dataset fetched is the linked one.
+    hydrateFromUrl(readUrlState(window.location.search))
+    void initializeCatalog().finally(() => setUrlReady(true))
+  }, [hydrateFromUrl, initializeCatalog])
+
+  useUrlSync(urlReady)
 
   useLayoutEffect(() => {
     if (!mounted) return
@@ -388,40 +334,29 @@ export default function HomePage() {
   useEffect(() => {
     if (!mounted || !isMobileLayout || mobileSidebarInitializedRef.current) return
     mobileSidebarInitializedRef.current = true
-    if (sidebarOpen) {
-      toggleSidebar()
-    }
+    if (sidebarOpen) toggleSidebar()
   }, [isMobileLayout, mounted, sidebarOpen, toggleSidebar])
 
   useEffect(() => {
-    if (typeof document !== 'undefined') {
-      document.body.classList.toggle('dark-mode', isDarkMode)
-      document.body.classList.toggle('light-mode', !isDarkMode)
-    }
+    document.body.classList.toggle('dark-mode', isDarkMode)
+    document.body.classList.toggle('light-mode', !isDarkMode)
   }, [isDarkMode])
 
   useEffect(() => {
-    if (typeof document === 'undefined') return
     const accent = getAccentUiPalette(accentPresetId, accentTone, isDarkMode)
     const root = document.documentElement.style
     root.setProperty('--primary', accent.main)
     root.setProperty('--primary-dark', accent.dark)
     root.setProperty('--primary-light', accent.light)
-    // Tie the semantic accent (playback rail, year readout, rankings, scrubber)
-    // to the chosen preset too — otherwise it stayed the static CSS terracotta
-    // while only `--primary` (tabs, etc.) followed the picker, desyncing them.
     root.setProperty('--accent', accent.main)
     root.setProperty('--accent-dark', accent.dark)
     root.setProperty('--accent-light', accent.light)
-    // Soft accent surface = preset tinted into the current background, so the
-    // play button / speed-pill backgrounds track the accent in both registers.
     root.setProperty('--accent-soft', `color-mix(in oklab, ${accent.main} 16%, var(--bg))`)
   }, [accentPresetId, accentTone, isDarkMode])
 
   useEffect(() => {
-    // The ramp is authored dim→luminous (high values glow on the dark desk). In
-    // the light register that would leave high values pale on cream, so reverse
-    // it there: high stays high-contrast (dark) in both modes, low recedes.
+    // The ramp is authored dim→luminous for the dark desk; reverse it in the
+    // light register so high values stay high-contrast.
     const colors = getGradientColors(gradientPresetId)
     applyRegionShadingGradientCssVars(isDarkMode ? colors : [...colors].reverse())
   }, [gradientPresetId, isDarkMode])
@@ -430,40 +365,25 @@ export default function HomePage() {
     const interval = setInterval(() => {
       void initializeCatalog(true)
     }, CATALOG_POLL_INTERVAL)
-
     return () => clearInterval(interval)
   }, [initializeCatalog])
 
   useEffect(() => {
     if (!currentDataset || mapPlaybackActive) return undefined
-
     const interval = setInterval(() => {
-      // Background revalidation: keep existing map/table/series rendered
-      // until the refreshed payload lands, instead of flashing a spinner
-      // every few minutes on a dataset that probably hasn't changed.
-      void loadDataset(currentDataset, currentYear, selectedMetric ?? undefined, {
-        forceRefresh: true,
-        silent: true,
-      })
+      // Background revalidation keeps the current render until the payload lands.
+      void loadDataset(currentDataset, currentYear, selectedMetric ?? undefined, { forceRefresh: true, silent: true })
     }, ACTIVE_DATASET_POLL_INTERVAL)
-
     return () => clearInterval(interval)
   }, [currentDataset, currentYear, selectedMetric, loadDataset, mapPlaybackActive])
 
   const handleDatasetChange = useCallback((datasetId: string) => {
-    setMapPlaybackActive(false)
-    setPlaybackLinearYearSync(null)
-    playbackScheduleRef.current = []
-    playbackStepIndexRef.current = 0
+    stopPlayback()
     const dataset = datasetManifest.find((entry) => entry.id === datasetId)
     if (!dataset) return
-
-    const supportedYear = dataset.years.includes(currentYear)
-      ? currentYear
-      : dataset.years[dataset.years.length - 1]
-
+    const supportedYear = dataset.years.includes(currentYear) ? currentYear : dataset.years[dataset.years.length - 1]
     void loadDataset(datasetId, supportedYear)
-  }, [currentYear, datasetManifest, loadDataset, setPlaybackLinearYearSync])
+  }, [currentYear, datasetManifest, loadDataset, stopPlayback])
 
   const handleToolbarDatasetSelect = useCallback((dataset: DatasetManifestEntry) => {
     setCurrentTab(resolveTabForDataset(dataset, currentTab))
@@ -471,19 +391,12 @@ export default function HomePage() {
   }, [currentTab, handleDatasetChange, setCurrentTab])
 
   const handleYearChange = useCallback((year: number) => {
-    setMapPlaybackActive(false)
-    setPlaybackLinearYearSync(null)
-    playbackScheduleRef.current = []
-    playbackStepIndexRef.current = 0
-    if (currentDataset) {
-      void loadDataset(currentDataset, year)
-    }
-  }, [currentDataset, loadDataset, setPlaybackLinearYearSync])
+    stopPlayback()
+    setYear(year)
+  }, [setYear, stopPlayback])
 
   const handleToggleMapPlayback = useCallback(() => {
-    if (!canMapPlayback) {
-      return
-    }
+    if (!canMapPlayback) return
     if (mapPlaybackActive) {
       const snap = playbackLinearYearRef.current
       setMapPlaybackActive(false)
@@ -492,9 +405,7 @@ export default function HomePage() {
       return
     }
     const schedule = buildPlaybackSchedule(sortedYears, FRAMES_PER_GAP)
-    if (schedule.length === 0) {
-      return
-    }
+    if (schedule.length === 0) return
     playbackScheduleRef.current = schedule
     const startIdx = getPlaybackStartFrameIndex(schedule, currentYear)
     playbackStepIndexRef.current = startIdx
@@ -502,15 +413,7 @@ export default function HomePage() {
     applyMapInterpolatedFrame(frame.y0, frame.y1, frame.t)
     setPlaybackLinearYearSync(playbackFrameLinearYear(frame))
     setMapPlaybackActive(true)
-  }, [
-    canMapPlayback,
-    mapPlaybackActive,
-    sortedYears,
-    currentYear,
-    applyMapYearFromSeries,
-    applyMapInterpolatedFrame,
-    setPlaybackLinearYearSync,
-  ])
+  }, [canMapPlayback, mapPlaybackActive, sortedYears, currentYear, applyMapYearFromSeries, applyMapInterpolatedFrame, setPlaybackLinearYearSync])
 
   useEffect(() => {
     if (!mapPlaybackActive) return undefined
@@ -520,15 +423,10 @@ export default function HomePage() {
       setPlaybackLinearYearSync(null)
       return undefined
     }
-
     const intervalMs = getMapPlaybackFrameIntervalMs(mapPlaybackSpeed)
-
     const id = window.setInterval(() => {
       const sched = playbackScheduleRef.current
-      if (!sched.length) {
-        return
-      }
-
+      if (!sched.length) return
       let next = playbackStepIndexRef.current + 1
       if (next >= sched.length) {
         if (mapPlaybackLoop) {
@@ -552,55 +450,38 @@ export default function HomePage() {
       applyMapInterpolatedFrame(frame.y0, frame.y1, frame.t)
       setPlaybackLinearYearSync(playbackFrameLinearYear(frame))
     }, intervalMs)
-
     return () => window.clearInterval(id)
-  }, [
-    mapPlaybackActive,
-    applyMapInterpolatedFrame,
-    applyMapYearFromSeries,
-    mapPlaybackLoop,
-    mapPlaybackSpeed,
-    sortedYears,
-    currentYear,
-    setPlaybackLinearYearSync,
-  ])
+  }, [mapPlaybackActive, applyMapInterpolatedFrame, applyMapYearFromSeries, mapPlaybackLoop, mapPlaybackSpeed, sortedYears, currentYear, setPlaybackLinearYearSync])
 
   useEffect(() => {
     if (currentTab === 'map') return
     const lastShown = playbackLinearYearRef.current
-    setMapPlaybackActive(false)
-    setPlaybackLinearYearSync(null)
-    playbackScheduleRef.current = []
-    playbackStepIndexRef.current = 0
-    if (lastShown != null) {
-      applyMapYearFromSeries(nearestDataYear(sortedYears, lastShown))
-    }
-  }, [currentTab, sortedYears, applyMapYearFromSeries, setPlaybackLinearYearSync])
+    stopPlayback()
+    if (lastShown != null) applyMapYearFromSeries(nearestDataYear(sortedYears, lastShown))
+  }, [currentTab, sortedYears, applyMapYearFromSeries, stopPlayback])
 
   const handleMetricChange = useCallback((metric: string) => {
-    setMapPlaybackActive(false)
-    setPlaybackLinearYearSync(null)
-    playbackScheduleRef.current = []
-    playbackStepIndexRef.current = 0
+    stopPlayback()
     setSelectedMetric(metric)
-  }, [setSelectedMetric, setPlaybackLinearYearSync])
+  }, [setSelectedMetric, stopPlayback])
+
+  const retryLoad = useCallback(() => {
+    if (currentDataset) void loadDataset(currentDataset, currentYear, selectedMetric ?? undefined, { forceRefresh: true })
+    else void initializeCatalog(true)
+  }, [currentDataset, currentYear, selectedMetric, loadDataset, initializeCatalog])
 
   if (!mounted) {
     return (
       <ThemeProvider theme={theme}>
         <CssBaseline />
         <Box className="flex h-screen w-screen items-center justify-center bg-[var(--bg)]">
-          <Box className="flex items-center gap-2.5">
-            <span
-              className="h-4 w-2 animate-pulse bg-[var(--accent)]"
-              style={{ boxShadow: '0 0 12px color-mix(in oklab, var(--accent) 55%, transparent)' }}
-            />
-            <span className="mono text-[12px] uppercase tracking-[0.16em] text-[var(--ink-3)]">Lanka Mapper</span>
-          </Box>
+          <span className="font-serif-identity text-[12px] text-[var(--ink-3)]">Lanka Mapper</span>
         </Box>
       </ThemeProvider>
     )
   }
+
+  const mapHasRegions = Boolean(data && data.length > 0 && regionModel)
 
   return (
     <ThemeProvider theme={theme}>
@@ -612,218 +493,286 @@ export default function HomePage() {
           role="main"
           style={{ '--command-rail-top': `${commandRailTop}px` } as CSSProperties}
         >
-          <Box className="flex h-full w-full gap-2 px-2 pb-2 pt-2 sm:gap-3 sm:px-3 sm:pb-3 sm:pt-3 md:gap-3 md:px-3 md:pb-3 md:pt-3">
+          <Box className="flex h-full w-full gap-2 p-2 sm:gap-3 sm:p-3">
             <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5 sm:gap-2">
               <div ref={commandSurfaceRef}>
-              <CommandSurface
-                datasetName={activeDataset?.name ?? null}
-                source={currentDatasetSource}
-                topName={headlineStat?.name ?? null}
-                topValue={headlineStat?.value ?? null}
-                unit={currentDatasetUnit}
-                catalogTotal={catalogCounts.total}
-                lastSyncLabel={formatSyncTime(lastCatalogSync)}
-                catalogLoading={catalogLoading}
-                onSync={() => void initializeCatalog(true)}
-                isDark={isDarkMode}
-                onToggleTheme={() => setThemeMode(isDarkMode ? 'light' : 'dark')}
-                currentTab={currentTab}
-                onTabChange={setCurrentTab}
-                datasetManifest={datasetManifest}
-                onSelectDataset={handleToolbarDatasetSelect}
-              />
+                <CommandSurface
+                  datasetName={activeDataset?.name ?? null}
+                  source={currentDatasetSource}
+                  year={activeDataset ? currentYear : null}
+                  regionName={selectedRegionName}
+                  onClearRegion={() => selectRegion(null)}
+                  catalogCounts={catalogCounts}
+                  lastSync={lastCatalogSync}
+                  catalogLoading={catalogLoading}
+                  onSync={() => void initializeCatalog(true)}
+                  isDark={isDarkMode}
+                  onSetDark={(dark) => setThemeMode(dark ? 'dark' : 'light')}
+                  currentTab={currentTab}
+                  onTabChange={setCurrentTab}
+                  datasetManifest={datasetManifest}
+                  onSelectDataset={handleToolbarDatasetSelect}
+                />
               </div>
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ duration: prefersReducedMotion ? 0 : 0.45 }}
+                transition={{ duration: prefersReducedMotion ? 0 : 0.3 }}
                 id="main-content"
                 className="data-canvas relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-md bg-[var(--bg)]"
                 aria-label="Main content"
+                aria-busy={loading}
                 style={{
                   '--map-rail-clearance': isMobileLayout && !sidebarOpen ? '3.8rem' : '0px',
                   '--map-timeline-clearance': activeDataset ? (isMobileLayout ? '13rem' : '8.5rem') : '0px',
                 } as CSSProperties}
               >
-              {currentTab === 'map' && (
-                <>
-                  <SriLankaMap
-                    data={data || []}
-                    datasetLevel={currentDatasetLevel}
-                    renderLevel={renderLevel}
-                    selectedDistrict={selectedDistrict}
-                    selectedProvince={selectedProvince}
-                    onDistrictSelect={selectDistrict}
-                    onProvinceSelect={selectProvince}
-                    colorScale={colorScale}
-                    showTooltips={showTooltips}
-                    showChoropleth={showChoropleth}
-                    showCentroids={showCentroids}
-                    showRivers={showRivers}
-                    showPlants={showPlants}
-                    showGrid={showGrid}
-                    showBasins={showBasins}
-                    isDarkMode={isDarkMode}
-                    unit={currentDatasetUnit}
-                    sidebarOpen={sidebarOpen}
-                    accentColor={getAccentUiPalette(accentPresetId, accentTone, isDarkMode).main}
-                    mapPlaybackActive={mapPlaybackActive}
-                    viewportPlacement={mapViewportPlacement}
-                    rankingsVisible={Boolean(data?.length) && !rankingsHidden}
-                    railVisible={isMobileLayout && !sidebarOpen}
-                    selectionVisible={Boolean(selectedMapItem)}
-                  />
-
-                  {data && data.length === 0 && (
-                    <Box className="absolute top-1/2 left-1/2 z-[860] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-[var(--border)] bg-[var(--surface)]/95 px-5 py-4 text-center shadow-[var(--shadow-lg)] backdrop-blur-md">
-                      <span className="term-label">No geographic layer</span>
-                      <Typography variant="body2" className="mt-1.5 text-[var(--ink-2)]">
-                        This dataset isn’t mapped. Use the Plots or Table tabs.
-                      </Typography>
-                    </Box>
-                  )}
-
-                  {data && data.length > 0 && !rankingsHidden && (
-                    <FloatingPanel
-                      label="Top Regions"
-                      onClose={() => setRankingsHidden(true)}
-                      overlayRole="rankings"
-                      className="absolute left-3 top-3 z-[var(--layer-map-overlay)] w-[min(248px,calc(100%-5rem))] md:left-4 md:top-4 md:w-[min(280px,calc(100%-1rem))] lg:w-[min(300px,calc(100%-1rem))] xl:w-[min(320px,calc(100%-1rem))]"
-                    >
-                      <RankingsChart
-                        data={rankingsData}
-                        unit={currentDatasetUnit}
-                        onSelect={handleRankingsSelect}
-                        playbackActive={mapPlaybackActive}
-                        animationDurationMs={mapPlaybackFrameMs}
-                      />
-                    </FloatingPanel>
-                  )}
-
-                  {data && data.length > 0 && rankingsHidden && (
-                    <button
-                      type="button"
-                      onClick={() => setRankingsHidden(false)}
-                      data-map-overlay-role="rankings"
-                      className="absolute left-3 top-3 z-[var(--layer-map-overlay)] flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-[var(--ink-2)] shadow-[var(--shadow-md)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] md:left-4 md:top-4"
-                    >
-                      <span className="term-label">Top Regions</span>
-                      <span aria-hidden className="text-[13px] leading-none">+</span>
-                    </button>
-                  )}
-
-                  {data && data.length > 0 && showChoropleth && (
-                    <MapColorLegend
+                {currentTab === 'map' && (
+                  <>
+                    <SriLankaMap
+                      data={data || []}
+                      datasetLevel={currentDatasetLevel}
+                      renderLevel={renderLevel}
+                      selectedDistrict={selectedDistrict}
+                      selectedProvince={selectedProvince}
+                      onDistrictSelect={selectRegion}
+                      onProvinceSelect={selectRegion}
                       colorScale={colorScale}
-                      unit={currentDatasetUnit}
-                      animateValues={mapPlaybackActive}
-                      animationDurationMs={mapPlaybackFrameMs}
+                      showTooltips={showTooltips}
+                      showChoropleth={showChoropleth}
+                      showCentroids={showCentroids}
+                      showRivers={showRivers}
+                      showPlants={showPlants}
+                      showGrid={showGrid}
+                      showBasins={showBasins}
+                      isDarkMode={isDarkMode}
+                      measure={measure}
+                      model={regionModel}
+                      year={currentYear}
+                      comparisonRegions={comparisonRegions}
+                      sidebarOpen={sidebarOpen}
+                      accentColor={getAccentUiPalette(accentPresetId, accentTone, isDarkMode).main}
+                      mapPlaybackActive={mapPlaybackActive}
+                      viewportPlacement={mapViewportPlacement}
+                      rankingsVisible={mapHasRegions && !rankingsHidden}
+                      railVisible={isMobileLayout && !sidebarOpen}
+                      selectionVisible={showSelectionChip}
                     />
-                  )}
 
-                  {selectedMapItem && (
-                    <Box
-                      role="status"
-                      aria-live="polite"
-                      data-map-overlay-role="selection"
-                      className="absolute right-3 top-24 z-[var(--layer-map-overlay)] max-w-[min(18rem,calc(100%-1.5rem))] rounded-md border border-[var(--accent)] bg-[var(--surface)] px-3 py-2 shadow-[var(--shadow-md)]"
-                    >
-                      <span className="term-label text-[var(--accent)]">Selected {selectedMapItem.level}</span>
-                      <div className="mt-0.5 truncate text-[13px] font-semibold text-[var(--ink)]">{selectedMapItem.name}</div>
-                      <div className="mono mt-0.5 text-[13px] font-bold text-[var(--accent)]">
-                        {formatMetricValue(selectedMapItem.value, currentDatasetUnit, 'compact')}
-                      </div>
-                    </Box>
-                  )}
+                    {data && data.length === 0 && !loading && (
+                      <Box className="absolute left-1/2 top-1/2 z-[860] w-[min(22rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-[var(--border)] bg-surface/95 px-5 py-4 text-center shadow-[var(--shadow-lg)] backdrop-blur-md">
+                        <p className="text-[13px] font-semibold text-[var(--ink)]">Nothing to map for {currentYear}</p>
+                        <p className="mt-1 text-[12.5px] leading-snug text-[var(--ink-2)]">
+                          {activeDataset?.level === 'national'
+                            ? 'This series is national, with no regional breakdown.'
+                            : 'This dataset has no regional values for this year.'}
+                        </p>
+                        <div className="mt-2.5 flex justify-center gap-2">
+                          <button type="button" onClick={() => setCurrentTab('plots')} className="min-h-[32px] rounded-md border border-[var(--border-2)] px-2.5 text-[12px] font-semibold hover:border-[var(--accent)]">Open Plots</button>
+                          <button type="button" onClick={() => setCurrentTab('table')} className="min-h-[32px] rounded-md border border-[var(--border-2)] px-2.5 text-[12px] font-semibold hover:border-[var(--accent)]">Open Table</button>
+                        </div>
+                      </Box>
+                    )}
 
-                  {showCebLive && (
-                    <FloatingPanel
-                      label="CEB live mix"
-                      onClose={() => setShowCebLive(false)}
-                      overlayRole="live-panel"
-                      className="absolute left-1/2 top-3 z-[var(--layer-map-overlay)] ml-[-132px]"
-                    >
-                      <CebLivePanel />
-                    </FloatingPanel>
-                  )}
+                    {mapHasRegions && regionModel && !rankingsHidden && (
+                      <FloatingPanel
+                        label="Top Regions"
+                        onClose={() => setRankingsHidden(true)}
+                        overlayRole="rankings"
+                        className="absolute left-3 top-3 w-[min(248px,calc(100%-5rem))] md:w-[min(270px,calc(100%-1rem))] xl:w-[300px]"
+                      >
+                        <RankingsChart
+                          model={regionModel}
+                          measure={measure}
+                          selected={selectedRegionName}
+                          onSelect={selectRegion}
+                          playbackActive={mapPlaybackActive}
+                          animationDurationMs={mapPlaybackFrameMs}
+                        />
+                      </FloatingPanel>
+                    )}
 
-                  {activeDataset && (
-                    <Box
-                      data-map-overlay-role="timeline"
-                      className={`absolute bottom-8 z-[var(--layer-map-overlay)] md:bottom-6 xl:bottom-4 ${
-                        isMobileLayout
-                          ? sidebarOpen
-                            ? 'left-3 right-3'
-                            : 'left-3 right-[calc(4.5rem+env(safe-area-inset-right))]'
-                          : sidebarOpen
-                            ? 'left-4 right-auto w-[min(46rem,calc(100%-2rem))]'
-                            : 'left-1/2 w-[min(46rem,calc(100%-2rem))] -translate-x-1/2'
-                      }`}
-                    >
-                      <MapTimeToolbar
-                        currentYear={currentYear}
-                        playbackLinearYear={playbackLinearYear}
-                        years={years}
-                        loading={loading}
-                        canPlayback={canMapPlayback}
-                        playbackActive={mapPlaybackActive}
-                        onTogglePlayback={handleToggleMapPlayback}
-                        playbackSpeed={mapPlaybackSpeed}
-                        onPlaybackSpeedChange={setMapPlaybackSpeed}
-                        loopEnabled={mapPlaybackLoop}
-                        onLoopChange={setMapPlaybackLoop}
-                        onYearChange={handleYearChange}
-                      />
-                    </Box>
-                  )}
-                </>
-              )}
+                    {mapHasRegions && rankingsHidden && (
+                      <button
+                        type="button"
+                        onClick={() => setRankingsHidden(false)}
+                        data-map-overlay-role="rankings"
+                        className="absolute left-3 top-3 flex min-h-[32px] items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[var(--ink-2)] shadow-[var(--shadow-md)] transition-colors hover:border-[var(--accent)] hover:text-[var(--ink)]"
+                      >
+                        <span className="term-label">Top Regions</span>
+                        <span aria-hidden className="text-[13px] leading-none">+</span>
+                      </button>
+                    )}
 
-              {currentTab === 'plots' && (
-                <TimeSeriesChart
-                  years={years}
-                  seriesData={seriesData}
-                  datasetName={activeDataset?.name ?? 'Current Dataset'}
-                  primarySource={currentDatasetSource}
-                  secondarySource={currentDatasetSecondarySource}
-                  unit={currentDatasetUnit}
-                  citation={activeDataset?.citation}
-                  citationUrl={activeDataset?.citationUrl}
-                  yearRange={plotYearRange ?? [years[0] ?? new Date().getFullYear(), years[years.length - 1] ?? new Date().getFullYear()]}
-                  selectedSeries={plotSeriesSelection}
-                  isDark={isDarkMode}
-                />
-              )}
+                    <div className="pointer-events-none absolute right-[calc(var(--map-rail-clearance)+0.75rem)] top-3 z-[var(--layer-map-overlay)] max-md:top-[5.75rem] flex max-w-[min(18rem,calc(100%-1.5rem))] flex-col items-end gap-2">
+                      {mapHasRegions && showChoropleth && (
+                        <MapColorLegend
+                          colorScale={colorScale}
+                          measure={measure}
+                          domain={regionModel?.domain ?? []}
+                          metricLabel={availableMetrics.length > 1 ? selectedMetric : null}
+                          noDataCount={noDataCount}
+                          animateValues={mapPlaybackActive}
+                          animationDurationMs={mapPlaybackFrameMs}
+                        />
+                      )}
+                      {showSelectionChip && selectedRegionName && (
+                        <div
+                          data-map-overlay-role="selection"
+                          role="status"
+                          aria-live="polite"
+                          className="pointer-events-auto w-full min-w-[12rem] rounded-md border border-[var(--accent)] bg-[var(--surface)] px-3 py-2 shadow-[var(--shadow-md)]"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="truncate text-[13.5px] font-semibold text-[var(--ink)]">{selectedRegionName}</div>
+                              <div className="num mt-0.5 text-[14px] font-bold text-[var(--accent)]">
+                                {selectedRow ? formatValue(selectedRow.value, measure, 'tooltip', { domain: regionModel?.domain }) : `No data for ${currentYear}`}
+                              </div>
+                              {selectedRow && regionModel && (
+                                <div className="num text-[11.5px] text-[var(--ink-2)]">{formatRank(selectedRow.rank, regionModel.count)} · {currentYear}</div>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => selectRegion(null)}
+                              aria-label={`Clear selection: ${selectedRegionName}`}
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--ink-3)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+                            >
+                              <CloseIcon sx={{ fontSize: 15 }} />
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={toggleSidebar}
+                            className="mt-1.5 min-h-[28px] text-[12px] font-semibold text-[var(--accent)] underline underline-offset-[3px]"
+                          >
+                            Open profile
+                          </button>
+                        </div>
+                      )}
+                    </div>
 
-              {currentTab === 'table' && (
-                <DataTable tableData={tableData} />
-              )}
+                    {showCebLive && (
+                      <FloatingPanel
+                        label="CEB generation mix"
+                        onClose={() => setShowCebLive(false)}
+                        overlayRole="live-panel"
+                        className="absolute left-1/2 top-3 ml-[-136px]"
+                      >
+                        <CebLivePanel />
+                      </FloatingPanel>
+                    )}
 
-              {currentTab === 'sources' && (
-                <SourcesContent
-                  datasetManifest={datasetManifest}
-                  onSelectDataset={handleToolbarDatasetSelect}
-                />
-              )}
+                    {activeDataset && (
+                      <Box
+                        data-map-overlay-role="timeline"
+                        className={`absolute bottom-8 md:bottom-6 xl:bottom-4 ${
+                          isMobileLayout
+                            ? sidebarOpen
+                              ? 'left-3 right-3'
+                              : 'left-3 right-[calc(4.5rem+env(safe-area-inset-right))]'
+                            : sidebarOpen
+                              ? 'left-4 right-auto w-[min(46rem,calc(100%-5.5rem))]'
+                              : 'left-1/2 w-[min(46rem,calc(100%-2rem))] -translate-x-1/2'
+                        }`}
+                      >
+                        <MapTimeToolbar
+                          currentYear={currentYear}
+                          playbackLinearYear={playbackLinearYear}
+                          years={years}
+                          loading={loading}
+                          canPlayback={canMapPlayback}
+                          playbackActive={mapPlaybackActive}
+                          onTogglePlayback={handleToggleMapPlayback}
+                          playbackSpeed={mapPlaybackSpeed}
+                          onPlaybackSpeedChange={setMapPlaybackSpeed}
+                          loopEnabled={mapPlaybackLoop}
+                          onLoopChange={setMapPlaybackLoop}
+                          onYearChange={handleYearChange}
+                        />
+                      </Box>
+                    )}
+                  </>
+                )}
+
+                {currentTab !== 'map' && (
+                  // The collapsed mobile rail floats over the canvas' top-right corner.
+                  <div className="h-full" style={{ paddingRight: 'var(--map-rail-clearance)' }}>
+                {currentTab === 'plots' && (
+                  <TimeSeriesChart
+                    years={years}
+                    seriesData={seriesData}
+                    dataset={activeDataset}
+                    measure={measure}
+                    metric={availableMetrics.length > 1 ? selectedMetric : null}
+                    secondarySource={currentDatasetSecondarySource}
+                    yearRange={plotYearRange ?? [sortedYears[0] ?? currentYear, sortedYears[sortedYears.length - 1] ?? currentYear]}
+                    selectedSeries={plotSeriesSelection}
+                    currentYear={currentYear}
+                    selectedRegion={selectedRegionName}
+                    comparisonRegions={comparisonRegions}
+                    onSelectRegion={selectRegion}
+                    onYearChange={handleYearChange}
+                    onOpenTab={setCurrentTab}
+                    isDark={isDarkMode}
+                  />
+                )}
+
+                {currentTab === 'table' && (
+                  <DataTable
+                    tableData={tableData}
+                    model={regionModel}
+                    measure={measure}
+                    dataset={activeDataset}
+                    year={currentYear}
+                    years={sortedYears}
+                    selectedRegion={selectedRegionName}
+                    comparisonRegions={comparisonRegions}
+                    onSelectRegion={selectRegion}
+                    onYearChange={handleYearChange}
+                    onOpenTab={setCurrentTab}
+                    loading={loading}
+                  />
+                )}
+
+                {currentTab === 'sources' && (
+                  <SourcesContent
+                    datasetManifest={datasetManifest}
+                    activeDataset={activeDataset}
+                    measure={measure}
+                    onSelectDataset={handleToolbarDatasetSelect}
+                    onOpenTab={setCurrentTab}
+                  />
+                )}
+                  </div>
+                )}
+
+                {loading && (
+                  <div
+                    data-testid="dataset-loading-overlay"
+                    role="status"
+                    className="absolute inset-0 z-[var(--layer-toast)] flex items-center justify-center bg-canvas/40 backdrop-blur-[2px]"
+                  >
+                    <div className="flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-md)]">
+                      {prefersReducedMotion
+                        ? <span aria-hidden className="h-5 w-5 rounded-full border-2 border-[var(--accent)]" />
+                        : <CircularProgress size={20} thickness={5} />}
+                      <span className="text-[13px] font-semibold text-[var(--ink)]">
+                        Loading {activeDataset?.name ?? 'dataset'}…
+                      </span>
+                    </div>
+                  </div>
+                )}
               </motion.div>
             </div>
 
             <Sidebar
               open={sidebarOpen}
               onClose={toggleSidebar}
-              currentDataset={currentDataset}
-              data={data}
               loading={loading || catalogLoading}
-              selectedDistrict={selectedDistrict}
-              selectedProvince={selectedProvince}
-              selectedMetric={selectedMetric}
-              availableMetrics={availableMetrics}
-              currentDatasetLevel={currentDatasetLevel}
-              years={years}
-              currentDatasetSource={currentDatasetSource}
-              currentDatasetSecondarySource={currentDatasetSecondarySource}
-              currentDatasetUnit={currentDatasetUnit}
               currentTab={currentTab}
+              onOpenTab={setCurrentTab}
               showChoropleth={showChoropleth}
               showCentroids={showCentroids}
               renderLevel={renderLevel}
@@ -834,19 +783,9 @@ export default function HomePage() {
               showGrid={showGrid}
               showBasins={showBasins}
               showCebLive={showCebLive}
-              colorScale={colorScale}
-              datasetManifest={datasetManifest}
-              totalDatasets={catalogCounts.total}
-              catalogCounts={catalogCounts}
-              lastCatalogSyncLabel={formatSyncTime(lastCatalogSync)}
-              catalogLoading={catalogLoading}
-              onCatalogSync={() => void initializeCatalog(true)}
               onRandomPick={handleRandomPick}
-              randomDisabled={randomPickDisabled}
-              seriesData={seriesData}
-              plotYearRange={plotYearRange}
+              randomDisabled={randomCandidates.length === 0}
               onPlotYearRangeChange={setPlotYearRange}
-              plotSeriesSelection={plotSeriesSelection}
               onPlotSeriesSelectionChange={setPlotSeriesSelection}
               onDatasetChange={handleDatasetChange}
               onMetricChange={handleMetricChange}
@@ -858,8 +797,6 @@ export default function HomePage() {
               onToggleBasins={setShowBasins}
               onToggleCebLive={setShowCebLive}
               darkMode={isDarkMode}
-              onToggleDarkMode={() => setThemeMode(isDarkMode ? 'light' : 'dark')}
-              onViewRawData={() => setCurrentTab('table')}
               mapPlaybackActive={mapPlaybackActive}
               mapPlaybackFrameMs={mapPlaybackFrameMs}
               mapViewportPlacement={mapViewportPlacement}
@@ -868,32 +805,17 @@ export default function HomePage() {
           </Box>
 
           {error && (
-            <Box className="fixed bottom-20 left-1/2 z-[1300] -translate-x-1/2 px-3">
-              <Alert severity="error" className="rounded-lg border border-red-300/50 shadow-[var(--shadow-md)]">{error}</Alert>
-            </Box>
-          )}
-
-          {loading && (
-            <Box data-testid="dataset-loading-overlay" className="fixed inset-0 z-[var(--layer-toast)] flex items-center justify-center bg-[rgba(34,32,28,0.22)] backdrop-blur-sm">
-              <motion.div
-                initial={prefersReducedMotion ? false : { scale: 0.95, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
-                className="rounded-lg border border-[var(--outline)] bg-[var(--surface)]/94 p-6 shadow-[var(--shadow-md)]"
-              >
-                <Box className="flex items-center space-x-4">
-                  {prefersReducedMotion ? (
-                    <span aria-hidden className="h-7 w-7 rounded-full border-[3px] border-[var(--accent)]" />
-                  ) : (
-                    <CircularProgress size={28} thickness={4} />
-                  )}
-                  <Box>
-                    <Typography className="font-semibold">Loading dataset</Typography>
-                    <Typography variant="body2" className="opacity-70">Polling live sources and refreshing visuals…</Typography>
-                  </Box>
-                </Box>
-              </motion.div>
-            </Box>
+            <div role="alert" className="fixed bottom-20 left-1/2 z-[1300] flex w-[min(32rem,calc(100%-1.5rem))] -translate-x-1/2 items-start gap-3 rounded-lg border border-[color-mix(in_oklab,var(--bad)_55%,var(--border))] bg-[var(--surface)] px-3.5 py-3 shadow-[var(--shadow-lg)]">
+              <div className="min-w-0 flex-1 text-[12.5px] leading-snug">
+                <p className="font-semibold text-[var(--ink)]">Couldn’t load {activeDataset?.name ?? 'the dataset catalog'}.</p>
+                <p className="mt-0.5 text-[var(--ink-2)]">
+                  The source did not respond ({error}).{data && data.length > 0 ? ' The figures on screen are the last good copy.' : ' Retry, or pick another dataset.'}
+                </p>
+              </div>
+              <button type="button" onClick={retryLoad} className="min-h-[32px] shrink-0 rounded-md border border-[var(--border-2)] px-2.5 text-[12px] font-semibold text-[var(--ink)] hover:border-[var(--accent)]">
+                Retry
+              </button>
+            </div>
           )}
         </Box>
       </ErrorBoundary>
