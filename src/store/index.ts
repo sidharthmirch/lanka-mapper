@@ -13,6 +13,8 @@ import {
   getDefaultMetricForYear,
   getMetricsForYear,
   inferDatasetLevel,
+  normalizeDistrict,
+  normalizeProvince,
 } from '@/services/dataService'
 import { type AccentTone, DEFAULT_ACCENT_ID, DEFAULT_GRADIENT_ID, getGradientColors } from '@/lib/uiThemePresets'
 import { buildMapDataInterpolated, PROVINCE_TO_DISTRICTS } from '@/lib/mapInterpolation'
@@ -105,10 +107,6 @@ interface AppState {
   accentTone: AccentTone
   /** Choropleth / region shading color ramp. */
   gradientPresetId: string
-  /** Thousands separators in formatted numbers. */
-  numberUseGrouping: boolean
-  /** 0 = auto; otherwise max significant digits (3–6 typical). */
-  numberMaxSigFigs: number
 
   setMapCenter: (center: LatLngTuple) => void
   setZoom: (zoom: number) => void
@@ -148,8 +146,6 @@ interface AppState {
   applyMapYearFromSeries: (year: number) => boolean
   /** Linearly interpolates values between two data years for smooth playback. */
   applyMapInterpolatedFrame: (y0: number, y1: number, t: number) => void
-  setNumberUseGrouping: (value: boolean) => void
-  setNumberMaxSigFigs: (value: number) => void
 }
 
 const DEFAULT_COLOR_SCALE: ColorScale = {
@@ -333,8 +329,6 @@ export const useAppStore = create<AppState>()(
         accentPresetId: DEFAULT_ACCENT_ID,
         accentTone: 'main',
         gradientPresetId: DEFAULT_GRADIENT_ID,
-        numberUseGrouping: true,
-        numberMaxSigFigs: 0,
 
         setMapCenter: (center) => set({ mapCenter: center }),
         setZoom: (zoom) => set({ zoom }),
@@ -579,8 +573,17 @@ export const useAppStore = create<AppState>()(
             const rawSeries = shouldLoadSeries
               ? await fetchDatasetSeries(datasetId, selectedMetric, options)
               : []
+            // Series keys must match the map's region names so playback, the
+            // plot highlight and the profile's "previous observation" join up
+            // (local tables label some rows by police division or misspell them).
+            const canonicalName = dataset.level === 'district'
+              ? normalizeDistrict
+              : dataset.level === 'province'
+                ? normalizeProvince
+                : (name: string) => name
             const seriesData = rawSeries.reduce<Record<string, Record<number, number>>>((acc, point) => {
-              acc[point.name] = point.values
+              const name = canonicalName(point.name)
+              if (!(name in acc)) acc[name] = point.values
               return acc
             }, {})
 
@@ -684,10 +687,6 @@ export const useAppStore = create<AppState>()(
             colors: getGradientColors(id),
           },
         })),
-        setNumberUseGrouping: (value) => set({ numberUseGrouping: value }),
-        setNumberMaxSigFigs: (value) => set({
-          numberMaxSigFigs: Math.max(0, Math.min(12, Math.floor(value))),
-        }),
         toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
         setColorScale: (scale) => set({ colorScale: scale }),
         toggleTooltips: () => set((state) => ({ showTooltips: !state.showTooltips })),
@@ -738,7 +737,7 @@ export const useAppStore = create<AppState>()(
       }),
       {
         name: 'sri-lanka-visualizer',
-        version: 8,
+        version: 9,
         migrate: (persistedState: unknown, version: number) => {
           const state = persistedState as Record<string, unknown>
           if (version === 0) {
@@ -759,10 +758,6 @@ export const useAppStore = create<AppState>()(
             state.accentPresetId = state.accentPresetId ?? DEFAULT_ACCENT_ID
             state.gradientPresetId = state.gradientPresetId ?? DEFAULT_GRADIENT_ID
           }
-          if (version < 5) {
-            state.numberUseGrouping = state.numberUseGrouping ?? true
-            state.numberMaxSigFigs = state.numberMaxSigFigs ?? 0
-          }
           if (version < 6) {
             state.accentTone = (state.accentTone as AccentTone | undefined) ?? 'main'
           }
@@ -778,6 +773,11 @@ export const useAppStore = create<AppState>()(
               state.themeMode = 'dark'
             }
           }
+          if (version < 9) {
+            // Global number preferences retired: precision resolves per dataset.
+            delete state.numberUseGrouping
+            delete state.numberMaxSigFigs
+          }
           return state as unknown as AppState
         },
         partialize: (state) => ({
@@ -791,8 +791,6 @@ export const useAppStore = create<AppState>()(
           accentPresetId: state.accentPresetId,
           accentTone: state.accentTone,
           gradientPresetId: state.gradientPresetId,
-          numberUseGrouping: state.numberUseGrouping,
-          numberMaxSigFigs: state.numberMaxSigFigs,
         }),
       },
     ),

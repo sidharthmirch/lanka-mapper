@@ -1,0 +1,187 @@
+'use client'
+
+import { useMemo } from 'react'
+import { Box, Chip, FormControl, InputLabel, MenuItem, Select, Typography } from '@mui/material'
+import type { AppTab, DatasetManifestEntry, MeasureSpec } from '@/types'
+import { sourceFullLabel, sourceShortLabel } from '@/lib/sourceLabels'
+import { measureUnitLabel } from '@/lib/formatDataValue'
+import { formatDataTime, parseDataTime } from '@/lib/freshness'
+
+const MAX_OPTIONS = 180
+
+interface DatasetSummaryProps {
+  manifest: DatasetManifestEntry[]
+  active: DatasetManifestEntry | null
+  measure: MeasureSpec
+  currentTab: AppTab
+  metric: string | null
+  metrics: string[]
+  onDatasetChange: (id: string) => void
+  onMetricChange: (metric: string) => void
+  onRandomPick?: () => void
+  randomDisabled?: boolean
+  onViewSource: () => void
+}
+
+const KIND_LABEL: Record<MeasureSpec['kind'], string> = {
+  count: 'count',
+  currency: 'money',
+  quantity: 'quantity',
+  percent: 'percentage',
+  rate: 'rate',
+  index: 'index',
+}
+
+function yearsLabel(years: number[]): string {
+  if (years.length === 0) return 'no years'
+  const sorted = [...years].sort((a, b) => a - b)
+  if (sorted.length === 1) return `${sorted[0]}`
+  return `${sorted.length} years, ${sorted[0]}–${sorted[sorted.length - 1]}`
+}
+
+function compatibleWith(tab: AppTab, d: DatasetManifestEntry): boolean {
+  if (tab === 'map') return d.hasGeo
+  if (tab === 'plots') return d.hasTime
+  return true
+}
+
+/**
+ * What is on screen and where it comes from: the compatible-dataset picker,
+ * the metric, a plain-language line about the data, and its provenance.
+ */
+export default function DatasetSummary({
+  manifest,
+  active,
+  measure,
+  currentTab,
+  metric,
+  metrics,
+  onDatasetChange,
+  onMetricChange,
+  onRandomPick,
+  randomDisabled = false,
+  onViewSource,
+}: DatasetSummaryProps) {
+  const options = useMemo(() => {
+    const compatible = manifest.filter((d) => compatibleWith(currentTab, d))
+    const list = active ? [active, ...compatible.filter((d) => d.id !== active.id)] : compatible
+    return list.slice(0, MAX_OPTIONS)
+  }, [manifest, active, currentTab])
+  const compatibleCount = manifest.filter((d) => compatibleWith(currentTab, d)).length
+  const pickerLabel = currentTab === 'map' ? 'Map-compatible datasets' : currentTab === 'plots' ? 'Datasets with a time series' : 'All datasets'
+
+  const latest = parseDataTime(active?.latestObservation)
+  const fetched = parseDataTime(active?.fetchedAt)
+  const unit = measureUnitLabel(measure, 'table')
+  const agency = !active
+    ? ''
+    : active.secondarySource
+      ? `${active.secondarySource} via ${sourceShortLabel(active.source)}`
+      : sourceFullLabel(active.source)
+
+  return (
+    <section aria-label="Dataset" className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="term-label">Dataset</h3>
+        {onRandomPick && (
+          <button
+            type="button"
+            onClick={onRandomPick}
+            disabled={randomDisabled}
+            className="min-h-[28px] rounded-md px-1.5 text-[12px] font-semibold text-[var(--ink-2)] underline decoration-[var(--border-2)] underline-offset-[3px] hover:text-[var(--accent)] hover:decoration-[var(--accent)] disabled:opacity-50"
+          >
+            Random dataset
+          </button>
+        )}
+      </div>
+
+      <FormControl fullWidth size="small" variant="outlined">
+        <InputLabel id="compatible-dataset-label">{pickerLabel}</InputLabel>
+        <Select
+          labelId="compatible-dataset-label"
+          label={pickerLabel}
+          value={active?.id ?? ''}
+          onChange={(event) => onDatasetChange(event.target.value)}
+          inputProps={{ 'aria-label': pickerLabel }}
+          // One line for the chosen value; the menu shows full detail. A
+          // multi-line value collided with the floating label.
+          renderValue={(id) => {
+            const d = manifest.find((entry) => entry.id === id)
+            return <span className="block truncate text-[13px] font-semibold">{d?.name ?? ''}</span>
+          }}
+          MenuProps={{ slotProps: { paper: { sx: { maxHeight: 420 } } } }}
+          sx={{ borderRadius: '8px', '& .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--border)' } }}
+        >
+          {options.map((d) => (
+            <MenuItem key={d.id} value={d.id} className="mx-1 my-0.5 rounded-md">
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%', minWidth: 0 }}>
+                <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Typography variant="body2" className="truncate font-semibold">{d.name}</Typography>
+                  <Typography variant="caption" className="block truncate text-[var(--ink-3)]">
+                    {sourceShortLabel(d.source)} · {yearsLabel(d.years)}
+                  </Typography>
+                </Box>
+                <Chip
+                  label={d.level === 'district' ? 'District' : d.level === 'province' ? 'Province' : 'National'}
+                  size="small"
+                  sx={{ height: 20, fontSize: 11, borderRadius: '6px', flexShrink: 0 }}
+                />
+              </Box>
+            </MenuItem>
+          ))}
+        </Select>
+      </FormControl>
+      <p className="text-[11.5px] text-[var(--ink-3)]">
+        {compatibleCount > MAX_OPTIONS ? `First ${MAX_OPTIONS} of ${compatibleCount}. ` : `${compatibleCount} available here. `}
+        Search above finds any dataset.
+      </p>
+
+      {metrics.length > 1 && (
+        <FormControl fullWidth size="small" variant="outlined">
+          <InputLabel id="metric-label">Metric</InputLabel>
+          <Select
+            labelId="metric-label"
+            label="Metric"
+            value={metric ?? ''}
+            onChange={(event) => onMetricChange(event.target.value)}
+            sx={{ borderRadius: '8px', '& .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--border)' } }}
+          >
+            {metrics.map((m) => (
+              <MenuItem key={m} value={m} className="mx-1 my-0.5 rounded-md">
+                <Typography variant="body2" className="font-semibold">{m}</Typography>
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+      )}
+
+      {active && (
+        <div className="space-y-1.5 text-[12.5px] leading-snug">
+          {active.description && (
+            <p className="line-clamp-3 text-[var(--ink)]" title={active.description}>{active.description}</p>
+          )}
+          <p className="text-[var(--ink-2)]">
+            {agency}
+            {' · '}{yearsLabel(active.years)}
+            {' · '}{active.level === 'national' ? 'national' : `by ${active.level}`}
+            {unit ? <> · <span className="num">{unit}</span> ({KIND_LABEL[measure.kind]})</> : ` · ${KIND_LABEL[measure.kind]}`}
+          </p>
+          {(latest || fetched) && (
+            <p className="text-[var(--ink-3)]">
+              {latest ? <>Latest observation <span className="num">{formatDataTime(latest, false)}</span></> : null}
+              {latest && fetched ? ' · ' : null}
+              {fetched ? <>fetched <span className="num">{formatDataTime(fetched, false)}</span></> : null}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={onViewSource}
+            className="min-h-[28px] text-[12px] font-semibold text-[var(--accent)] underline decoration-[color-mix(in_oklab,var(--accent)_45%,transparent)] underline-offset-[3px] hover:decoration-[var(--accent)]"
+          >
+            View source and citation
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}

@@ -45,9 +45,9 @@ function viewIndicatorBlocks(option: DatasetManifestEntry): ReactNode[] {
     blocks.push(
       <span
         key="map"
-        className="inline-flex items-center justify-center rounded-md border border-[var(--outline)] bg-[var(--surface-variant)]/70 px-2 py-0.5"
+        className="inline-flex items-center justify-center rounded-md border border-[var(--outline)] bg-surface-2/70 px-2 py-0.5"
       >
-        <span className="text-[0.58rem] font-bold leading-none text-[var(--on-surface)]">
+        <span className="text-[11px] font-bold leading-none text-[var(--on-surface)]">
           Map
         </span>
       </span>,
@@ -57,9 +57,9 @@ function viewIndicatorBlocks(option: DatasetManifestEntry): ReactNode[] {
     blocks.push(
       <span
         key="plot"
-        className="inline-flex items-center justify-center rounded-md border border-[var(--outline)] bg-[var(--surface-variant)]/70 px-2 py-0.5"
+        className="inline-flex items-center justify-center rounded-md border border-[var(--outline)] bg-surface-2/70 px-2 py-0.5"
       >
-        <span className="text-[0.58rem] font-bold leading-none text-[var(--on-surface)]">
+        <span className="text-[11px] font-bold leading-none text-[var(--on-surface)]">
           Plot
         </span>
       </span>,
@@ -109,7 +109,7 @@ export default function TabBar({
 
   const shellClass = embedded
     ? 'w-full shrink-0 px-2.5 py-1 text-[var(--on-surface)] sm:px-3'
-    : 'w-full shrink-0 rounded-lg border border-[var(--outline)]/90 bg-[var(--surface)]/90 px-3 py-1.5 shadow-[var(--shadow-md)] text-[var(--on-surface)]'
+    : 'w-full shrink-0 rounded-lg border border-rule/90 bg-surface/90 px-3 py-1.5 shadow-[var(--shadow-md)] text-[var(--on-surface)]'
 
   return (
     <div className={shellClass}>
@@ -134,15 +134,16 @@ export default function TabBar({
             },
             '& .MuiTab-root': {
               minHeight: 44,
-              minWidth: { xs: 72, lg: 84 },
-              padding: { xs: '6px 12px', lg: '6px 14px' },
+              minWidth: { xs: 64, lg: 80 },
+              padding: { xs: '6px 10px', lg: '6px 14px' },
               fontFamily: 'var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace',
               textTransform: 'uppercase',
               letterSpacing: '0.08em',
               fontWeight: 600,
               fontSize: { xs: 11, lg: 11.5 },
               borderRadius: '6px',
-              color: 'var(--on-surface-variant)',
+              color: 'var(--ink-2)',
+              opacity: 1,
               transition: 'background-color 180ms ease, color 180ms ease',
             },
             '& .MuiTab-root:hover': {
@@ -163,7 +164,7 @@ export default function TabBar({
 
         <Autocomplete
           aria-label="Global dataset discovery"
-          className="order-last w-full min-w-0 shrink sm:order-none sm:ml-auto sm:w-[min(340px,38vw)] lg:w-[min(380px,36vw)]"
+          className="order-last w-full min-w-0 shrink sm:order-none sm:ml-auto sm:w-[min(300px,34vw)] xl:w-[min(380px,32vw)]"
           size="small"
           options={searchOptions}
           value={undefined}
@@ -214,7 +215,7 @@ export default function TabBar({
                         label={levelChip.label}
                         size="small"
                         className={`${levelChip.className} font-semibold`}
-                        sx={{ height: 20, fontSize: '0.65rem', borderRadius: '8px' }}
+                        sx={{ height: 20, fontSize: 11, borderRadius: '6px' }}
                       />
                     </div>
                   </div>

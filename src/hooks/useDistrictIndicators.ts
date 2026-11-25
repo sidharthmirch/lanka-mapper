@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { fetchDatasetSeries } from '@/services/dataService'
+import { fetchDatasetSeries, normalizeDistrict } from '@/services/dataService'
 import { resolveMeasure } from '@/lib/formatDataValue'
 import type { DatasetManifestEntry, MeasureSpec } from '@/types'
 
@@ -54,7 +54,8 @@ function loadSnapshot(entry: DatasetManifestEntry, label: string): Promise<Indic
       const values = new Map<string, number>()
       for (const point of series) {
         const v = point.values[year]
-        if (Number.isFinite(v)) values.set(point.name.toLowerCase(), v)
+        const key = normalizeDistrict(point.name).toLowerCase()
+        if (Number.isFinite(v) && !values.has(key)) values.set(key, v)
       }
       return {
         entry,

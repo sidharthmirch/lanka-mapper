@@ -108,8 +108,10 @@ export const REGION_SHADING_GRADIENT_CSS =
  * desk or the light paper. Shared by TimeSeriesChart and the series picker so a
  * series' swatch matches its line.
  */
-export const SERIES_COLORS_DARK = ['#e07d54', '#74b394', '#d6a14a', '#e07a5f', '#6ea3c2', '#c89ec0', '#9ac28f', '#eb9a78', '#b6c46a', '#d6b455'] as const
-export const SERIES_COLORS_LIGHT = ['#b45830', '#3b665a', '#8f6b3d', '#9a341f', '#4a6d8c', '#7d5a7a', '#6a9286', '#c2703f', '#5b7a3a', '#a8852f'] as const
+// Neighbouring entries differ in hue, not just lightness: the old palette put
+// two near-identical oranges at positions 1 and 4, so Colombo and Kandy shared a colour.
+export const SERIES_COLORS_DARK = ['#e07d54', '#6ea3c2', '#d6a14a', '#74b394', '#c89ec0', '#b6c46a', '#e3c39a', '#8b9fe0', '#d98a9a', '#5fbfb0'] as const
+export const SERIES_COLORS_LIGHT = ['#b45830', '#356784', '#8a6320', '#2f6b54', '#7d5a7a', '#5b7a3a', '#94744a', '#4a5fa8', '#a34d5f', '#2a7d72'] as const
 
 export function getSeriesColors(isDark: boolean): readonly string[] {
   return isDark ? SERIES_COLORS_DARK : SERIES_COLORS_LIGHT

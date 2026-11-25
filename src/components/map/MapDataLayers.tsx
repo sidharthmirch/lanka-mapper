@@ -152,7 +152,7 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
           >
             <Tooltip direction="top" offset={[0, -2]} opacity={1} className="custom-leaflet-tooltip">
               <div className="px-3 py-2">
-                <div className="mono text-[9px] uppercase tracking-[0.1em]" style={{ color }}>
+                <div className="mono text-[11px] uppercase tracking-[0.1em]" style={{ color }}>
                   {seg}
                 </div>
                 <div className="mt-0.5 text-[13px] font-semibold text-[var(--ink)]">{f.properties.name}</div>
@@ -163,7 +163,7 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
                   <div className="mt-0.5 max-w-[200px] truncate text-[11px] text-[var(--ink-3)]">{f.properties.firm}</div>
                 )}
                 {approx && (
-                  <div className="mt-1 text-[10px] italic text-[var(--ink-3)]">
+                  <div className="mt-1 text-[11px] italic text-[var(--ink-3)]">
                     ≈ approx (town-level{f.properties.confidence ? `, ${f.properties.confidence}` : ''})
                   </div>
                 )}

@@ -58,7 +58,7 @@ export default function PlotSeriesPicker({ seriesNames, selected, seriesData, on
       <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2">
         <div className="flex items-baseline gap-2">
           <span className="term-label">Series on plot</span>
-          <span className="mono text-[10px] text-[var(--ink-3)]">
+          <span className="mono text-[11px] text-[var(--ink-3)]">
             {selected.length}/{seriesNames.length}
           </span>
         </div>
@@ -76,7 +76,7 @@ export default function PlotSeriesPicker({ seriesNames, selected, seriesData, on
               onChange(seriesNames)
             }}
             disabled={allOn}
-            className="mono rounded-[5px] border border-[var(--border-2)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40"
+            className="mono rounded-[5px] border border-[var(--border-2)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40"
           >
             All
           </button>
@@ -84,7 +84,7 @@ export default function PlotSeriesPicker({ seriesNames, selected, seriesData, on
             type="button"
             onClick={() => onChange([])}
             disabled={selected.length === 0}
-            className="mono rounded-[5px] border border-[var(--border-2)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40"
+            className="mono rounded-[5px] border border-[var(--border-2)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40"
           >
             None
           </button>

@@ -39,43 +39,9 @@ const NON_DISPLAY_UNITS = new Set([
   'numbers',
 ])
 
-/** Where the string is shown — affects K/M compression rules. */
-export type FormatMetricDensity = 'compact' | 'comfortable'
-
-/** Optional prefs (from app settings); omit for defaults. */
-export type FormatMetricOptions = {
-  /** When false, no digit grouping (e.g. thousands separator). Default true. */
-  useGrouping?: boolean
-  /**
-   * Max significant digits for the numeric part; `0` or omit = existing auto behavior.
-   * Applied before unit suffix; integers stay integer when exact.
-   */
-  maxSignificantDigits?: number
-}
-
 /** Stable locale so map/sidebar numbers match across browsers and CI. */
 const VALUE_LOCALE = 'en-US'
 const NBSP = '\u00a0'
-
-function applySignificantDigits(value: number, maxSig: number): number {
-  if (maxSig <= 0 || !Number.isFinite(value) || value === 0) return value
-  return Number.parseFloat(value.toPrecision(maxSig))
-}
-
-function formatWithGrouping(
-  value: number,
-  useGrouping: boolean,
-  fractionDigits?: { max: number; min?: number },
-): string {
-  if (!Number.isFinite(value)) return '—'
-  const opts: Intl.NumberFormatOptions = {
-    useGrouping,
-    ...(fractionDigits
-      ? { maximumFractionDigits: fractionDigits.max, minimumFractionDigits: fractionDigits.min ?? 0 }
-      : {}),
-  }
-  return value.toLocaleString(VALUE_LOCALE, opts)
-}
 
 /**
  * Returns true when `unit` should be shown beside numeric values (tooltips, sidebar, charts).
@@ -190,98 +156,6 @@ export function normalizeUnitLabel(raw: string | null | undefined): string {
   return KNOWN_UNIT_MAP[lower] ?? t
 }
 
-function isEffectivelyInteger(value: number): boolean {
-  return Math.abs(value - Math.round(value)) < 1e-9
-}
-
-function compactFractionDigits(value: number): number {
-  const abs = Math.abs(value)
-  if (abs >= 100) return 0
-  return 1
-}
-
-function formatCompactNumber(value: number, useGrouping = true, maxSig = 0): string {
-  if (!Number.isFinite(value)) return '—'
-  let v = value
-  if (maxSig > 0) {
-    v = applySignificantDigits(value, maxSig)
-  }
-
-  const abs = Math.abs(v)
-  const compactScales: Array<{ threshold: number; suffix: string }> = [
-    { threshold: 1_000_000_000_000, suffix: 'T' },
-    { threshold: 1_000_000_000, suffix: 'B' },
-    { threshold: 1_000_000, suffix: 'M' },
-    { threshold: 1_000, suffix: 'K' },
-  ]
-
-  const scale = compactScales.find((entry) => abs >= entry.threshold)
-  if (!scale) return formatPreferredNumeric(v, useGrouping, maxSig)
-
-  const scaled = v / scale.threshold
-  const formatted = formatWithGrouping(scaled, useGrouping, { max: compactFractionDigits(scaled) })
-  return `${formatted}${scale.suffix}`
-}
-
-/** Integers when whole; otherwise a modest number of fraction digits. */
-function formatPreferredNumeric(
-  value: number,
-  useGrouping = true,
-  maxSig = 0,
-): string {
-  if (!Number.isFinite(value)) return '—'
-  let v = value
-  if (maxSig > 0) {
-    v = applySignificantDigits(value, maxSig)
-  }
-  if (isEffectivelyInteger(v)) {
-    return formatWithGrouping(Math.round(v), useGrouping)
-  }
-  return formatWithGrouping(v, useGrouping, { max: maxSig > 0 ? Math.min(8, maxSig) : 4, min: 0 })
-}
-
-function formatPercentValue(value: number, useGrouping = true, maxSig = 0): string {
-  if (!Number.isFinite(value)) return '—'
-  let v = value
-  if (maxSig > 0) {
-    v = applySignificantDigits(value, maxSig)
-  }
-  if (isEffectivelyInteger(v)) {
-    return `${formatWithGrouping(Math.round(v), useGrouping)}%`
-  }
-  return `${formatWithGrouping(v, useGrouping, { max: 2 })}%`
-}
-
-/**
- * Generic magnitudes: compact uses K/M; comfortable prefers grouped integers / decimals.
- */
-function formatGenericMagnitude(
-  value: number,
-  density: FormatMetricDensity,
-  useGrouping = true,
-  maxSig = 0,
-): string {
-  if (!Number.isFinite(value)) return '—'
-
-  if (density === 'comfortable') {
-    return formatPreferredNumeric(value, useGrouping, maxSig)
-  }
-
-  let v = value
-  if (maxSig > 0) {
-    v = applySignificantDigits(value, maxSig)
-  }
-
-  return formatCompactNumber(v, useGrouping, maxSig)
-}
-
-function unitInputMultiplier(scale: UnitScaleKind): number {
-  if (scale === 'billion') return 1_000_000_000
-  if (scale === 'million') return 1_000_000
-  if (scale === 'thousand') return 1_000
-  return 1
-}
-
 /** Currency tokens we render as a leading symbol (Rs 5.8B), never a trailing label. */
 const CURRENCY_TOKEN_RE = /\b(?:rs|lkr|usd|eur|gbp)\b\.?|US\$|[$£€]/i
 
@@ -312,70 +186,6 @@ function stripScaleTokens(label: string): string {
     .replace(/\s+/g, ' ')
     .replace(/[.,]+$/g, '')
     .trim()
-}
-
-/** Compose symbol prefix + number + trailing label with consistent spacing. */
-function assembleUnit(symbol: string | null, num: string, suffix: string): string {
-  let head = num
-  if (symbol) {
-    const glue = /^[$£€]$/.test(symbol) ? '' : NBSP
-    head = `${symbol}${glue}${num}`
-  }
-  if (!suffix) return head
-  // Per-period qualifiers (/month, /capita) attach with no space; real labels get one.
-  return suffix.startsWith('/') ? `${head}${suffix}` : `${head}${NBSP}${suffix}`
-}
-
-/**
- * @deprecated Legacy unit-string formatter. Views format through
- * `formatValue(value, measure, context)`; this stays for callers outside the UI.
- *
- * @param density - `compact` for map tooltips (comma-grouped millions, no stacked K/M);
- *   `comfortable` for sidebar and charts (integers when whole, else decimals).
- */
-export function formatMetricValue(
-  value: number,
-  unit: string | null,
-  density: FormatMetricDensity = 'comfortable',
-  options?: FormatMetricOptions,
-): string {
-  if (!Number.isFinite(value)) return '—'
-
-  const useGrouping = options?.useGrouping !== false
-  const maxSig = options?.maxSignificantDigits && options.maxSignificantDigits > 0
-    ? Math.min(12, Math.max(1, Math.floor(options.maxSignificantDigits)))
-    : 0
-
-  if (!isDisplayableUnit(unit)) {
-    return formatGenericMagnitude(value, density, useGrouping, maxSig)
-  }
-
-  const u = unit!.trim()
-  const scale = getUnitScaleKind(u)
-
-  if (scale === 'percent') {
-    return formatPercentValue(value, useGrouping, maxSig)
-  }
-
-  const { symbol, rest } = detectCurrency(u)
-
-  // Magnitude-bearing units (Mn., Bn., '000 …): on dense map tooltips, normalize
-  // to the base value and fold the scale into K/M/B (5800 "Rs. Mn" → "Rs 5.8B").
-  // Everywhere else (tables, sidebar, charts) preserve the authored scale word
-  // faithfully (80 "Rs. Mn" → "Rs 80 Mn"). A currency symbol always leads as a
-  // prefix in BOTH densities so money reads consistently across the app.
-  if (scale === 'thousand' || scale === 'million' || scale === 'billion') {
-    if (density === 'compact') {
-      const base = value * unitInputMultiplier(scale)
-      const num = formatCompactNumber(base, useGrouping, maxSig || 3)
-      return assembleUnit(symbol, num, stripScaleTokens(rest))
-    }
-    const num = formatPreferredNumeric(value, useGrouping, maxSig)
-    return assembleUnit(symbol, num, rest)
-  }
-
-  const num = formatGenericMagnitude(value, density, useGrouping, maxSig)
-  return assembleUnit(symbol, num, rest)
 }
 
 /* ────────────────────────────────────────────────────────────────────────────

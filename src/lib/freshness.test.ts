@@ -1,27 +1,41 @@
 import { describe, expect, it } from 'vitest'
-import { assessFreshness, formatAge, formatDataTime, parseDataTime } from './freshness'
+import type { PipelineJobStatus } from '@/types'
+import { formatAge, formatDataTime, jobFreshness, parseDataTime } from './freshness'
 
-const NOW = Date.parse('2026-11-24T12:00:00Z')
+const NOW = Date.parse('2026-11-25T06:00:00Z')
 
-describe('assessFreshness never calls dated data live', () => {
-  it.each([
-    ['hourly reading from 30 min ago', '2026-11-24T11:30:00Z', 'hourly', 'ok', 'live'],
-    ['hourly reading from five months ago', '2026-06-20 23:45:00', 'hourly', 'ok', 'stale'],
-    ['fresh data from a job marked stale', '2026-11-24T11:55:00Z', 'hourly', 'stale', 'stale'],
-    ['fresh data from a failed job', '2026-11-24T11:55:00Z', 'daily', 'failed', 'failed'],
-    ['daily catalog from yesterday', '2026-11-23T09:00:00Z', 'daily', 'ok', 'live'],
-    ['manual snapshot', '2025-01-01T00:00:00Z', 'manual', 'ok', 'current'],
-    ['no timestamp at all', null, 'hourly', 'ok', 'unknown'],
-  ] as const)('%s → %s', (_label, asOf, cadence, status, expected) => {
-    expect(assessFreshness({ asOf, cadence, status, now: NOW }).state).toBe(expected)
+function job(overrides: Partial<PipelineJobStatus>): PipelineJobStatus {
+  return {
+    id: 'ceb-generation',
+    label: 'CEB generation mix',
+    source: 'https://edlcare.edl.lk/gensum',
+    cadence: 'daily',
+    status: 'ok',
+    lastSuccessAt: '2026-11-25T04:16:20Z',
+    lastAttemptAt: '2026-11-25T04:16:20Z',
+    dataAsOf: '2026-11-24T18:15:00Z',
+    ...overrides,
+  }
+}
+
+describe('jobFreshness judges age in the browser, not by the status field', () => {
+  it.each<[string, Partial<PipelineJobStatus>, string]>([
+    ['CEB day published last night', {}, 'current'],
+    ['CEB curve from June, status still "ok"', { dataAsOf: '2026-06-20T18:15:00Z' }, 'stale'],
+    ['CEB job that reports failure', { status: 'failed', message: 'gensum returned 503' }, 'failed'],
+    ['catalog snapshot taken two hours ago', { id: 'catalog-ldflk', dataAsOf: '2026-10-20T08:37:47Z' }, 'current'],
+    ['catalog whose last good run was four days ago', { id: 'catalog-nuuuwan', lastSuccessAt: '2026-11-21T04:12:46Z' }, 'stale'],
+    ['job with no timestamp', { id: 'catalog-ldflk', lastSuccessAt: null }, 'unknown'],
+  ])('%s → %s', (_label, overrides, expected) => {
+    expect(jobFreshness(job(overrides), NOW).state).toBe(expected)
   })
 })
 
 describe('data time copy', () => {
   it('reads a bare CEB reading time as Sri Lanka time and prints it back unchanged', () => {
-    const date = parseDataTime('2026-06-20 23:45:00')
-    expect(date?.toISOString()).toBe('2026-06-20T18:15:00.000Z')
-    expect(formatDataTime(date!)).toBe('20 Jun 2026, 23:45')
+    const date = parseDataTime('2026-11-24 23:45:00')
+    expect(date?.toISOString()).toBe('2026-11-24T18:15:00.000Z')
+    expect(formatDataTime(date!)).toBe('24 Nov 2026, 23:45')
   })
 
   it.each([

@@ -1,20 +1,29 @@
 import type { PipelineJobStatus, PipelineStatus } from '@/types'
 
-export type FreshnessState = 'live' | 'current' | 'stale' | 'failed' | 'unknown'
+/**
+ * Nothing in this app is live: every feed is a published snapshot. A snapshot
+ * is `current` while it is inside its window, `stale` past it, `failed` when
+ * its job says so, and `unknown` without a timestamp.
+ */
+export type FreshnessState = 'current' | 'stale' | 'failed' | 'unknown'
 
 export interface Freshness {
   state: FreshnessState
-  /** Milliseconds since the data's own timestamp; null when unknown. */
+  /** Milliseconds since the timestamp the window was measured from; null when unknown. */
   ageMs: number | null
-  /** The data timestamp, for "as of" copy. */
+  /** That timestamp. */
   asOf: Date | null
 }
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
 
-/** How old data may be before a cadence stops being honest about it. */
-const FRESH_WINDOW: Record<PipelineJobStatus['cadence'], number> = {
+/** CEB publishes one daily curve; older than this and the latest day is missing. */
+export const CEB_MAX_AGE_MS = 36 * HOUR
+/** Catalog snapshots refresh daily; three missed runs and they are out of date. */
+export const CATALOG_MAX_AGE_MS = 72 * HOUR
+
+const CADENCE_WINDOW: Record<PipelineJobStatus['cadence'], number> = {
   hourly: 2 * HOUR,
   daily: 36 * HOUR,
   weekly: 9 * DAY,
@@ -32,13 +41,10 @@ export function parseDataTime(raw: string | null | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-/**
- * "Live" only when the data is inside its cadence window and the job that
- * produced it last succeeded. Anything else reads as dated, never as live.
- */
+/** Age against a window. A failed job is failed whatever its timestamp says. */
 export function assessFreshness(input: {
   asOf: string | null | undefined
-  cadence: PipelineJobStatus['cadence']
+  maxAgeMs: number
   status?: PipelineJobStatus['status'] | null
   now?: number
 }): Freshness {
@@ -47,8 +53,23 @@ export function assessFreshness(input: {
   const ageMs = asOf ? Math.max(0, now - asOf.getTime()) : null
   if (input.status === 'failed') return { state: 'failed', ageMs, asOf }
   if (ageMs === null) return { state: 'unknown', ageMs, asOf }
-  if (input.status === 'stale' || ageMs > FRESH_WINDOW[input.cadence]) return { state: 'stale', ageMs, asOf }
-  return { state: input.cadence === 'manual' ? 'current' : 'live', ageMs, asOf }
+  if (input.status === 'stale' || ageMs > input.maxAgeMs) return { state: 'stale', ageMs, asOf }
+  return { state: 'current', ageMs, asOf }
+}
+
+/**
+ * A job's freshness, computed in the browser rather than trusted from
+ * `status` (a dead scheduler cannot rewrite its own file). CEB is judged by
+ * the age of its data; catalogs by the age of their last good snapshot.
+ */
+export function jobFreshness(job: PipelineJobStatus, now = Date.now()): Freshness {
+  if (job.id === 'ceb-generation') {
+    return assessFreshness({ asOf: job.dataAsOf, maxAgeMs: CEB_MAX_AGE_MS, status: job.status, now })
+  }
+  if (job.id.startsWith('catalog-')) {
+    return assessFreshness({ asOf: job.lastSuccessAt, maxAgeMs: CATALOG_MAX_AGE_MS, status: job.status, now })
+  }
+  return assessFreshness({ asOf: job.dataAsOf ?? job.lastSuccessAt, maxAgeMs: CADENCE_WINDOW[job.cadence], status: job.status, now })
 }
 
 /** "12 min", "3 h", "5 days", "5 months", "2 years". */
@@ -68,7 +89,7 @@ export function formatAge(ms: number): string {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-/** "20 Jun 2026, 23:45" in Sri Lanka time, the zone the sources report in. */
+/** "24 Nov 2026, 23:45" in Sri Lanka time, the zone the sources report in. */
 export function formatDataTime(date: Date, withTime = true): string {
   const local = new Date(date.getTime() + 5.5 * HOUR)
   const d = `${local.getUTCDate()} ${MONTHS[local.getUTCMonth()]} ${local.getUTCFullYear()}`
@@ -78,17 +99,24 @@ export function formatDataTime(date: Date, withTime = true): string {
   return `${d}, ${hh}:${mm}`
 }
 
+/** "24 Nov" (Sri Lanka date), for tight header copy. */
+export function formatDataDay(date: Date): string {
+  const local = new Date(date.getTime() + 5.5 * HOUR)
+  return `${local.getUTCDate()} ${MONTHS[local.getUTCMonth()]}`
+}
+
 export function findPipelineJob(status: PipelineStatus | null | undefined, id: string): PipelineJobStatus | null {
   return status?.jobs.find((job) => job.id === id) ?? null
 }
 
-/** The worst state across jobs, for one catalog-health signal. */
+/** The worst state across jobs, for one header signal. */
 export function worstJobState(jobs: readonly PipelineJobStatus[], now = Date.now()): FreshnessState {
-  const order: FreshnessState[] = ['failed', 'stale', 'unknown', 'current', 'live']
-  let worst: FreshnessState = 'live'
+  if (jobs.length === 0) return 'unknown'
+  const order: FreshnessState[] = ['failed', 'stale', 'unknown', 'current']
+  let worst: FreshnessState = 'current'
   for (const job of jobs) {
-    const { state } = assessFreshness({ asOf: job.dataAsOf ?? job.lastSuccessAt, cadence: job.cadence, status: job.status, now })
+    const { state } = jobFreshness(job, now)
     if (order.indexOf(state) < order.indexOf(worst)) worst = state
   }
-  return jobs.length ? worst : 'unknown'
+  return worst
 }

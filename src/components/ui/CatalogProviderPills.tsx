@@ -7,7 +7,7 @@ const LDS_PORTAL_HREF = 'https://nuuuwan.github.io/lanka_data_search/'
 const GOV_PORTAL_HREF = 'https://data.gov.lk/'
 
 const PILL_WRAP =
-  'inline-flex items-center justify-center rounded-md border border-[var(--outline)] bg-[var(--surface-variant)]/70 px-2 py-0.5'
+  'inline-flex items-center justify-center rounded-md border border-[var(--outline)] bg-surface-2/70 px-2 py-0.5'
 
 /** Matches source pills in toolbar/sidebar search. */
 const LDFLK_WRAP = PILL_WRAP
