@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "decisions": {
+    "nuuuwan-group-dmtlk-total-vehicle-population-national::Value": {
+      "partsOfWhole": true,
+      "seriesCount": 16,
+      "reason": "DMT's 16 vehicle classes are exclusive; they sum to the 8.3 million vehicles DMT reports for 2022."
+    },
+    "nuuuwan-group-dmtlk-new-vehicle-registrations-national::Value": {
+      "partsOfWhole": true,
+      "seriesCount": 16,
+      "reason": "Same 16 exclusive DMT vehicle classes as the vehicle population, counted as new registrations."
+    },
+    "nuuuwan-group-cbsl-labour-force-and-employment-employment-national-count-1000-persons::Value": {
+      "partsOfWhole": true,
+      "seriesCount": 3,
+      "reason": "Services, Industry and Agriculture are CBSL's three exclusive sectors; they sum to total employment."
+    }
+  }
+}
