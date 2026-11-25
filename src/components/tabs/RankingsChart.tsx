@@ -208,7 +208,7 @@ export default function RankingsChart({
             </div>
           )}
           {model.count > VISIBLE_ROWS && (
-            <p className="px-2 pb-0.5 pt-1.5 text-[11px] text-[var(--ink-3)]">
+            <p className="px-2 pb-0.5 pt-1.5 text-[12px] text-[var(--ink-3)]">
               Top {VISIBLE_ROWS} of {model.count} {levelNoun}. The Table tab lists all.
             </p>
           )}

@@ -45,7 +45,7 @@ function Row({ label, children, hint }: { label: string; children: ReactNode; hi
     <div className="flex items-baseline justify-between gap-3 py-1.5">
       <dt className="min-w-0 text-[12.5px] text-[var(--ink-2)]">
         {label}
-        {hint ? <span className="block text-[11px] text-[var(--ink-3)]">{hint}</span> : null}
+        {hint ? <span className="block text-[12px] text-[var(--ink-3)]">{hint}</span> : null}
       </dt>
       <dd className="num shrink-0 text-right text-[12.5px] font-semibold text-[var(--ink)]">{children}</dd>
     </div>
@@ -185,7 +185,7 @@ export default function RegionProfile({
         <div className="border-t border-[var(--border)] px-3 pb-2.5 pt-2">
           <div className="flex items-baseline justify-between gap-2">
             <h4 className="term-label">Across indicators</h4>
-            <span className="text-[11px] text-[var(--ink-3)]">rank 1 = highest value</span>
+            <span className="text-[12px] text-[var(--ink-3)]">rank 1 = highest value</span>
           </div>
           {loading ? (
             <p className="mt-1.5 text-[12px] text-[var(--ink-3)]">Loading district indicators…</p>

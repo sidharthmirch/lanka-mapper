@@ -137,7 +137,7 @@ export default function DatasetSummary({
           ))}
         </Select>
       </FormControl>
-      <p className="text-[11.5px] text-[var(--ink-3)]">
+      <p className="text-[12px] text-[var(--ink-3)]">
         {compatibleCount > MAX_OPTIONS ? `First ${MAX_OPTIONS} of ${compatibleCount}. ` : `${compatibleCount} available here. `}
         Search above finds any dataset.
       </p>
