@@ -86,10 +86,11 @@ jobs:
             ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json', '**/yarn.lock') }}-
       - name: Install dependencies
         run: ${{ steps.detect-package-manager.outputs.manager }} ${{ steps.detect-package-manager.outputs.command }}
-      - name: Validate pipeline data
-        # Never deploy a broken pipeline file. Curated-dataset validation
-        # (scripts/validate-datasets.mjs) belongs next to this step.
-        run: node scripts/pipeline/validate.mjs
+      - name: Validate pipeline and curated data
+        # Never deploy a broken pipeline file or curated dataset. Offline only:
+        # a deploy must not depend on upstream availability (the daily
+        # upstream check lives in data-refresh.yml).
+        run: npm run validate
       - name: Build with Next.js
         run: ${{ steps.detect-package-manager.outputs.runner }} next build
       - name: Upload artifact

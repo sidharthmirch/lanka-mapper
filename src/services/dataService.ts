@@ -6,6 +6,7 @@ import type {
   DatasetManifestEntry,
   DatasetPresentationChange,
   MeasureSpec,
+  PipelineStatus,
 } from '@/types'
 import {
   canonicalUnitLabel,
@@ -48,14 +49,34 @@ const localDataUrl = (id: string): string => `${PUBLIC_BASE_PATH}/data/local/${e
  */
 const NUUUWAN_ALL_SNAPSHOT_URL = `${PUBLIC_BASE_PATH}/data/snapshots/nuuuwan-all.json`
 const LDFLK_GIT_TREE_SNAPSHOT_URL = `${PUBLIC_BASE_PATH}/data/snapshots/ldflk-tree.json`
-const getSnapshotOrLive = async <T>(snapshotUrl: string, liveUrl: string, isUsable: (data: T) => boolean): Promise<T> => {
+const PIPELINE_STATUS_URL = `${PUBLIC_BASE_PATH}/data/pipeline-status.json`
+let pipelineStatusRequest: Promise<PipelineStatus | null> | null = null
+const loadPipelineStatus = (): Promise<PipelineStatus | null> =>
+  (pipelineStatusRequest ??= axios.get<PipelineStatus>(PIPELINE_STATUS_URL).then((r) => r.data, () => null))
+
+/**
+ * Snapshot first, live upstream as fallback. `fetchedAt` is when the data was
+ * actually pulled from upstream: the pipeline's last successful run for a
+ * snapshot (not the visitor's page load, which would always look fresh), or
+ * now for a live fetch.
+ */
+const getSnapshotOrLive = async <T>(
+  snapshotUrl: string,
+  liveUrl: string,
+  isUsable: (data: T) => boolean,
+  jobId: string,
+): Promise<{ data: T; fetchedAt: string }> => {
   try {
     const { data } = await axios.get<T>(snapshotUrl)
-    if (isUsable(data)) return data
+    if (isUsable(data)) {
+      const job = (await loadPipelineStatus())?.jobs.find((j) => j.id === jobId)
+      if (job?.lastSuccessAt) return { data, fetchedAt: job.lastSuccessAt }
+      return { data, fetchedAt: new Date().toISOString() }
+    }
   } catch {
     // fall through to the live upstream
   }
-  return (await axios.get<T>(liveUrl)).data
+  return { data: (await axios.get<T>(liveUrl)).data, fetchedAt: new Date().toISOString() }
 }
 
 const cache = new Map<string, { data: unknown; expires: number }>()
@@ -621,11 +642,14 @@ async function fetchNuuuwanGroups(options: FetchOptions = {}): Promise<Record<st
 
   const cacheKey = 'nuuuwan-all-json'
   const cached = getCached<NuuuwanRawSeries[]>(cacheKey, forceRefresh)
-  const allSeries = cached ?? (await getSnapshotOrLive<NuuuwanRawSeries[]>(NUUUWAN_ALL_SNAPSHOT_URL, NUUUWAN_ALL_URL, (d) => Array.isArray(d) && d.length > 0))
-  if (!cached) {
+  const fetched = cached
+    ? null
+    : await getSnapshotOrLive<NuuuwanRawSeries[]>(NUUUWAN_ALL_SNAPSHOT_URL, NUUUWAN_ALL_URL, (d) => Array.isArray(d) && d.length > 0, 'catalog-nuuuwan')
+  const allSeries = cached ?? fetched!.data
+  if (fetched) {
     setCache(cacheKey, allSeries, CATALOG_TTL)
   }
-  const fetchedAt = !cached || !nuuuwanCatalogCache ? new Date().toISOString() : nuuuwanCatalogCache.fetchedAt
+  const fetchedAt = fetched?.fetchedAt ?? nuuuwanCatalogCache?.fetchedAt ?? new Date().toISOString()
 
   const analysed = allSeries
     .map((series) => analyseNuuuwanSeries(series))
@@ -747,10 +771,13 @@ async function fetchLdfCatalog(options: FetchOptions = {}): Promise<DatasetManif
   const forceRefresh = Boolean(options.forceRefresh)
   const cacheKey = 'ldflk-tree'
   const cached = getCached<LdfTreeResponse>(cacheKey, forceRefresh)
-  const treeResponse = cached ?? (await getSnapshotOrLive<LdfTreeResponse>(LDFLK_GIT_TREE_SNAPSHOT_URL, LDFLK_GIT_TREE_URL, (d) => Array.isArray(d?.tree) && d.tree.length > 0))
-  if (!cached) {
+  const fetched = cached
+    ? null
+    : await getSnapshotOrLive<LdfTreeResponse>(LDFLK_GIT_TREE_SNAPSHOT_URL, LDFLK_GIT_TREE_URL, (d) => Array.isArray(d?.tree) && d.tree.length > 0, 'catalog-ldflk')
+  const treeResponse = cached ?? fetched!.data
+  if (fetched) {
     setCache(cacheKey, treeResponse, CATALOG_TTL)
-    ldflkFetchedAt = new Date().toISOString()
+    ldflkFetchedAt = fetched.fetchedAt
   }
   const fetchedAt = ldflkFetchedAt ?? new Date().toISOString()
 

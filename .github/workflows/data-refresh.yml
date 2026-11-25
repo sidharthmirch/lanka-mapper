@@ -79,6 +79,24 @@ jobs:
     with:
       ref: ${{ needs.refresh.outputs.sha }}
 
+  upstream-check:
+    # Daily: do the upstream catalogs still parse with the app's own rules
+    # (region names resolve, values numeric)? Independent of refresh/deploy so
+    # an upstream format change turns the run red without blocking a deploy.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '23 1 * * *' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Validate curated datasets and upstream catalogs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npm run validate:upstream
+
   alert:
     # Red run (and GitHub's failure email) on a new failure or a script error,
     # then at most once a day while a job keeps failing, rather than every 3 h.
