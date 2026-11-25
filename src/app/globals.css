@@ -168,6 +168,13 @@ body {
   color: var(--ground);
 }
 
+/* At night the ink plate recedes so the yellow plate stays the brightest. */
+[data-theme='dark'] .plate-ink {
+  background: var(--fill);
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+
 .plate-current {
   background: var(--plate);
   border-color: var(--plate-edge);

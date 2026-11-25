@@ -69,28 +69,28 @@ export default function CommandSurface({
 
           <div data-testid="analysis-context" className="order-3 min-w-0 basis-full md:order-2 md:flex-1 md:basis-auto">
             {datasetName ? (
-              <>
+              <div className="flex min-w-0 items-baseline gap-2 md:block">
                 <h1
                   data-testid="active-dataset-title"
-                  className="truncate font-semi text-l font-bold md:text-title"
+                  className="min-w-0 truncate font-semi text-l font-bold md:text-title"
                   title={datasetName}
                 >
                   {datasetName}
                 </h1>
                 {(subtitle || sourceLabel) && (
-                  <p className="truncate text-s text-rail-ink-2" title={[subtitle, sourceLabel].filter(Boolean).join(' · ')}>
+                  <p className="max-w-[45%] shrink-0 truncate text-s text-rail-ink-2 md:max-w-none" title={[subtitle, sourceLabel].filter(Boolean).join(' · ')}>
                     {subtitle && <span data-testid="context-shown-as">{subtitle}</span>}
                     {subtitle && sourceLabel ? ' · ' : ''}
                     {sourceLabel}
                   </p>
                 )}
-              </>
+              </div>
             ) : (
               <span className="text-m text-rail-ink-2">Loading the dataset catalog…</span>
             )}
           </div>
 
-          <div className="order-4 basis-full pb-1 md:order-3 md:basis-auto md:pb-0">
+          <div className="order-4 basis-full md:order-3 md:basis-auto">
             <DatasetSearch datasetManifest={datasetManifest} onSelectDataset={onSelectDataset} className="w-full md:w-[min(360px,30vw)]" />
           </div>
 

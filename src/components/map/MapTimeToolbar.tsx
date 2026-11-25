@@ -228,6 +228,13 @@ export default function MapTimeToolbar({
             color: 'var(--ground)',
             '&:hover': { backgroundColor: 'var(--ink-2)', borderColor: 'var(--ink-2)' },
             '&:active': { backgroundColor: 'var(--ink-3)' },
+            // At night the button recedes so the yellow year plate stays the brightest.
+            '[data-theme="dark"] &': {
+              backgroundColor: 'var(--fill)',
+              borderColor: 'var(--rule-strong)',
+              color: 'var(--ink)',
+              '&:hover': { backgroundColor: 'var(--rule)' },
+            },
             '&.Mui-disabled': {
               color: 'var(--ink-3)',
               opacity: 0.45,

@@ -155,12 +155,14 @@ export default function DataTable({
     const dir = sort.dir === 'asc' ? 1 : -1
     const changeOf = (r: RegionRow) => (r.previous ? r.value - r.previous.value : -Infinity)
     const rateOf = (r: RegionRow) => rate?.model.byName.get(r.name.toLowerCase())?.value ?? -Infinity
+    // Rank follows the rate when one is shown, so the table agrees with the map.
+    const rankOf = (r: RegionRow) => (rate ? rate.model.byName.get(r.name.toLowerCase())?.rank ?? Infinity : r.rank)
     rows.sort((a, b) => {
       if (sort.key === 'name') return a.name.localeCompare(b.name) * dir
       if (sort.key === 'rate') return (rateOf(a) - rateOf(b)) * dir || a.name.localeCompare(b.name)
       if (sort.key === 'share') return ((a.share ?? 0) - (b.share ?? 0)) * dir
       if (sort.key === 'change') return (changeOf(a) - changeOf(b)) * dir
-      return (a.rank - b.rank) * dir || a.name.localeCompare(b.name)
+      return (rankOf(a) - rankOf(b)) * dir || a.name.localeCompare(b.name)
     })
     return rows
   }, [model, deferredQuery, sort, rate])
@@ -272,7 +274,7 @@ export default function DataTable({
             </p>
             {effectiveView === 'regions' && rate && (
               <p data-testid="table-rate-note" className="text-s text-ink-3">
-                {isMobile ? 'Second figure' : 'Rate column'}: the published value {rate.label}, as the map shows it{rate.denominator ? `. ${rate.denominator}` : ''}
+                {isMobile ? 'Second figure' : 'Rate column'}: the published value {rate.label}, as the map shows it. Rank follows the rate{rate.denominator ? `. ${rate.denominator}` : ''}
               </p>
             )}
           </div>
@@ -365,7 +367,13 @@ export default function DataTable({
                         }`}
                         style={{ height: DESKTOP_ROW_HEIGHT }}
                       >
-                        <td className="w-10 px-2 text-right sm:px-3">{isSelected ? <span className="plate plate-current">{row.rank}</span> : <span className="num text-ink-2">{row.rank}</span>}</td>
+                        <td className="w-10 px-2 text-right sm:px-3">
+                          {(() => {
+                            const rank = rate ? rateRow?.rank ?? null : row.rank
+                            if (rank === null) return <span className="text-ink-3" aria-label="not ranked">–</span>
+                            return isSelected ? <span className="plate plate-current">{rank}</span> : <span className="num text-ink-2">{rank}</span>
+                          })()}
+                        </td>
                         <td className="px-2 sm:px-3">
                           <button
                             type="button"

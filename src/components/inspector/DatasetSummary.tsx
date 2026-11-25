@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { Box, Chip, FormControl, InputLabel, MenuItem, Select, Typography } from '@mui/material'
+import { Box, Chip, FormControl, MenuItem, Select, Typography } from '@mui/material'
 import type { AppTab, DatasetManifestEntry, MeasureSpec } from '@/types'
 import { sourceFullLabel, sourceShortLabel } from '@/lib/sourceLabels'
 import { measureUnitLabel } from '@/lib/formatDataValue'
@@ -107,14 +107,10 @@ export default function DatasetSummary({
       </div>
 
       <FormControl fullWidth size="small" variant="outlined">
-        <InputLabel id="compatible-dataset-label">{pickerLabel}</InputLabel>
         <Select
-          labelId="compatible-dataset-label"
-          label={pickerLabel}
           value={active?.id ?? ''}
           onChange={(event) => onDatasetChange(event.target.value)}
           inputProps={{ 'aria-label': pickerLabel }}
-          // One line for the chosen value: a multi-line value collides with the floating label.
           renderValue={(id) => {
             const d = manifest.find((entry) => entry.id === id)
             return <span className="block truncate text-m font-semibold" title={d?.name}>{d?.name ?? ''}</span>
@@ -143,16 +139,15 @@ export default function DatasetSummary({
         </Select>
       </FormControl>
       <p className="text-s text-ink-3">
-        {compatibleCount > MAX_OPTIONS ? `First ${MAX_OPTIONS} of ${compatibleCount}. ` : `${compatibleCount} available here. `}
+        {pickerLabel}: {compatibleCount > MAX_OPTIONS ? `first ${MAX_OPTIONS} of ${compatibleCount}. ` : `${compatibleCount}. `}
         Search above finds any dataset.
       </p>
 
       {metrics.length > 1 && (
         <FormControl fullWidth size="small" variant="outlined">
-          <InputLabel id="metric-label">Metric</InputLabel>
+          <span id="metric-label" className="label mb-1 block">Metric</span>
           <Select
             labelId="metric-label"
-            label="Metric"
             value={metric ?? ''}
             onChange={(event) => onMetricChange(event.target.value)}
             sx={{ borderRadius: '3px', '& .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--rule-strong)' } }}
