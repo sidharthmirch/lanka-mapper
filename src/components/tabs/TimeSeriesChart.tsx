@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Box, Link } from '@mui/material'
 import {
   Bar,
@@ -49,6 +49,30 @@ const MARKER_POINT_LIMIT = 40
 const MONO = 'var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace'
 
 type Row = Record<string, number | null>
+
+/**
+ * The dataset's own description, shown beside the chart: it carries the
+ * boundary changes and enumeration gaps a bare line would read as a crash.
+ */
+function DatasetNote({ text }: { text: string }) {
+  const [open, setOpen] = useState(false)
+  const long = text.length > 180
+  return (
+    <div className="mt-1.5 max-w-[78ch] text-[12.5px] leading-relaxed text-[var(--ink-2)]">
+      <p className={open || !long ? '' : 'line-clamp-2'}>{text}</p>
+      {long && (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className="min-h-[28px] text-[12px] font-semibold text-[var(--accent)] underline underline-offset-[3px]"
+        >
+          {open ? 'Show less' : 'Read the full dataset note'}
+        </button>
+      )}
+    </div>
+  )
+}
 
 function nearestYear(sorted: number[], y: number): number {
   let best = sorted[0] ?? y
@@ -212,6 +236,11 @@ export default function TimeSeriesChart({
       .map((p) => ({ name: String(p.dataKey), value: typeof p.value === 'number' ? p.value : null }))
       .filter((r): r is { name: string; value: number } => r.value !== null)
       .sort((a, b) => b.value - a.value)
+    // Plotted series the source has no value for in this year: say so rather
+    // than let the line's gap pass unexplained.
+    const year = Number(label)
+    const yearRow = lineRows.find((r) => r.year === year)
+    const missing = yearRow ? rendered.filter((name) => yearRow[name] === null) : []
     return (
       <div className="min-w-[13rem] rounded-md border border-[var(--border-2)] bg-[var(--surface)] px-3 py-2 shadow-[var(--shadow-md)]">
         <div className="mb-1 flex items-baseline justify-between gap-4">
@@ -233,6 +262,11 @@ export default function TimeSeriesChart({
             ))}
           </tbody>
         </table>
+        {missing.length > 0 && (
+          <p className="mt-1 max-w-[16rem] text-[11.5px] leading-snug text-[var(--ink-3)]">
+            No value in {String(label)}: {missing.slice(0, 4).join(', ')}{missing.length > 4 ? ` and ${missing.length - 4} more` : ''}. See the dataset note.
+          </p>
+        )}
         <p className="mt-1 text-[11px] text-[var(--ink-3)]">Click to move the year here</p>
       </div>
     )
@@ -255,6 +289,7 @@ export default function TimeSeriesChart({
                 </>
               )}
             </p>
+            {dataset?.description && plotMode === 'line' && <DatasetNote text={dataset.description} />}
           </div>
           <nav aria-label="Related views" className="flex flex-wrap gap-1.5">
             {dataset?.hasGeo && <button type="button" onClick={() => onOpenTab('map')} className="min-h-[30px] rounded-md border border-[var(--border-2)] px-2.5 text-[12px] font-semibold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--ink)]">Show on map</button>}

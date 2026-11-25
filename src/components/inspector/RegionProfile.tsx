@@ -20,6 +20,8 @@ interface RegionProfileProps {
   measure: MeasureSpec
   datasetId: string | null
   datasetName: string
+  /** The dataset's description; a boundary note there qualifies "change since". */
+  datasetNote?: string
   manifest: DatasetManifestEntry[]
   currentTab: AppTab
   comparison: string[]
@@ -81,6 +83,7 @@ export default function RegionProfile({
   measure,
   datasetId,
   datasetName,
+  datasetNote,
   manifest,
   currentTab,
   comparison,
@@ -154,7 +157,10 @@ export default function RegionProfile({
                 </Row>
               )}
               {row.previous ? (
-                <Row label={`Change since ${row.previous.year}`}>
+                <Row
+                  label={`Change since ${row.previous.year}`}
+                  hint={/boundar/i.test(datasetNote ?? '') ? 'Boundaries can differ between observations; see the dataset note' : undefined}
+                >
                   {formatValue(row.value - row.previous.value, measure, 'delta', { domain })}
                   {measure.kind !== 'percent' && row.previous.value !== 0 && (
                     <span className="ml-1.5 font-normal text-[var(--ink-2)]">{formatRelativeChange(row.value / row.previous.value - 1)}</span>
