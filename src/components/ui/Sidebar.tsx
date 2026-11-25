@@ -191,6 +191,7 @@ export default function Sidebar({
   const selected = useSelectedRegion()
   const {
     manifest,
+    year,
     metric,
     metrics,
     seriesData,
@@ -202,6 +203,7 @@ export default function Sidebar({
     clearComparisonRegions,
   } = useAppStore(useShallow((s) => ({
     manifest: s.datasetManifest,
+    year: s.currentYear,
     metric: s.selectedMetric,
     metrics: s.availableMetrics,
     seriesData: s.seriesData,
@@ -395,6 +397,7 @@ export default function Sidebar({
               <DatasetSummary
                 manifest={manifest}
                 active={active}
+                year={year}
                 measure={measure}
                 currentTab={currentTab}
                 metric={metric}

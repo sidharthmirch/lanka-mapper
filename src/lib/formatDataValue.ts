@@ -8,10 +8,9 @@
  * source's published decimals and the range of the series on screen, so the
  * same value never renders four different ways.
  *
- * The legacy unit-string helpers below (`normalizeUnitLabel`,
- * `getUnitScaleKind`, `isAdditiveMeasure`, `formatMetricValue`) stay exported:
- * the data layer uses them to canonicalize units, and `measureFromUnit` uses
- * them to derive a MeasureSpec when the manifest does not carry one yet.
+ * The data layer resolves a MeasureSpec for every dataset (src/lib/measure.ts).
+ * The small unit-string parser below is only the fallback `measureFromUnit`
+ * uses when an entry arrives without one.
  */
 
 import type { DatasetManifestEntry, MeasureKind, MeasureSpec } from '@/types'
@@ -64,7 +63,7 @@ const NON_ADDITIVE_RE = /%|percent|\bper\b|\brate\b|\bratio\b|\bindex\b|\baverag
  * district percentages to 340%). Callers should lead with an average instead.
  * Unitless values default to additive.
  */
-export function isAdditiveUnit(unit: string | null | undefined): boolean {
+function isAdditiveUnit(unit: string | null | undefined): boolean {
   if (!isDisplayableUnit(unit)) return true
   return !NON_ADDITIVE_RE.test(unit!.trim())
 }
@@ -92,7 +91,7 @@ const MILLION_RE = /\b(?:mn|millions?)\.?\b/i
 const THOUSAND_RE = /(?:['’`]\s*0{3}|\bthousand(?:s)?\.?\b)/i
 const SCALE_TOKEN_RE = /(?:\b(?:bn|billions?|mn|millions?|thousand(?:s)?)\.?\b|['’`]\s*0{3})/gi
 
-export function getUnitScaleKind(unit: string): UnitScaleKind {
+function getUnitScaleKind(unit: string): UnitScaleKind {
   const t = unit.trim()
   const lower = t.toLowerCase()
 
@@ -101,59 +100,6 @@ export function getUnitScaleKind(unit: string): UnitScaleKind {
   if (MILLION_RE.test(t)) return 'million'
   if (THOUSAND_RE.test(t)) return 'thousand'
   return 'generic'
-}
-
-/** Upstream `scale` strings that carry no real unit and should display bare. */
-const PLACEHOLDER_UNIT_RE =
-  /^(?:unit|units|number|numbers|none|null|value|values|n\.?\s*a\.?|tbd|unknown|unspecified|-|—|--)$/i
-
-/** Messy upstream scale strings → our canonical display vocabulary (non-magnitude units). */
-const KNOWN_UNIT_MAP: Record<string, string> = {
-  'metric tonne': 'tonnes',
-  'metric tonnes': 'tonnes',
-  tonne: 'tonnes',
-  tonnes: 'tonnes',
-  ton: 'tonnes',
-  kilometres: 'km',
-  kilometers: 'km',
-  km: 'km',
-  'giga watt hours': 'GWh',
-  gwh: 'GWh',
-  'mega watt': 'MW',
-  megawatt: 'MW',
-  mw: 'MW',
-  kwh: 'kWh',
-  teus: 'TEUs',
-  'ton kilometres': 'ton-km',
-  'ton kilometers': 'ton-km',
-  'sq. km.': 'sq km',
-  'sq km': 'sq km',
-  'sq.km.': 'sq km',
-  'index value': 'index',
-  'index points': 'index',
-  'index point': 'index',
-}
-
-/**
- * Canonicalize the inconsistent upstream `scale` strings (e.g. nuuuwan/CBSL:
- * "Million", "Millions", "Mn.", "Rs. million", "' 000", "Thousands", "Unit",
- * "Number", "Percentage") into the small, consistent vocabulary the formatter
- * understands. Placeholders collapse to '' (rendered with no unit); magnitudes
- * fold into "Mn"/"Bn"/"'000" (currency-aware → "Rs. Mn"); recognized measures
- * map to short forms ("Metric Tonne" → "tonnes"). Unknown-but-real units pass
- * through whitespace-normalized so we never invent or drop information.
- */
-export function normalizeUnitLabel(raw: string | null | undefined): string {
-  if (raw == null) return ''
-  const t = raw.trim().replace(/\s+/g, ' ')
-  if (t === '' || PLACEHOLDER_UNIT_RE.test(t)) return ''
-  const lower = t.toLowerCase()
-  if (t === '%' || lower === 'percent' || lower === 'percentage') return '%'
-  const currency = /(?:\b(?:us|usd)\b|us\$)/i.test(t) ? 'US$' : /\b(?:rs|lkr)\b/i.test(t) ? 'Rs.' : ''
-  if (/\b(?:bn|billion)\b\.?/i.test(t)) return currency ? `${currency} Bn` : 'Bn'
-  if (/\b(?:mn|millions?)\b\.?/i.test(t)) return currency ? `${currency} Mn` : 'Mn'
-  if (/['’`]\s*0{3}|\bthousands?\b/i.test(t)) return "'000"
-  return KNOWN_UNIT_MAP[lower] ?? t
 }
 
 /** Currency tokens we render as a leading symbol (Rs 5.8B), never a trailing label. */

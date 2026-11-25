@@ -6,12 +6,15 @@ import type { AppTab, DatasetManifestEntry, MeasureSpec } from '@/types'
 import { sourceFullLabel, sourceShortLabel } from '@/lib/sourceLabels'
 import { measureUnitLabel } from '@/lib/formatDataValue'
 import { formatDataTime, parseDataTime } from '@/lib/freshness'
+import { getParseDiagnostics } from '@/services/dataService'
 
 const MAX_OPTIONS = 180
 
 interface DatasetSummaryProps {
   manifest: DatasetManifestEntry[]
   active: DatasetManifestEntry | null
+  /** Year on screen, to report which upstream rows were left out of it. */
+  year: number
   measure: MeasureSpec
   currentTab: AppTab
   metric: string | null
@@ -52,6 +55,7 @@ function compatibleWith(tab: AppTab, d: DatasetManifestEntry): boolean {
 export default function DatasetSummary({
   manifest,
   active,
+  year,
   measure,
   currentTab,
   metric,
@@ -70,6 +74,8 @@ export default function DatasetSummary({
   const compatibleCount = manifest.filter((d) => compatibleWith(currentTab, d)).length
   const pickerLabel = currentTab === 'map' ? 'Map-compatible datasets' : currentTab === 'plots' ? 'Datasets with a time series' : 'All datasets'
 
+  // Rows the data layer left out of this year's regions (totals, unknown labels).
+  const diagnostics = active ? getParseDiagnostics()[`${active.path}@${year}`] : undefined
   const latest = parseDataTime(active?.latestObservation)
   const fetched = parseDataTime(active?.fetchedAt)
   const unit = measureUnitLabel(measure, 'table')
@@ -171,6 +177,17 @@ export default function DatasetSummary({
               {latest ? <>Latest observation <span className="num">{formatDataTime(latest, false)}</span></> : null}
               {latest && fetched ? ' · ' : null}
               {fetched ? <>fetched <span className="num">{formatDataTime(fetched, false)}</span></> : null}
+            </p>
+          )}
+          {diagnostics && (diagnostics.totals.length > 0 || diagnostics.dropped.length > 0) && (
+            <p
+              className="text-[var(--ink-3)]"
+              title={[...diagnostics.totals.map((t) => `total: ${t}`), ...diagnostics.dropped.map((d) => `unrecognised: ${d}`)].join('; ')}
+            >
+              {[
+                diagnostics.totals.length ? `${diagnostics.totals.length} total row${diagnostics.totals.length === 1 ? '' : 's'} excluded` : null,
+                diagnostics.dropped.length ? `${diagnostics.dropped.length} unrecognised label${diagnostics.dropped.length === 1 ? '' : 's'} left out` : null,
+              ].filter(Boolean).join(' · ')} in <span className="num">{year}</span>.
             </p>
           )}
           <button

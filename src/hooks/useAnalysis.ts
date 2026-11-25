@@ -12,11 +12,26 @@ export function useActiveDataset(): DatasetManifestEntry | null {
   return useMemo(() => manifest.find((d) => d.id === id) ?? null, [manifest, id])
 }
 
-/** The MeasureSpec every view formats the active dataset + metric with. */
+/**
+ * The MeasureSpec every view formats the active dataset + metric with.
+ * Re-resolved whenever a payload lands: for LDFLK tables the data layer learns
+ * `sourceDecimals` only after the table loads and writes it onto the manifest
+ * entry in place, so a spec memoized at selection time would miss it.
+ */
 export function useActiveMeasure(): MeasureSpec {
   const dataset = useActiveDataset()
-  const { metric, unit } = useAppStore(useShallow((s) => ({ metric: s.selectedMetric, unit: s.currentDatasetUnit })))
-  return useMemo(() => resolveMeasure(dataset, metric, unit), [dataset, metric, unit])
+  // A boolean, not `data` itself, so playback frames do not re-render every consumer.
+  const { metric, unit, tableData, loaded } = useAppStore(useShallow((s) => ({
+    metric: s.selectedMetric,
+    unit: s.currentDatasetUnit,
+    tableData: s.tableData,
+    loaded: s.data !== null,
+  })))
+  return useMemo(
+    () => ({ ...resolveMeasure(dataset, metric, unit) }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- payload identity is the re-resolve signal
+    [dataset, metric, unit, tableData, loaded],
+  )
 }
 
 /** Ranks, shares, means and previous observations for the regions on screen. */

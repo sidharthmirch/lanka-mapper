@@ -6,8 +6,9 @@ import { resolveMeasure } from '@/lib/formatDataValue'
 import type { DatasetManifestEntry, MeasureSpec } from '@/types'
 
 /** The curated district indicators (public/data/local) shown in a region profile. */
-export const DISTRICT_INDICATORS: ReadonlyArray<{ id: string; label: string }> = [
+export const DISTRICT_INDICATORS: ReadonlyArray<{ id: string; label: string; metric?: string }> = [
   { id: 'population-by-district-census', label: 'Population' },
+  { id: 'population-change-by-district-2012-2024', label: 'Population change since 2012', metric: 'Change %' },
   { id: 'poverty-by-district', label: 'Poverty headcount' },
   { id: 'unemployment-by-district', label: 'Unemployment' },
   { id: 'labour-force-participation-by-district', label: 'Labour force participation' },
@@ -41,10 +42,11 @@ export interface DistrictIndicator {
 const snapshots = new Map<string, Promise<IndicatorSnapshot | null>>()
 
 /** Latest year's district values, via the data service's own local-dataset fetch. */
-function loadSnapshot(entry: DatasetManifestEntry, label: string): Promise<IndicatorSnapshot | null> {
+function loadSnapshot(entry: DatasetManifestEntry, label: string, metricName?: string): Promise<IndicatorSnapshot | null> {
   const cached = snapshots.get(entry.id)
   if (cached) return cached
-  const promise = fetchDatasetSeries(entry.id, entry.defaultMetric)
+  const metric = metricName && entry.metrics.includes(metricName) ? metricName : entry.defaultMetric
+  const promise = fetchDatasetSeries(entry.id, metric)
     .then((series) => {
       let year = -Infinity
       for (const point of series) {
@@ -60,7 +62,7 @@ function loadSnapshot(entry: DatasetManifestEntry, label: string): Promise<Indic
       return {
         entry,
         label,
-        measure: resolveMeasure(entry, entry.defaultMetric),
+        measure: resolveMeasure(entry, metric),
         year,
         values,
         domain: Array.from(values.values()),
@@ -85,9 +87,9 @@ export function useDistrictIndicators(
     if (manifest.length === 0) return undefined
     let cancelled = false
     const entries = DISTRICT_INDICATORS
-      .map(({ id, label }) => ({ entry: manifest.find((d) => d.id === id), label }))
-      .filter((x): x is { entry: DatasetManifestEntry; label: string } => Boolean(x.entry))
-    void Promise.all(entries.map(({ entry, label }) => loadSnapshot(entry, label))).then((results) => {
+      .map(({ id, label, metric }) => ({ entry: manifest.find((d) => d.id === id), label, metric }))
+      .filter((x): x is { entry: DatasetManifestEntry; label: string; metric: string | undefined } => Boolean(x.entry))
+    void Promise.all(entries.map(({ entry, label, metric }) => loadSnapshot(entry, label, metric))).then((results) => {
       if (!cancelled) setLoaded(results.filter((r): r is IndicatorSnapshot => r !== null))
     })
     return () => {

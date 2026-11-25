@@ -9,7 +9,6 @@ import {
   measureFromUnit,
   measureUnitLabel,
   niceTicks,
-  normalizeUnitLabel,
   resolveMeasure,
   type FormatContext,
   type FormatOptions,
@@ -130,23 +129,6 @@ describe('isAdditiveMeasure', () => {
     ['', 'Population by District', true],
   ])('%s / %s → %s', (unit, label, expected) => {
     expect(isAdditiveMeasure(unit, label)).toBe(expected)
-  })
-})
-
-describe('normalizeUnitLabel canonicalizes upstream scale strings', () => {
-  it.each<[string | null | undefined, string]>([
-    ['Number', ''],
-    [null, ''],
-    ['Millions', 'Mn'],
-    ['Rs. million', 'Rs. Mn'],
-    ['US Million', 'US$ Mn'],
-    ['bn', 'Bn'],
-    ['Thousands', "'000"],
-    ['Percentage', '%'],
-    ['Metric Tonne', 'tonnes'],
-    ['TEUs', 'TEUs'],
-  ])('%s → %s', (raw, expected) => {
-    expect(normalizeUnitLabel(raw)).toBe(expected)
   })
 })
 
