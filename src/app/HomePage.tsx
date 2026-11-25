@@ -329,7 +329,7 @@ export default function HomePage() {
     })
   }, [mapModel, mapMeasure, shownTitle])
   const subtitle = useMemo(() => {
-    const shownAs = currentTab === 'map' || (currentTab === 'plots' && displayed.option) ? shownAsSuffix(displayed.option) : null
+    const shownAs = currentTab === 'map' || ((currentTab === 'plots' || currentTab === 'table') && displayed.option) ? shownAsSuffix(displayed.option) : null
     if (shownAs) return shownAs
     if (!activeDataset || currentTab === 'sources') return null
     const unit = measureUnitLabel(currentTab === 'table' ? measure : mapMeasure, 'table')

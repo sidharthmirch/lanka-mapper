@@ -301,8 +301,8 @@ export default function Sidebar({
   const rawMeasure = useActiveMeasure()
   const rawModel = useRegionModel()
   const displayed = useDisplayedValues()
-  // Map and Plots read the displayed values (rates when normalised); the Table stays on published values.
-  const showsDisplayed = currentTab === 'map' || currentTab === 'plots'
+  // Map, Plots and Table read the displayed values (rates when normalised), so every tab ranks alike.
+  const showsDisplayed = currentTab !== 'sources'
   const model = showsDisplayed ? displayed.model : rawModel
   const measure = showsDisplayed ? displayed.measure : rawMeasure
   const selected = useSelectedRegion()
