@@ -240,6 +240,11 @@ const MAP_EDGE_PX = 20
  * legend above (only on narrow canvases, where it would reach the coast) and
  * the timeline card below.
  */
+function topInset(rects: Array<DOMRect | null>, box: DOMRect): { top?: number } {
+  const bottoms = rects.filter((r): r is DOMRect => r !== null).map((r) => r.bottom - box.top - MAP_EDGE_PX + 4)
+  return bottoms.length ? { top: Math.max(0, ...bottoms) } : {}
+}
+
 function measureOverlays(container: HTMLElement): MapSafeViewport['measured'] {
   const canvas = container.closest<HTMLElement>('#main-content')
   if (!canvas) return undefined
@@ -257,7 +262,9 @@ function measureOverlays(container: HTMLElement): MapSafeViewport['measured'] {
   return {
     ...(rankings ? { rankings: Math.max(0, rankings.right - box.left - MAP_EDGE_PX + OVERLAY_GAP) } : {}),
     right: selection ? Math.max(0, box.right - selection.left - MAP_EDGE_PX + OVERLAY_GAP) : 0,
-    ...(legend && box.width < 900 ? { top: Math.max(0, legend.bottom - box.top - MAP_EDGE_PX + 4) } : {}),
+    // Above the island: the legend on narrow canvases, and on handsets the
+    // selection readout too (there it stacks over the sea, not beside it).
+    ...topInset([legend && box.width < 900 ? legend : null, selection && box.width < 768 ? selection : null], box),
     ...(timeline ? { timeline: Math.max(0, box.bottom - timeline.top - MAP_EDGE_PX + OVERLAY_GAP) } : {}),
   }
 }
