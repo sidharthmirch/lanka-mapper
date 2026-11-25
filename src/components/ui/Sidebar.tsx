@@ -84,8 +84,9 @@ const plotYearRangeSliderSx = {
     transform: 'translateX(-50%)',
     '@media (pointer: coarse)': { top: '52px' },
   },
-  '& .MuiSlider-markLabel:first-of-type:not(:last-of-type)': { transform: 'translateX(0)' },
-  '& .MuiSlider-markLabel:last-of-type:not(:first-of-type)': { transform: 'translateX(-100%)' },
+  // MUI interleaves mark and label spans, so :first-of-type never matched;
+  // pin the end labels inside the rail by index instead.
+  '& .MuiSlider-markLabel[data-index="0"]': { transform: 'translateX(0)' },
 } as const
 
 function LayerRow({ swatch, label, hint, checked, onChange }: {
@@ -446,7 +447,10 @@ export default function Sidebar({
                     getAriaLabel={(i) => (i === 0 ? 'First plotted year' : 'Last plotted year')}
                     valueLabelDisplay="auto"
                     size="small"
-                    sx={plotYearRangeSliderSx}
+                    sx={{
+                      ...plotYearRangeSliderSx,
+                      [`& .MuiSlider-markLabel[data-index="${sortedYears.length - 1}"]`]: { transform: 'translateX(-100%)' },
+                    }}
                   />
                 </section>
               )}

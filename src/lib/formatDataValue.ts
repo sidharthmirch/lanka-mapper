@@ -407,7 +407,7 @@ function formatCompact(base: number, measure: MeasureSpec, context: FormatContex
   if (!step) {
     // Below a thousand: the measure's own precision.
     const decimals = Math.min(2, resolveDecimals(measure, { domain: options.domain, value: base / measure.scale }))
-    return groupNumber(base, decimals, useGrouping, context === 'legend' ? decimals : 0)
+    return groupNumber(base, decimals, useGrouping)
   }
   const scaled = base / step[0]
   const s = Math.abs(scaled)

@@ -96,7 +96,7 @@ export function useDistrictIndicators(
   }, [manifest])
 
   if (!district || !loaded) return { indicators: [], loading: Boolean(district) && !loaded }
-  const key = district.toLowerCase()
+  const key = normalizeDistrict(district).toLowerCase()
   const indicators = loaded.map((snap): DistrictIndicator => {
     const value = snap.values.get(key) ?? null
     let rank: number | null = null

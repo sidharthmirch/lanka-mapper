@@ -48,7 +48,7 @@ export default function MapColorLegend({
     >
       <Box className="mb-1.5 flex items-baseline justify-between gap-3">
         <span className="term-label">Scale</span>
-        {caption ? <span className="unit max-w-[18ch] overflow-hidden text-ellipsis" title={caption}>{caption}</span> : null}
+        {caption ? <span className="unit max-w-[22ch] whitespace-normal text-right leading-snug">{caption}</span> : null}
       </Box>
       <Box className="mb-1.5 h-2.5 w-full rounded-[3px] border border-[var(--border)]" style={{ background: REGION_SHADING_GRADIENT_CSS }} />
       <Box className="num flex justify-between gap-3 text-[12px] leading-snug text-[var(--ink)]">

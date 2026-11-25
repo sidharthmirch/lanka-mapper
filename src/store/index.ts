@@ -342,9 +342,11 @@ export const useAppStore = create<AppState>()(
           }
           const { currentDatasetLevel, seriesData, plotSeriesSelection } = get()
           const province = canonicalProvinceName(name)
+          // Canonical spelling, so "Monaragala" from a link finds "Moneragala".
+          const district = normalizeDistrict(name)
           const next = currentDatasetLevel === 'province' || (province && currentDatasetLevel !== 'district')
-            ? { selectedProvince: province ?? provinceOfDistrict(name) ?? name, selectedDistrict: null }
-            : { selectedDistrict: name, selectedProvince: null }
+            ? { selectedProvince: province ?? provinceOfDistrict(district) ?? name, selectedDistrict: null }
+            : { selectedDistrict: district, selectedProvince: null }
           const key = findSeriesKey(seriesData, next.selectedProvince ?? next.selectedDistrict)
           set({ ...next, plotSeriesSelection: withRegionInPlot(plotSeriesSelection, key) })
         },
@@ -387,11 +389,13 @@ export const useAppStore = create<AppState>()(
           if (url.year !== undefined) next.currentYear = url.year
           if (url.metric) next.selectedMetric = url.metric
           else if (url.dataset) next.selectedMetric = null
+          // A link names its tab only when it is not the map.
           if (url.tab) next.currentTab = url.tab
+          else if (url.dataset) next.currentTab = 'map'
           if (url.region !== undefined) {
             const province = url.region ? canonicalProvinceName(url.region) : null
             next.selectedProvince = province
-            next.selectedDistrict = province ? null : url.region || null
+            next.selectedDistrict = province ? null : url.region ? normalizeDistrict(url.region) : null
           }
           set(next)
         },
