@@ -2,14 +2,14 @@
   {
     "id": "population-by-district-census",
     "name": "Population by District (Census)",
-    "description": "Total population by district across census years 1871–2012, in the district boundaries of each census. The former Chilaw district (1891–1953) is counted in Puttalam, which absorbed it; Gampaha (1981+), Mullaitivu, Kilinochchi, Ampara, Polonnaruwa and Moneragala appear from the census after they were created. 2001 figures for northern and eastern districts are DCS estimates, and 2012 figures are the preliminary census count. Published in thousands to two decimals (to the nearest 10 persons).",
+    "description": "Enumerated population by district for every census, 1871–2024, each year in that census's district boundaries. Sources by year: 1871–1981 from the DCS historical census table on data.gov.lk (published in thousands; 1981 to the nearest 100, earlier years to the nearest 10); 2001 from the 2001 census report's district counts; 2012 and 2024 from the Census 2024 Final Report (Table 3.3), whose 2012 column is the final count that replaced the preliminary figures. Gaps are real: the former Chilaw district (1891–1953) is counted in Puttalam, which absorbed it; Gampaha, Mullaitivu, Kilinochchi, Ampara, Polonnaruwa and Moneragala appear from their first census as districts (Kilinochchi, created 1984, is inside Jaffna in 1981); the 2001 census was not taken in Jaffna, Mannar, Vavuniya, Mullaitivu, Kilinochchi, Batticaloa and Trincomalee, so those districts have no 2001 value (the national 2001 total of 18,797,257 includes DCS estimates for them; the 18 enumerated districts sum to 16,929,689).",
     "secondarySource": "Dept. of Census & Statistics",
     "level": "district",
     "metrics": [
       "Value"
     ],
-    "citation": "Department of Census and Statistics, Sri Lanka (via data.gov.lk)",
-    "citationUrl": "https://data.gov.lk/dataset/population-district-census-years",
+    "citation": "Department of Census and Statistics, Sri Lanka. 1871–1981: data.gov.lk (DCS) \"Population by district in census years\"; 2001: DCS Census 2001, Population by district, 5 year age groups and sex (via nuuuwan/lk_census_2001); 2012, 2024: DCS Census 2024 Final Report, Table 3.3 (via nuuuwan/lk_census_2024)",
+    "citationUrl": "https://github.com/nuuuwan/lk_census_2024/tree/19d83f177252f9b256b125e30130b5bb5f733480/data/final-report-tables/chapter-3/3.3-Population-and-Average-Annual-Growth-Rate-by-District-Census-Years-1981-2024",
     "tags": [
       "local",
       "census",
@@ -41,13 +41,14 @@
       1971,
       1981,
       2001,
-      2012
+      2012,
+      2024
     ],
     "defaultMetric": "Value",
     "hasGeo": true,
     "hasTime": true,
-    "latestObservation": "2012",
-    "fetchedAt": "2026-11-25T04:41:17.207Z"
+    "latestObservation": "2024",
+    "fetchedAt": "2026-11-25T04:57:32.822Z"
   },
   {
     "id": "literacy-rate-by-district",
@@ -84,7 +85,7 @@
     "hasGeo": true,
     "hasTime": false,
     "latestObservation": "2012",
-    "fetchedAt": "2026-11-25T04:41:17.207Z"
+    "fetchedAt": "2026-11-25T04:57:32.822Z"
   },
   {
     "id": "province-gdp-by-sector",
@@ -130,7 +131,7 @@
     "hasGeo": true,
     "hasTime": true,
     "latestObservation": "2011",
-    "fetchedAt": "2026-11-25T04:41:17.207Z"
+    "fetchedAt": "2026-11-25T04:57:32.822Z"
   },
   {
     "id": "crime-by-district",
@@ -191,7 +192,7 @@
     "hasGeo": true,
     "hasTime": true,
     "latestObservation": "2012",
-    "fetchedAt": "2026-11-25T04:41:17.207Z"
+    "fetchedAt": "2026-11-25T04:57:32.822Z"
   },
   {
     "id": "road-accidents-by-district",
@@ -233,7 +234,7 @@
     "hasGeo": true,
     "hasTime": true,
     "latestObservation": "2012",
-    "fetchedAt": "2026-11-25T04:41:17.207Z"
+    "fetchedAt": "2026-11-25T04:57:32.822Z"
   },
   {
     "id": "unemployment-by-district",
@@ -275,7 +276,7 @@
     "hasGeo": true,
     "hasTime": true,
     "latestObservation": "2014",
-    "fetchedAt": "2026-11-25T04:41:17.207Z"
+    "fetchedAt": "2026-11-25T04:57:32.822Z"
   },
   {
     "id": "labour-force-participation-by-district",
@@ -339,7 +340,7 @@
     "hasGeo": true,
     "hasTime": true,
     "latestObservation": "2014",
-    "fetchedAt": "2026-11-25T04:41:17.207Z"
+    "fetchedAt": "2026-11-25T04:57:32.822Z"
   },
   {
     "id": "household-expenditure-by-district",
@@ -423,7 +424,7 @@
     "hasGeo": true,
     "hasTime": false,
     "latestObservation": "2013",
-    "fetchedAt": "2026-11-25T04:41:17.207Z"
+    "fetchedAt": "2026-11-25T04:57:32.822Z"
   },
   {
     "id": "poverty-by-district",
@@ -495,48 +496,7 @@
     "hasGeo": true,
     "hasTime": true,
     "latestObservation": "2019",
-    "fetchedAt": "2026-11-25T04:41:17.207Z"
-  },
-  {
-    "id": "population-by-district-census-2024",
-    "name": "Population by District (Census 1981–2024)",
-    "description": "Enumerated population by district from the Census of Population and Housing 2024 final report, with the 1981, 2001 and 2012 counts DCS republishes alongside it. The 2001 census was not taken in the Northern and Eastern provinces (except Ampara); those districts have no 2001 value.",
-    "secondarySource": "Dept. of Census & Statistics — Census 2024",
-    "level": "district",
-    "metrics": [
-      "Value"
-    ],
-    "citation": "Department of Census and Statistics, Census of Population and Housing 2024 — Final Report, Table 3.3 (structured by nuuuwan/lk_census_2024)",
-    "citationUrl": "https://github.com/nuuuwan/lk_census_2024/tree/19d83f177252f9b256b125e30130b5bb5f733480/data/final-report-tables/chapter-3/3.3-Population-and-Average-Annual-Growth-Rate-by-District-Census-Years-1981-2024",
-    "tags": [
-      "local",
-      "census",
-      "population",
-      "district",
-      "2024"
-    ],
-    "source": "local",
-    "unit": "persons",
-    "measure": {
-      "kind": "count",
-      "unit": "persons",
-      "scale": 1,
-      "additive": true,
-      "annualRollup": "last",
-      "sourceDecimals": 0
-    },
-    "path": "local:population-by-district-census-2024",
-    "years": [
-      1981,
-      2001,
-      2012,
-      2024
-    ],
-    "defaultMetric": "Value",
-    "hasGeo": true,
-    "hasTime": true,
-    "latestObservation": "2024",
-    "fetchedAt": "2026-11-25T04:41:17.207Z"
+    "fetchedAt": "2026-11-25T04:57:32.822Z"
   },
   {
     "id": "population-change-by-district-2012-2024",
@@ -608,6 +568,6 @@
     "hasGeo": true,
     "hasTime": false,
     "latestObservation": "2024",
-    "fetchedAt": "2026-11-25T04:41:17.207Z"
+    "fetchedAt": "2026-11-25T04:57:32.822Z"
   }
 ]

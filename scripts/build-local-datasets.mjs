@@ -332,23 +332,116 @@ function legacyUnit(measure) {
 
 const datasets = []
 
-// 1) Population by District, census years 1871-2012 (values are in thousands).
+// ---- Census sources --------------------------------------------------------
+//
+// Census of Population and Housing 2024, DCS Final Report Table 3.3
+// ("Population and Average Annual Growth Rate by District, Census Years
+// 1981–2024"), as structured by nuuuwan/lk_census_2024 (MIT). Pinned to a
+// commit so the build is reproducible. `data.json` has exact integers but
+// writes the report's "-" (2001: no census in the North and East) as 0, so
+// the raw table is read alongside it and those cells stay unpublished.
+const CENSUS_2024_COMMIT = '19d83f177252f9b256b125e30130b5bb5f733480'
+const CENSUS_2024_TABLE = 'data/final-report-tables/chapter-3/3.3-Population-and-Average-Annual-Growth-Rate-by-District-Census-Years-1981-2024'
+const censusUrl = (file) => `https://raw.githubusercontent.com/nuuuwan/lk_census_2024/${CENSUS_2024_COMMIT}/${CENSUS_2024_TABLE}/${file}`
+const CENSUS_2024_CITATION = 'Department of Census and Statistics, Census of Population and Housing 2024 — Final Report, Table 3.3 (structured by nuuuwan/lk_census_2024)'
+const CENSUS_2024_URL = `https://github.com/nuuuwan/lk_census_2024/tree/${CENSUS_2024_COMMIT}/${CENSUS_2024_TABLE}`
+// Published national totals (Table 3.3 "Sri Lanka" row) the districts must sum to.
+const CENSUS_TOTALS = { 2012: 20359439, 2024: 21781800 }
+
+let censusTablePromise = null
+function loadCensusTable() {
+  censusTablePromise ||= (async () => {
+    const [data, raw] = await Promise.all([fetchJson(censusUrl('data.json')), fetchJson(censusUrl('raw_data.json'))])
+    // Raw rows spell some names differently ("Moneragala" vs "Monaragala") and
+    // one merges two cells ("Polonnaruwa      253,411"); match on the district.
+    const rawByName = new Map(raw.map((row) => [canonicalDistrict(String(row[0]).replace(/\s{2,}.*$/, '')), row]))
+    const rows = {}
+    for (const entry of data) {
+      if (entry.region_ent_type !== 'district') continue
+      const district = placeRow(entry.region_name, 'district', 'census-2024')
+      if (!district) continue
+      const rawRow = rawByName.get(district)
+      if (!rawRow) throw new Error(`census-2024: no raw row for ${entry.region_name}`)
+      const published = (year, col) => {
+        const v = entry.values[`population_${year}`]
+        // The raw report cell is "-" where data.json stores 0.
+        return rawRow[col] !== undefined && num(rawRow[col]) === null && v === 0 ? null : v
+      }
+      rows[district] = {
+        1981: published(1981, 1),
+        2001: published(2001, 2),
+        2012: published(2012, 3),
+        2024: published(2024, 4),
+        growth2012to2024: num(rawRow[8]),
+      }
+    }
+    for (const [year, total] of Object.entries(CENSUS_TOTALS)) {
+      const sum = Object.values(rows).reduce((acc, r) => acc + (r[year] ?? 0), 0)
+      if (sum !== total) throw new Error(`census-2024: ${year} districts sum to ${sum}, report total is ${total}`)
+    }
+    return rows
+  })()
+  return censusTablePromise
+}
+
+// Census 2001, DCS table "Population by district, 5 year age groups and sex"
+// (the 2001 census report's own district counts), as structured by
+// nuuuwan/lk_census_2001 (MIT), pinned. Only the 18 enumerated districts.
+const CENSUS_2001_COMMIT = '887875ec031e6c55539b5e48b7397f996e7af5c5'
+const CENSUS_2001_URL = `https://raw.githubusercontent.com/nuuuwan/lk_census_2001/${CENSUS_2001_COMMIT}/data/district-age-distribution/data.tsv`
+const CENSUS_2001_SOURCE = 'https://www.statistics.gov.lk/Resource/en/Population/PopHouStat/PDF/Population/p9p4Populationbydistrict5yearagegroupsandsex.pdf'
+const CENSUS_2001_ENUMERATED_TOTAL = 16929689
+
+async function loadCensus2001() {
+  const lines = (await fetchText(CENSUS_2001_URL)).split(/\r?\n/).filter((l) => l.trim())
+  const header = lines[0].split('\t')
+  const nameCol = header.indexOf('region_name')
+  const totalCol = header.indexOf('total')
+  const rows = {}
+  let reportTotal = null
+  for (const line of lines.slice(1)) {
+    const cells = line.split('\t')
+    if (/^district-total$/i.test(cells[nameCol])) { reportTotal = num(cells[totalCol]); continue }
+    const district = placeRow(cells[nameCol], 'district', 'census-2001')
+    if (district) rows[district] = num(cells[totalCol])
+  }
+  const sum = Object.values(rows).reduce((a, b) => a + b, 0)
+  if (Object.keys(rows).length !== 18 || sum !== CENSUS_2001_ENUMERATED_TOTAL || reportTotal !== CENSUS_2001_ENUMERATED_TOTAL) {
+    throw new Error(`census-2001: expected 18 enumerated districts summing to ${CENSUS_2001_ENUMERATED_TOTAL}, got ${Object.keys(rows).length} summing to ${sum} (table total ${reportTotal})`)
+  }
+  return rows
+}
+
+// 1) Population by District, census years 1871–2024 — one canonical series.
+//    Each census year comes from its best published district counts:
+//      1871–1981  data.gov.lk historical census table (DCS), in thousands
+//      2001       2001 census report, enumerated districts only
+//      2012, 2024 Census 2024 Final Report, Table 3.3 (final counts)
+const POPULATION_YEAR_SOURCES = {
+  historical: 'data.gov.lk (DCS) "Population by district in census years"',
+  2001: 'DCS Census 2001, Population by district, 5 year age groups and sex (via nuuuwan/lk_census_2001)',
+  final: 'DCS Census 2024 Final Report, Table 3.3 (via nuuuwan/lk_census_2024)',
+}
 datasets.push({
   manifest: {
     id: 'population-by-district-census',
     name: 'Population by District (Census)',
     description:
-      'Total population by district across census years 1871–2012, in the district boundaries of each census. '
-      + 'The former Chilaw district (1891–1953) is counted in Puttalam, which absorbed it; Gampaha (1981+), '
-      + 'Mullaitivu, Kilinochchi, Ampara, Polonnaruwa and Moneragala appear from the census after they were created. '
-      + '2001 figures for northern and eastern districts are DCS estimates, and 2012 figures are the preliminary census count. '
-      + 'Published in thousands to two decimals (to the nearest 10 persons).',
+      'Enumerated population by district for every census, 1871–2024, each year in that census\'s district boundaries. '
+      + 'Sources by year: 1871–1981 from the DCS historical census table on data.gov.lk (published in thousands to one decimal, i.e. '
+      + 'to the nearest 100 persons); 2001 from the 2001 census report\'s district counts; '
+      + '2012 and 2024 from the Census 2024 Final Report (Table 3.3), whose 2012 column is the final count that replaced the '
+      + 'preliminary figures. Gaps are real: the former Chilaw district (1891–1953) is counted in Puttalam, which absorbed it; '
+      + 'Gampaha, Mullaitivu, Kilinochchi, Ampara, Polonnaruwa and Moneragala appear from their first census as districts '
+      + '(Kilinochchi, created 1984, is inside Jaffna in 1981); the 2001 census was not taken in Jaffna, Mannar, Vavuniya, '
+      + 'Mullaitivu, Kilinochchi, Batticaloa and Trincomalee, so those districts have no 2001 value (the national 2001 total '
+      + 'of 18,797,257 includes DCS estimates for them; the 18 enumerated districts sum to 16,929,689).',
     secondarySource: 'Dept. of Census & Statistics',
     level: 'district',
     metrics: ['Value'],
     measure: COUNT('persons', 'last'),
-    citation: 'Department of Census and Statistics, Sri Lanka (via data.gov.lk)',
-    citationUrl: 'https://data.gov.lk/dataset/population-district-census-years',
+    citation: `Department of Census and Statistics, Sri Lanka. 1871–1981: ${POPULATION_YEAR_SOURCES.historical}; 2001: ${POPULATION_YEAR_SOURCES[2001]}; 2012, 2024: ${POPULATION_YEAR_SOURCES.final}`,
+    citationUrl: CENSUS_2024_URL,
     tags: ['local', 'census', 'population', 'district'],
   },
   async parse() {
@@ -356,7 +449,14 @@ datasets.push({
     const lines = csv.split(/\r?\n/).filter((l) => l.trim())
     const header = splitCsvLine(lines[0])
     const years = header.slice(1).map((y) => y.trim()).filter((y) => /^\d{4}$/.test(y))
+    const historicalYears = years.filter((y) => Number(y) <= 1981)
     const valuesByLocation = {}
+    const add = (district, year, value) => {
+      valuesByLocation[district] ||= {}
+      const cur = valuesByLocation[district][year]?.Value ?? 0
+      valuesByLocation[district][year] = { Value: cur + value }
+    }
+    const legacy2001 = {}
     for (const line of lines.slice(1)) {
       const cols = splitCsvLine(line)
       // Chilaw (1891–1953) resolves to Puttalam and adds to it: same land, today's boundary.
@@ -365,10 +465,41 @@ datasets.push({
       years.forEach((year, i) => {
         const v = num(cols[i + 1])
         if (v === null || v <= 0) return // 0 marks "district did not exist"
-        valuesByLocation[district] ||= {}
-        const cur = valuesByLocation[district][year]?.Value ?? 0
-        valuesByLocation[district][year] = { Value: cur + Math.round(v * 1000) } // thousands -> persons
+        const persons = Math.round(v * 1000) // thousands -> persons
+        if (historicalYears.includes(year)) add(district, year, persons)
+        else if (year === '2001') legacy2001[district] = persons
       })
+    }
+
+    // 1981 and 2001 deliberately do NOT come from Table 3.3. Its 1981 and 2001
+    // columns are DCS re-tabulations for the 2024 report: lower than the
+    // censuses' own district counts in every district (1981 by 0.2–4.3%,
+    // 2001 by up to 0.5%), and its 1981 districts sum to 14,629,224 — 217,050
+    // short of the 14,846,274 national total printed in the same row. The
+    // report's footnote only says Jaffna/Kilinochchi are re-cut to current
+    // boundaries, which moves people between two districts but cannot change
+    // the sum. The historical table's 1981 counts do add up to the total.
+    // 1981: the district counts must add up to the 1981 census total
+    // (14,846,274) within the table's rounding to 100 persons.
+    const sum1981 = Object.values(valuesByLocation).reduce((a, b) => a + (b[1981]?.Value ?? 0), 0)
+    if (Math.abs(sum1981 - 14846274) > 25 * 50) throw new Error(`population: 1981 districts sum to ${sum1981}, census total is 14,846,274`)
+
+    // 2001: the census report's exact counts. data.gov.lk carries the same
+    // counts rounded to 100 (plus DCS estimates for the 7 districts not
+    // enumerated, which are not census counts and are left out).
+    const census2001 = await loadCensus2001()
+    for (const [district, persons] of Object.entries(census2001)) {
+      if (Math.abs((legacy2001[district] ?? NaN) - persons) > 50) {
+        throw new Error(`population: 2001 ${district} is ${persons} in the census report but ${legacy2001[district]} on data.gov.lk`)
+      }
+      add(district, '2001', persons)
+    }
+
+    // 2012 and 2024: final counts.
+    const finalCounts = await loadCensusTable()
+    for (const [district, row] of Object.entries(finalCounts)) {
+      add(district, '2012', row[2012])
+      add(district, '2024', row[2024])
     }
     return { level: 'district', metrics: ['Value'], valuesByLocation }
   },
@@ -722,86 +853,8 @@ datasets.push({
   },
 })
 
-// 10–11) Census of Population and Housing 2024, DCS Final Report Table 3.3
-//    ("Population and Average Annual Growth Rate by District, Census Years
-//    1981–2024"), as structured by nuuuwan/lk_census_2024 (MIT). Pinned to a
-//    commit so the build is reproducible. `data.json` has exact integers but
-//    writes the report's "-" (2001: no census in the North and East) as 0, so
-//    the raw table is read alongside it and those cells stay unpublished.
-const CENSUS_2024_COMMIT = '19d83f177252f9b256b125e30130b5bb5f733480'
-const CENSUS_2024_TABLE = 'data/final-report-tables/chapter-3/3.3-Population-and-Average-Annual-Growth-Rate-by-District-Census-Years-1981-2024'
-const censusUrl = (file) => `https://raw.githubusercontent.com/nuuuwan/lk_census_2024/${CENSUS_2024_COMMIT}/${CENSUS_2024_TABLE}/${file}`
-const CENSUS_2024_CITATION = 'Department of Census and Statistics, Census of Population and Housing 2024 — Final Report, Table 3.3 (structured by nuuuwan/lk_census_2024)'
-const CENSUS_2024_URL = `https://github.com/nuuuwan/lk_census_2024/tree/${CENSUS_2024_COMMIT}/${CENSUS_2024_TABLE}`
-// Published national totals (Table 3.3 "Sri Lanka" row) the districts must sum to.
-const CENSUS_TOTALS = { 2012: 20359439, 2024: 21781800 }
-
-let censusTablePromise = null
-function loadCensusTable() {
-  censusTablePromise ||= (async () => {
-    const [data, raw] = await Promise.all([fetchJson(censusUrl('data.json')), fetchJson(censusUrl('raw_data.json'))])
-    // Raw rows spell some names differently ("Moneragala" vs "Monaragala") and
-    // one merges two cells ("Polonnaruwa      253,411"); match on the district.
-    const rawByName = new Map(raw.map((row) => [canonicalDistrict(String(row[0]).replace(/\s{2,}.*$/, '')), row]))
-    const rows = {}
-    for (const entry of data) {
-      if (entry.region_ent_type !== 'district') continue
-      const district = placeRow(entry.region_name, 'district', 'census-2024')
-      if (!district) continue
-      const rawRow = rawByName.get(district)
-      if (!rawRow) throw new Error(`census-2024: no raw row for ${entry.region_name}`)
-      const published = (year, col) => {
-        const v = entry.values[`population_${year}`]
-        // The raw report cell is "-" where data.json stores 0.
-        return rawRow[col] !== undefined && num(rawRow[col]) === null && v === 0 ? null : v
-      }
-      rows[district] = {
-        1981: published(1981, 1),
-        2001: published(2001, 2),
-        2012: published(2012, 3),
-        2024: published(2024, 4),
-        growth2012to2024: num(rawRow[8]),
-      }
-    }
-    for (const [year, total] of Object.entries(CENSUS_TOTALS)) {
-      const sum = Object.values(rows).reduce((acc, r) => acc + (r[year] ?? 0), 0)
-      if (sum !== total) throw new Error(`census-2024: ${year} districts sum to ${sum}, report total is ${total}`)
-    }
-    return rows
-  })()
-  return censusTablePromise
-}
-
-datasets.push({
-  manifest: {
-    id: 'population-by-district-census-2024',
-    name: 'Population by District (Census 1981–2024)',
-    description:
-      'Enumerated population by district from the Census of Population and Housing 2024 final report, with the 1981, 2001 and 2012 '
-      + 'counts DCS republishes alongside it. The 2001 census was not taken in the Northern and Eastern provinces (except Ampara); '
-      + 'those districts have no 2001 value.',
-    secondarySource: 'Dept. of Census & Statistics — Census 2024',
-    level: 'district',
-    metrics: ['Value'],
-    measure: COUNT('persons', 'last'),
-    citation: CENSUS_2024_CITATION,
-    citationUrl: CENSUS_2024_URL,
-    tags: ['local', 'census', 'population', 'district', '2024'],
-  },
-  async parse() {
-    const table = await loadCensusTable()
-    const valuesByLocation = {}
-    for (const [district, row] of Object.entries(table)) {
-      for (const year of [1981, 2001, 2012, 2024]) {
-        if (row[year] === null || row[year] === undefined) continue
-        valuesByLocation[district] ||= {}
-        valuesByLocation[district][year] = { Value: row[year] }
-      }
-    }
-    return { level: 'district', metrics: ['Value'], valuesByLocation }
-  },
-})
-
+// 10) Population change 2012–2024, from the same Table 3.3 final counts as the
+//     canonical population series (validate-datasets checks they agree).
 datasets.push({
   manifest: {
     id: 'population-change-by-district-2012-2024',
@@ -905,3 +958,13 @@ if (failures > 0) {
 }
 fs.writeFileSync(path.join(OUT_DIR, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
 console.log(`\nwrote manifest with ${manifest.length} local dataset(s) -> public/data/local/manifest.json`)
+
+// Data files of datasets that are no longer built (merged or retired) would
+// otherwise linger and be served; remove them.
+const built = new Set(manifest.map((entry) => `${entry.id}.json`))
+for (const file of fs.readdirSync(OUT_DIR)) {
+  if (file.endsWith('.json') && file !== 'manifest.json' && !built.has(file)) {
+    fs.rmSync(path.join(OUT_DIR, file))
+    console.log(`removed stale ${file}`)
+  }
+}
