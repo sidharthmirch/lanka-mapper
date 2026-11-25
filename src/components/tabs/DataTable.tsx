@@ -152,7 +152,7 @@ export default function DataTable({
   const ariaSort = (key: SortKey): 'ascending' | 'descending' | 'none' => (sort.key === key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none')
 
   const sortHeader = (key: SortKey, label: string, align: 'left' | 'right' = 'right') => (
-    <th scope="col" aria-sort={ariaSort(key)} className={`border-b border-[var(--border-2)] px-3 py-2 ${align === 'right' ? 'text-right' : 'text-left'}`}>
+    <th scope="col" aria-sort={ariaSort(key)} className={`border-b border-[var(--border-2)] px-2 py-2 sm:px-3 ${align === 'right' ? 'text-right' : 'text-left'}`}>
       <button type="button" onClick={() => toggleSort(key)} className={`inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] ${align === 'right' ? 'flex-row-reverse' : ''}`}>
         <span>{label}</span>
         <span aria-hidden className="w-2 text-[11px] text-[var(--accent)]">{sort.key === key ? (sort.dir === 'asc' ? '▲' : '▼') : ''}</span>
@@ -287,11 +287,11 @@ export default function DataTable({
                   <tr>
                     {sortHeader('rank', 'Rank')}
                     {sortHeader('name', noun === 'province' ? 'Province' : 'District', 'left')}
-                    <th scope="col" aria-sort={ariaSort('rank')} className="border-b border-[var(--border-2)] px-3 py-2 text-right">
+                    <th scope="col" aria-sort={ariaSort('rank')} className="border-b border-[var(--border-2)] px-2 py-2 sm:px-3 text-right">
                       <span className="text-[12px] font-semibold text-[var(--ink-2)]">{year}</span>
-                      {unit && <span className="unit ml-1.5">{unit}</span>}
+                      {unit && !isMobile && <span className="unit ml-1.5">{unit}</span>}
                     </th>
-                    {total !== null && sortHeader('share', 'Share')}
+                    {total !== null && !isMobile && sortHeader('share', 'Share')}
                     {hasChange && !isMobile && sortHeader('change', changeHeader)}
                   </tr>
                 </thead>
@@ -310,7 +310,7 @@ export default function DataTable({
                         }`}
                         style={{ height: DESKTOP_ROW_HEIGHT }}
                       >
-                        <td className="num w-12 px-2 text-right text-[var(--ink-3)] sm:px-3">{row.rank}</td>
+                        <td className="num w-10 px-2 text-right text-[var(--ink-3)] sm:px-3">{row.rank}</td>
                         <td className="px-2 sm:px-3">
                           <button
                             type="button"
@@ -331,7 +331,7 @@ export default function DataTable({
                         <td className={`num px-2 text-right sm:px-3 ${isSelected ? 'font-bold text-[var(--accent)]' : 'text-[var(--ink)]'}`}>
                           {formatValue(row.value, measure, 'table', { domain: model.domain })}
                         </td>
-                        {total !== null && (
+                        {total !== null && !isMobile && (
                           <td className="num w-16 px-2 text-right text-[var(--ink-2)] sm:w-20 sm:px-3">{formatShare(row.share)}</td>
                         )}
                         {hasChange && !isMobile && (
@@ -356,13 +356,13 @@ export default function DataTable({
                 <tfoot className="sticky bottom-0 bg-[var(--surface-2)]">
                   <tr className="border-t border-[var(--border-2)]">
                     <td />
-                    <th scope="row" className="px-3 py-2 text-left text-[12.5px] font-semibold text-[var(--ink-2)]">
+                    <th scope="row" className="px-2 py-2 sm:px-3 text-left text-[12.5px] font-semibold text-[var(--ink-2)]">
                       {total !== null ? `Total, ${model.count} ${noun}s` : `Mean of ${noun}s (unweighted)`}
                     </th>
-                    <td className="num px-3 py-2 text-right font-semibold text-[var(--ink)]">
+                    <td className="num px-2 py-2 text-right font-semibold sm:px-3 text-[var(--ink)]">
                       {formatValue(total ?? model.mean, measure, 'table', { domain: model.domain, derived: total === null })}
                     </td>
-                    {total !== null && <td className="num px-3 py-2 text-right text-[var(--ink-2)]">{formatShare(1)}</td>}
+                    {total !== null && !isMobile && <td className="num px-3 py-2 text-right text-[var(--ink-2)]">{formatShare(1)}</td>}
                     {hasChange && !isMobile && <td />}
                   </tr>
                 </tfoot>
@@ -383,7 +383,7 @@ export default function DataTable({
               <thead className="sticky top-0 z-10 bg-[var(--surface-2)]">
                 <tr>
                   {tableData.columns.map((column, i) => (
-                    <th key={column} scope="col" className={`border-b border-[var(--border-2)] px-3 py-2 text-[12px] font-semibold text-[var(--ink-2)] ${rawColumnDomains[i] ? 'text-right' : 'text-left'}`}>
+                    <th key={column} scope="col" className={`border-b border-[var(--border-2)] px-2 py-2 sm:px-3 text-[12px] font-semibold text-[var(--ink-2)] ${rawColumnDomains[i] ? 'text-right' : 'text-left'}`}>
                       {column}
                     </th>
                   ))}
