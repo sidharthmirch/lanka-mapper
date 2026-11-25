@@ -19,3 +19,19 @@ describe('norm in the URL', () => {
     expect(readUrlState('?dataset=x&norm=per-7').norm).toBeUndefined()
   })
 })
+
+describe('lens in the URL', () => {
+  // One rule: a chosen lens round-trips on the Plots tab only; automatic (null) and unknown values never appear.
+  it.each<[string, string | null, 'plots' | 'map', string | undefined]>([
+    ['a chosen lens on Plots', 'heatmap', 'plots', 'heatmap'],
+    ['automatic is omitted', null, 'plots', undefined],
+    ['not written off the Plots tab', 'heatmap', 'map', undefined],
+  ])('%s', (_label, lens, tab, expected) => {
+    const search = buildUrlSearch({ ...slice, tab, norm: 'auto', lens: lens as never })
+    expect(readUrlState(search).lens).toBe(expected)
+  })
+
+  it('drops an unknown lens', () => {
+    expect(readUrlState('?dataset=x&tab=plots&lens=pie').lens).toBeUndefined()
+  })
+})

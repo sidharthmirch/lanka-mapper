@@ -4,10 +4,12 @@ import { useEffect } from 'react'
 import { useAppStore, type UrlAnalysisState } from '@/store'
 import type { AppTab } from '@/types'
 import { parseValueMode, type ValueMode } from '@/lib/displayedValues'
+import { parsePlotLens, type PlotLensId } from '@/lib/plotLens'
+import { parseSourceView, type SourceView } from '@/lib/sourceInventory'
 
 const TABS: readonly AppTab[] = ['map', 'plots', 'table', 'sources']
 
-/** Parse `?dataset=&metric=&year=&region=&tab=&norm=`. Unknown or malformed values are dropped. */
+/** Parse `?dataset=&metric=&year=&region=&tab=&norm=&lens=`. Unknown or malformed values are dropped. */
 export function readUrlState(search: string): UrlAnalysisState {
   const params = new URLSearchParams(search)
   const state: UrlAnalysisState = {}
@@ -22,6 +24,10 @@ export function readUrlState(search: string): UrlAnalysisState {
   if (tab && TABS.includes(tab)) state.tab = tab
   const norm = parseValueMode(params.get('norm'))
   if (norm && norm !== 'auto') state.norm = norm
+  const lens = parsePlotLens(params.get('lens'))
+  if (lens) state.lens = lens
+  // Sources tab: `source` (and `section`) open one source's detail; absent = the list.
+  if (state.tab === 'sources') state.source = parseSourceView(params.get('source'), params.get('section'))
   return state
 }
 
@@ -33,6 +39,10 @@ interface SyncedSlice {
   region: string | null
   tab: AppTab
   norm: ValueMode
+  /** Written only on the Plots tab, and only when chosen (null = automatic). */
+  lens?: PlotLensId | null
+  /** Written only on the Sources tab. */
+  source?: SourceView | null
 }
 
 export function buildUrlSearch(slice: SyncedSlice): string {
@@ -45,6 +55,11 @@ export function buildUrlSearch(slice: SyncedSlice): string {
   }
   if (slice.region) params.set('region', slice.region)
   if (slice.tab !== 'map') params.set('tab', slice.tab)
+  if (slice.tab === 'plots' && slice.dataset && slice.lens) params.set('lens', slice.lens)
+  if (slice.tab === 'sources' && slice.source) {
+    params.set('source', slice.source.id)
+    if (slice.source.section) params.set('section', slice.source.section)
+  }
   const text = params.toString()
   return text ? `?${text}` : ''
 }
@@ -59,8 +74,12 @@ function sliceOf(state: ReturnType<typeof useAppStore.getState>): SyncedSlice {
     region: state.selectedProvince ?? state.selectedDistrict,
     tab: state.currentTab,
     norm: state.valueMode,
+    lens: state.plotLens,
+    source: state.sourceView,
   }
 }
+
+const sourceKey = (v: SourceView | null | undefined) => (v ? `${v.id}#${v.section ?? ''}` : '')
 
 /** Apply a URL (back/forward) to the store without writing history. */
 function applyUrlState(url: UrlAnalysisState) {
@@ -71,10 +90,13 @@ function applyUrlState(url: UrlAnalysisState) {
   if (url.dataset && (datasetChanged || metricChanged)) {
     void store.loadDataset(url.dataset, url.year ?? store.currentYear, url.metric).then(() => {
       useAppStore.getState().setValueMode(url.norm ?? 'auto')
+      useAppStore.getState().setPlotLens(url.lens ?? null)
       useAppStore.getState().selectRegion(url.region || null)
     })
     return
   }
+  if ((url.lens ?? null) !== store.plotLens) store.setPlotLens(url.lens ?? null)
+  if (url.tab === 'sources' && sourceKey(url.source) !== sourceKey(store.sourceView)) store.setSourceView(url.source ?? null)
   if ((url.norm ?? 'auto') !== store.valueMode) store.setValueMode(url.norm ?? 'auto')
   if (url.year !== undefined && url.year !== store.currentYear) store.setYear(url.year)
   const region = store.selectedProvince ?? store.selectedDistrict
@@ -97,7 +119,8 @@ export function useUrlSync(enabled: boolean) {
       if (next === window.location.search) return
       const a = sliceOf(state)
       const b = sliceOf(prev)
-      const navigational = a.dataset !== b.dataset || a.metric !== b.metric || a.region !== b.region || a.tab !== b.tab || a.norm !== b.norm
+      const navigational = a.dataset !== b.dataset || a.metric !== b.metric || a.region !== b.region || a.tab !== b.tab || a.norm !== b.norm || a.lens !== b.lens
+        || sourceKey(a.source) !== sourceKey(b.source)
       const url = `${window.location.pathname}${next}${window.location.hash}`
       if (navigational) window.history.pushState(null, '', url)
       else window.history.replaceState(null, '', url)

@@ -3,10 +3,7 @@
 import { useCallback, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { Box } from '@mui/material'
 import {
-  Bar,
-  BarChart,
   CartesianGrid,
-  Cell,
   Line,
   LineChart,
   ReferenceDot,
@@ -20,7 +17,33 @@ import type { AppTab, DatasetManifestEntry, MeasureSpec } from '@/types'
 import { formatShare, formatValue, measureUnitLabel, niceTicks } from '@/lib/formatDataValue'
 import { assignSeriesColors, MAX_SERIES_COLORS, SERIES_MUTED, SERIES_REFERENCE, seriesPalette } from '@/lib/seriesPalette'
 import { axisStartsAtZero, lineSegments, needsObservationMarkers } from '@/lib/lineGaps'
-import { summarizePlot, summarizeRanking } from '@/lib/viewSummary'
+import { summarizePlot, summarizeRanking, summarizeSlope, summarizeSpread, summarizeStack } from '@/lib/viewSummary'
+import {
+  defaultLensDecision,
+  dodgeLabels,
+  indexToBase,
+  INDEXED_MEASURE,
+  lensOptions,
+  PLOT_LENS_LABELS,
+  profilePlotData,
+  resolvePlotLens,
+  shortSeriesLabels,
+  slopeEndpoints,
+  slopePairs,
+  stackLayout,
+  stripColumns,
+  type PlotLensId,
+} from '@/lib/plotLens'
+import { plotDecisionFor } from '@/lib/plotDecisions'
+import LensSwitch from '@/components/tabs/lenses/LensSwitch'
+import PlotRanked from '@/components/tabs/lenses/PlotRanked'
+import PlotSlope from '@/components/tabs/lenses/PlotSlope'
+import PlotStrip from '@/components/tabs/lenses/PlotStrip'
+import PlotPanels from '@/components/tabs/lenses/PlotPanels'
+import PlotGrid from '@/components/tabs/lenses/PlotGrid'
+import PlotStack from '@/components/tabs/lenses/PlotStack'
+import PlotIndexed from '@/components/tabs/lenses/PlotIndexed'
+import { lensYear, useElementSize, type LensViewProps } from '@/components/tabs/lenses/lensShared'
 import { orderSeriesByMagnitude } from '@/lib/seriesOrder'
 import { sourceShortLabel } from '@/lib/sourceLabels'
 import type { ValueQuality } from '@/lib/qualityRegister'
@@ -50,9 +73,10 @@ interface TimeSeriesChartProps {
   isDark?: boolean
   /** Flag / withhold from the data-quality register for a series in a year. */
   qualityAt?: (series: string, year: number) => ValueQuality | null
+  /** Chosen lens (null = Auto: the lens the data defaults to, src/lib/plotLens.ts). */
+  lens?: PlotLensId | null
+  onLensChange?: (lens: PlotLensId | null) => void
 }
-
-const MAX_BARS = 30
 /** The pointer picks the nearest line within this many pixels (D67). */
 const NEAREST_LINE_PX = 28
 
@@ -125,6 +149,8 @@ export default function TimeSeriesChart({
   onOpenTab,
   isDark = true,
   qualityAt,
+  lens = null,
+  onLensChange,
 }: TimeSeriesChartProps) {
   const t = themeTokens(isDark)
   const chrome = {
@@ -137,7 +163,7 @@ export default function TimeSeriesChart({
   }
   const palette = seriesPalette(isDark)
   const summaryId = useId()
-  const canvasRef = useRef<HTMLDivElement | null>(null)
+  const [canvasRef, canvasSize, canvasEl] = useElementSize<HTMLDivElement>()
   const plotHoverRef = useRef<string | null>(null)
   const hovered = useHoveredRegion()
   const sortedYears = useMemo(() => [...years].sort((a, b) => a - b), [years])
@@ -149,7 +175,19 @@ export default function TimeSeriesChart({
     [comparisonRegions, lowerToName],
   )
   const hoveredKey = hovered ? lowerToName.get(hovered) ?? null : null
-  const plotMode: 'line' | 'bar' = sortedYears.length > 1 ? 'line' : 'bar'
+
+  // Which chart form: the decision layer reads the series in the window (docs/design/plot-lenses.md).
+  const profile = useMemo(() => {
+    const metricKey = metric ?? dataset?.defaultMetric ?? 'Value'
+    const decision = dataset ? plotDecisionFor(dataset.id, metricKey, Object.keys(seriesData).length) : null
+    return profilePlotData({ seriesData, level: dataset?.level ?? null, yearRange, decision })
+  }, [seriesData, dataset, metric, yearRange])
+  const options = useMemo(() => lensOptions(profile, measure), [profile, measure])
+  const auto = useMemo(() => defaultLensDecision(profile, measure), [profile, measure])
+  const resolved = useMemo(() => resolvePlotLens(lens, profile, measure), [lens, profile, measure])
+  const shownLens = resolved.lens
+  const plotMode: 'line' | 'lens' = shownLens === 'line' ? 'line' : 'lens'
+  const lensYears = profile.years
 
   const effectiveNames = useMemo(() => selectedSeries.filter((n) => n in seriesData), [selectedSeries, seriesData])
   const ordered = useMemo(() => orderSeriesByMagnitude(seriesData, effectiveNames), [seriesData, effectiveNames])
@@ -235,16 +273,6 @@ export default function TimeSeriesChart({
   }, [domainValues, measure.additive])
   const fittedAxis = !axisStartsAtZero(yScale.ticks)
 
-  const barYear = filteredYears[filteredYears.length - 1] ?? sortedYears[sortedYears.length - 1]
-  const barRows = useMemo(() => {
-    if (plotMode !== 'bar' || barYear === undefined) return []
-    return Object.entries(seriesData)
-      .map(([name, values]) => ({ name, value: values[barYear] }))
-      .filter((r): r is { name: string; value: number } => Number.isFinite(r.value))
-      .sort((a, b) => b.value - a.value)
-  }, [plotMode, barYear, seriesData])
-  const barTotal = measure.additive ? barRows.reduce((sum, r) => sum + r.value, 0) : null
-  const barDomain = barRows.map((r) => r.value)
 
   const unitCaption = measureUnitLabel(measure, 'axis')
   const tooltipUnit = measureUnitLabel(measure, 'table')
@@ -252,16 +280,28 @@ export default function TimeSeriesChart({
   const maxYear = filteredYears[filteredYears.length - 1]
   const xTicks = minYear !== undefined && maxYear !== undefined ? yearTicks(minYear, maxYear) : []
   const markEveryPoint = needsObservationMarkers(filteredYears)
+  // Direct labels at each line's last point (D27, D37, D50): every drawn line,
+  // at most five, moved apart to at least 14px in pixel space.
+  const narrowCanvas = canvasSize.width > 0 && canvasSize.width < 520
+  const labelChars = narrowCanvas ? 10 : 16
+  const lineMargin = useMemo(() => ({ left: 4, right: narrowCanvas ? 96 : 150, top: 18, bottom: 4 }), [narrowCanvas])
   const endLabels = useMemo(() => {
-    const keys = rendered.filter((n) => n === selectedKey || compared.has(n))
-    return keys.flatMap((name) => {
+    const raw = rendered.flatMap((name) => {
       for (let i = lineRows.length - 1; i >= 0; i--) {
         const v = lineRows[i][name]
         if (typeof v === 'number') return [{ name, year: lineRows[i].year as number, value: v }]
       }
       return []
     })
-  }, [rendered, selectedKey, compared, lineRows])
+    const lo = yScale.ticks[0]
+    const hi = yScale.ticks[yScale.ticks.length - 1]
+    const plotH = canvasSize.height - lineMargin.top - lineMargin.bottom - 30
+    if (plotH <= 0 || hi <= lo) return raw.map((l) => ({ ...l, labelValue: l.value }))
+    const toPx = (v: number) => lineMargin.top + ((hi - v) / (hi - lo)) * plotH
+    const fromPx = (px: number) => hi - ((px - lineMargin.top) / plotH) * (hi - lo)
+    const placed = dodgeLabels(raw.map((l) => toPx(l.value)), 14, lineMargin.top, lineMargin.top + plotH)
+    return raw.map((l, i) => ({ ...l, labelValue: fromPx(placed[i]) }))
+  }, [rendered, lineRows, yScale.ticks, canvasSize.height, lineMargin])
 
   const datasetName = dataset?.name ?? 'Dataset'
   const measureTitle = title ?? [datasetName, metric, unitCaption].filter(Boolean).join(', ')
@@ -270,15 +310,59 @@ export default function TimeSeriesChart({
     secondarySource,
     metric,
   ].filter(Boolean).join(' · ')
+  const allValues = useMemo(() => Object.values(seriesData).flatMap((v) => Object.values(v)).filter(Number.isFinite), [seriesData])
   const formatInline = useCallback(
-    (v: number) => formatValue(v, measure, 'inline', { domain: plotMode === 'bar' ? barDomain : domainValues, withUnit: false }),
-    [measure, plotMode, barDomain, domainValues],
+    (v: number) => formatValue(v, measure, 'inline', { domain: plotMode === 'line' ? domainValues : allValues, withUnit: false }),
+    [measure, plotMode, domainValues, allValues],
   )
+  const shortLabels = useMemo(() => shortSeriesLabels(names), [names])
+  const labelOf = useCallback((n: string) => shortLabels.get(n) ?? n, [shortLabels])
+  const regionNoun = dataset?.level === 'district' ? 'districts' : dataset?.level === 'province' ? 'provinces' : 'series'
+  const shownYear = lensYear(lensYears, currentYear)
+  const slopeEnds = useMemo(() => (shownLens === 'slope' ? slopeEndpoints(seriesData, lensYears) : null), [shownLens, seriesData, lensYears])
 
   const summary = useMemo(() => {
-    if (plotMode === 'bar') {
-      if (barYear === undefined) return ''
-      return summarizeRanking({ measure: measureTitle, year: barYear, values: barRows, expected: names.length, noun: 'series', format: formatInline })
+    const first = lensYears[0]
+    const last = lensYears[lensYears.length - 1]
+    const across = (data: Record<string, Record<number, number>>, list: string[]) => list.map((name) => {
+      const obs = lensYears.filter((yr) => Number.isFinite(data[name]?.[yr]))
+      const at = (yr: number | undefined) => (yr === undefined ? null : { year: yr, value: data[name][yr] })
+      return { name, first: at(obs[0]), last: at(obs[obs.length - 1]) }
+    })
+    if (shownLens === 'ranked') {
+      if (shownYear === undefined) return ''
+      const values = Object.entries(seriesData).flatMap(([name, v]) => (Number.isFinite(v[shownYear]) ? [{ name, value: v[shownYear] }] : []))
+      return summarizeRanking({ measure: measureTitle, year: shownYear, values, expected: names.length, noun: regionNoun, format: formatInline })
+    }
+    if (shownLens === 'slope' && slopeEnds) {
+      const s = slopePairs(seriesData, slopeEnds[0], slopeEnds[1])
+      return summarizeSlope({ measure: measureTitle, from: s.from, to: s.to, rows: s.rows, missing: s.omitted.count, formatChange: (c) => formatValue(c, measure, 'delta', { domain: allValues }) })
+    }
+    if (shownLens === 'strip') {
+      return summarizeSpread({ measure: measureTitle, noun: regionNoun, columns: stripColumns(seriesData, lensYears), format: formatInline })
+    }
+    if (shownLens === 'stacked' || shownLens === 'share') {
+      const st = stackLayout(seriesData, lensYears, profile.parts, [], 'absolute')
+      const y = st.years[st.years.length - 1]
+      const top = y === undefined ? null : [...profile.parts].sort((a, b) => seriesData[b][y] - seriesData[a][y])[0]
+      return summarizeStack({
+        measure: measureTitle, years: st.years, totals: st.totals, skipped: st.skipped.length,
+        largest: top && y !== undefined && st.totals[y] ? { name: top, share: seriesData[top][y] / st.totals[y] } : null,
+        format: (v) => formatValue(v, measure, 'inline', { domain: allValues }), formatShare,
+      })
+    }
+    if (shownLens === 'indexed') {
+      const ix = indexToBase(seriesData, rendered, lensYears)
+      if (!ix || first === undefined || last === undefined) return ''
+      return summarizePlot({
+        measure: `${measureTitle}, indexed to ${ix.baseYear} = 100`, window: [first, last], selectedCount: rendered.length,
+        format: (v) => formatValue(v, INDEXED_MEASURE, 'table'),
+        series: across(ix.values, Object.keys(ix.values)),
+      })
+    }
+    if (shownLens === 'heatmap' || shownLens === 'small-multiples') {
+      if (first === undefined || last === undefined) return ''
+      return summarizePlot({ measure: measureTitle, window: [first, last], selectedCount: names.length, format: formatInline, series: across(seriesData, orderSeriesByMagnitude(seriesData, names)) })
     }
     if (minYear === undefined || maxYear === undefined) return ''
     return summarizePlot({
@@ -292,12 +376,12 @@ export default function TimeSeriesChart({
         return { name, first: at(observed[0]), last: at(observed[observed.length - 1]) }
       }),
     })
-  }, [plotMode, barYear, barRows, names.length, measureTitle, minYear, maxYear, effectiveNames.length, formatInline, rendered, filteredYears, seriesData])
+  }, [shownLens, shownYear, slopeEnds, lensYears, profile.parts, allValues, measure, regionNoun, names, measureTitle, minYear, maxYear, effectiveNames.length, formatInline, rendered, filteredYears, seriesData])
 
   /** Nearest drawn line to the pointer at the hovered year (D67): pixel distance within the plot area. */
   const handleLineHover = (state: { activeLabel?: unknown } | null, event?: ReactMouseEvent<SVGGraphicsElement>) => {
     const year = Number(state?.activeLabel)
-    const grid = canvasRef.current?.querySelector('.recharts-cartesian-grid')
+    const grid = canvasEl?.querySelector('.recharts-cartesian-grid')
     const clientY = event?.clientY
     let next: string | null = null
     if (Number.isFinite(year) && grid && typeof clientY === 'number') {
@@ -343,6 +427,25 @@ export default function TimeSeriesChart({
         </div>
       </Box>
     )
+  }
+
+  const lensProps: LensViewProps = {
+    seriesData,
+    years: lensYears,
+    measure,
+    profile,
+    picked: rendered,
+    colorOf,
+    selectedKey,
+    compared,
+    hoveredKey,
+    currentYear,
+    onSelectRegion,
+    onYearChange,
+    isDark,
+    summaryId,
+    title: measureTitle,
+    labelOf,
   }
 
   const axisTick = { fontSize: 12, fill: chrome.tick }
@@ -410,7 +513,11 @@ export default function TimeSeriesChart({
       <h2 className="truncate font-semi text-l font-bold text-ink" title={datasetName}>{datasetName}</h2>
       <p data-testid="plot-subtitle" className="text-m text-ink-2">
         {measureTitle}
-        {plotMode === 'line' && minYear !== undefined && maxYear !== undefined ? `, ${minYear}–${maxYear}` : barYear !== undefined ? `, ${barYear}` : ''}
+        {shownLens === 'ranked'
+          ? (shownYear !== undefined ? `, ${shownYear}` : '')
+          : shownLens === 'slope' && slopeEnds
+            ? `, ${slopeEnds[0]} and ${slopeEnds[1]}`
+            : lensYears.length ? `, ${lensYears[0]}–${lensYears[lensYears.length - 1]}` : ''}
       </p>
       <p className="text-s text-ink-3">
         {provenance}
@@ -423,13 +530,13 @@ export default function TimeSeriesChart({
           </>
         )}
       </p>
-      {dataset?.description && plotMode === 'line' && <DatasetNote text={dataset.description} />}
+      {dataset?.description && <DatasetNote text={dataset.description} />}
     </div>
   )
 
   return (
     <Box className="h-full overflow-y-auto p-2 sm:p-3">
-      <div className="mx-auto flex h-full min-h-[460px] max-w-[1200px] flex-col rounded border border-rule bg-surface p-3 sm:p-4 [&_.recharts-text]:[font-variant-numeric:tabular-nums_lining-nums]">
+      <div className="mx-auto flex min-h-full max-w-[1200px] sm:min-h-[460px] sm:h-full flex-col rounded border border-rule bg-surface p-3 sm:p-4 [&_.recharts-text]:[font-variant-numeric:tabular-nums_lining-nums]">
         <header className="mb-2 flex flex-wrap items-start justify-between gap-3">
           {headerTitle}
           <nav aria-label="Related views" className="flex flex-wrap gap-1.5">
@@ -439,6 +546,16 @@ export default function TimeSeriesChart({
           </nav>
         </header>
         <p id={summaryId} data-testid="view-summary" className="sr-only">{summary}</p>
+        <LensSwitch
+          options={options}
+          chosen={lens}
+          autoLens={auto.lens}
+          autoReason={auto.reason}
+          shown={shownLens}
+          shownReason={lens === null || resolved.fellBack ? auto.reason : resolved.reason}
+          fallbackNote={resolved.fellBack && lens ? `${PLOT_LENS_LABELS[lens]} isn’t available here: ${resolved.reason}` : null}
+          onChange={(next) => onLensChange?.(next)}
+        />
 
         {plotMode === 'line' && (
           <>
@@ -478,7 +595,7 @@ export default function TimeSeriesChart({
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart
                       data={lineRows}
-                      margin={{ left: 4, right: 24, top: 18, bottom: 4 }}
+                      margin={lineMargin}
                       onClick={(state) => {
                         const label = Number((state as { activeLabel?: unknown } | null)?.activeLabel)
                         if (Number.isFinite(label)) onYearChange(nearestYear(sortedYears, label))
@@ -498,6 +615,7 @@ export default function TimeSeriesChart({
                         tick={axisTick}
                         tickFormatter={(v) => String(v)}
                         stroke={chrome.grid}
+                        padding={{ left: 12 }}
                       />
                       <YAxis
                         domain={[yScale.ticks[0], yScale.ticks[yScale.ticks.length - 1]]}
@@ -561,18 +679,17 @@ export default function TimeSeriesChart({
                           ifOverflow="visible"
                         />
                       ))}
-                      {endLabels.map((l, i) => (
+                      {endLabels.map((l) => (
                         <ReferenceDot
                           key={`label-${l.name}`}
-                          x={l.year}
-                          y={l.value}
+                          x={maxYear ?? l.year}
+                          y={l.labelValue}
                           r={0}
                           ifOverflow="visible"
                           label={{
-                            value: `${l.name} ${formatValue(l.value, measure, 'inline', { withUnit: false, domain: domainValues })}`,
-                            position: i % 2 === 0 ? 'top' : 'bottom',
-                            offset: 12,
-                            textAnchor: 'end',
+                            value: `${labelOf(l.name).length > labelChars ? `${labelOf(l.name).slice(0, labelChars - 1)}…` : labelOf(l.name)} ${formatValue(l.value, measure, 'inline', { withUnit: false, domain: domainValues })}`,
+                            position: 'right',
+                            offset: 8,
                             fill: chrome.ink,
                             fontSize: 12,
                             fontWeight: l.name === selectedKey ? 700 : 400,
@@ -625,78 +742,17 @@ export default function TimeSeriesChart({
           </>
         )}
 
-        {plotMode === 'bar' && (
-          <>
-            <div className="mb-1 flex items-baseline justify-between gap-3">
-              <span className="unit">{measureUnitLabel(measure, 'axis') || 'value'} · {barYear}</span>
-              <span className="text-s text-ink-3">
-                {barRows.length > MAX_BARS ? `Top ${MAX_BARS} of ${barRows.length}` : `${barRows.length} of ${names.length} with a value`} · bars start at zero
-              </span>
-            </div>
-            <div
-              className="min-h-[280px] flex-1"
-              data-testid="plot-canvas"
-              role="figure"
-              aria-label={`Bar chart: ${measureTitle}, ${barYear}`}
-              aria-describedby={summaryId}
-            >
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={barRows.slice(0, MAX_BARS)} layout="vertical" margin={{ left: 8, right: 24, top: 8, bottom: 8 }}>
-                  <CartesianGrid strokeDasharray="2 4" stroke={chrome.grid} horizontal={false} />
-                  <XAxis
-                    type="number"
-                    tick={axisTick}
-                    stroke={chrome.grid}
-                    tickFormatter={(v: number) => formatValue(v, measure, 'axis', { domain: barDomain })}
-                  />
-                  <YAxis dataKey="name" type="category" tick={axisTick} stroke={chrome.grid} width={120} />
-                  <Tooltip
-                    isAnimationActive={false}
-                    cursor={{ fill: 'var(--fill)' }}
-                    content={(({ active, payload }: { active?: boolean; payload?: ReadonlyArray<{ payload?: { name: string; value: number } }> }) => {
-                      const row = active ? payload?.[0]?.payload : undefined
-                      if (!row) return null
-                      return (
-                        <div className="rounded border border-ink bg-surface px-3 py-2 shadow-float">
-                          <div className="text-m font-semibold text-ink">{row.name}</div>
-                          <div className="num text-m font-bold text-ink">{formatValue(row.value, measure, 'tooltip', { domain: barDomain })}</div>
-                          {(() => {
-                            const q = barYear !== undefined ? qualityAt?.(row.name, barYear) : null
-                            return q?.action === 'flag'
-                              ? <div className="mt-0.5 flex max-w-[16rem] items-start gap-1 text-s text-ink-2"><SuspectMark text={q.text} size={12} decorative /><span>{q.text}</span></div>
-                              : null
-                          })()}
-                          {barTotal ? <div className="num text-s text-ink-2">{formatShare(row.value / barTotal)} of total</div> : null}
-                        </div>
-                      )
-                    }) as never}
-                  />
-                  <Bar
-                    dataKey="value"
-                    radius={[0, 2, 2, 0]}
-                    isAnimationActive={false}
-                    onClick={(entry) => onSelectRegion(String((entry as { name?: unknown }).name))}
-                    onMouseEnter={(entry) => hoverEnter(String((entry as { name?: unknown }).name), 'plot')}
-                    onMouseLeave={(entry) => hoverLeave(String((entry as { name?: unknown }).name), 'plot')}
-                    cursor="pointer"
-                  >
-                    {barRows.slice(0, MAX_BARS).map((row) => {
-                      const isSelected = row.name === selectedKey
-                      const isHovered = row.name === hoveredKey
-                      return (
-                        <Cell
-                          key={row.name}
-                          fill={isSelected ? t.plate : chrome.bar}
-                          stroke={isSelected || isHovered ? chrome.ink : 'none'}
-                          strokeWidth={1.5}
-                        />
-                      )
-                    })}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </>
+        {plotMode === 'lens' && (
+          <div className="flex min-h-0 flex-1 flex-col" data-lens={shownLens}>
+            {shownLens === 'ranked' && <PlotRanked {...lensProps} />}
+            {shownLens === 'slope' && <PlotSlope {...lensProps} />}
+            {shownLens === 'strip' && <PlotStrip {...lensProps} />}
+            {shownLens === 'small-multiples' && <PlotPanels {...lensProps} />}
+            {shownLens === 'heatmap' && <PlotGrid {...lensProps} />}
+            {shownLens === 'stacked' && <PlotStack {...lensProps} mode="absolute" />}
+            {shownLens === 'share' && <PlotStack {...lensProps} mode="share" />}
+            {shownLens === 'indexed' && <PlotIndexed {...lensProps} />}
+          </div>
         )}
       </div>
     </Box>

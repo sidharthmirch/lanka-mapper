@@ -66,7 +66,7 @@ test('small map viewport keeps controls from colliding', async ({ page }) => {
   expect(await page.locator('[data-testid="ranking-row"]:visible').count()).toBe(0)
 
   await expect(page.getByRole('button', { name: 'Random dataset' })).toBeVisible()
-  await expect(page.getByRole('checkbox', { name: 'Region shading' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Region shading', pressed: true }).first()).toBeVisible()
 
   // Expanding the panel reveals the ranking rows.
   await page.getByTestId('rankings-panel').getByRole('button', { name: 'Top Regions' }).click()

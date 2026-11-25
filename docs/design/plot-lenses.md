@@ -261,3 +261,36 @@ empty state should be extracted into a shared `PlotFrame` so every lens has the 
 - The data issues in 2.2, for the data-quality register.
 - The lens profile uses the stored measure in the survey; the app will pass the displayed one, so the counts of
   `stacked`/`share` offered in practice are lower wherever the map defaults to a rate.
+
+## 9. Phase 2 as built
+
+All nine lenses render in the Plots tab. `TimeSeriesChart` stays the frame (title, subtitle, provenance,
+dataset note, text equivalent) and the line lens; every other lens is a component under
+`src/components/tabs/lenses/` that receives the same `LensViewProps` (series, window years, measure, profile,
+picked series and their hues, selection, pins, hover, shared year, short labels).
+
+| Lens | Component | Example |
+|---|---|---|
+| line | `TimeSeriesChart` | `/?dataset=population-by-district-census&tab=plots` |
+| ranked | `PlotRanked` | `/?dataset=ldflk-datasets-tourist-arrivals-by-country&tab=plots` |
+| slope | `PlotSlope` | `/?dataset=road-accidents-by-district&tab=plots` |
+| strip ("Spread") | `PlotStrip` | `/?dataset=crime-by-district&tab=plots` |
+| small-multiples ("Panels") | `PlotPanels` | `/?dataset=population-by-district-census&tab=plots&lens=small-multiples` |
+| heatmap ("Grid") | `PlotGrid` | `/?dataset=ldflk-datasets-tourist-arrivals-by-month&tab=plots` |
+| stacked, share | `PlotStack` | `/?dataset=nuuuwan-group-dmtlk-total-vehicle-population-national&tab=plots&lens=stacked` |
+| indexed | `PlotIndexed` | `/?dataset=nuuuwan-group-cbsl-agriculture-minor-export-crops-national&tab=plots&lens=indexed` |
+
+Differences from the plan in section 7:
+
+- `plotLens` is in the store and the URL (`lens=`, Plots tab only, omitted for Auto) but is not persisted to
+  local storage; a link or Back/Forward restores it. It resets when the dataset changes.
+- The switch lists Auto (naming the lens it resolves to) and the available lenses; Stacked and Shares are shown
+  struck through and disabled, with their reason as the accessible description, when withheld. The other
+  withheld lenses are not listed.
+- Strip columns are data years in order, not to time scale, and the caption says so.
+- Stacks draw only years in which every part is recorded. For the DMT vehicle classes that leaves 2018–2022,
+  because some classes start late; the caption names the years left out.
+- Panels open on the shared scale (D43); the reader can switch to each panel's own scale.
+- Direct labels use `shortSeriesLabels`, which drops the phrase every series shares ("Total Vehicle Population
+  - "), and `dodgeLabels`, which keeps 14px between labels. On phones the stack's labels become a list under the
+  chart and the slope's left end shows values only.

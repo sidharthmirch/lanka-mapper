@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { summarizePlot, summarizeRanking } from './viewSummary'
+import { summarizePlot, summarizeRanking, summarizeSlope, summarizeSpread, summarizeStack } from './viewSummary'
 
 const fmt = (v: number) => String(Math.round(v))
 
@@ -53,5 +53,22 @@ describe('text equivalents state measure, year, extremes and coverage (D89)', ()
     ],
   ])('plot: %s', (_label, input, expected) => {
     expect(summarizePlot(input)).toBe(expected)
+  })
+})
+
+describe('lens text equivalents say what each lens shows (D89)', () => {
+  const sign = (v: number) => `${v > 0 ? '+' : ''}${v}`
+  it.each<[string, () => string, string]>([
+    ['slope: counts and extremes', () => summarizeSlope({ measure: 'Casualties', from: 2011, to: 2012, missing: 1, formatChange: sign, rows: [{ name: 'A', change: 5 }, { name: 'B', change: -3 }, { name: 'C', change: 0 }] }),
+      'Casualties, 2011 to 2012, 3 series: 1 rose, 1 fell, 1 held; largest rise A +5, largest fall B -3; 1 without both years.'],
+    ['slope: nothing in both years', () => summarizeSlope({ measure: 'X', from: 1, to: 2, missing: 2, formatChange: sign, rows: [] }), 'X, 1 to 2: no series has a value in both years.'],
+    ['spread: medians and the last year range', () => summarizeSpread({ measure: 'Poverty', noun: 'districts', format: fmt, columns: [
+      { year: 2012, median: 7, points: [{ name: 'A', value: 1 }, { name: 'B', value: 7 }, { name: 'C', value: 18 }] },
+      { year: 2019, median: 3, points: [{ name: 'A', value: 1 }, { name: 'B', value: 3 }] },
+    ] }), 'Poverty, 2012–2019, districts: median 7 (2012) to 3 (2019); 2019 ranges from A 1 to B 3, 2 districts.'],
+    ['stack: total trend, largest part, skipped years', () => summarizeStack({ measure: 'Vehicles', years: [2007, 2022], totals: { 2007: 3, 2022: 8 }, largest: { name: 'Motor cycles', share: 0.56 }, format: fmt, formatShare: (f) => `${Math.round(f * 100)}%`, skipped: 1 }),
+      'Vehicles, 2007–2022: the total rose from 3 (2007) to 8 (2022); largest part Motor cycles, 56% in 2022; 1 year left out because a part is missing.'],
+  ])('%s', (_label, run, expected) => {
+    expect(run()).toBe(expected)
   })
 })

@@ -18,12 +18,13 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import ShuffleIcon from '@mui/icons-material/Shuffle'
+import LayersIcon from '@mui/icons-material/Layers'
 import CloseIcon from '@mui/icons-material/Close'
 import type { AppTab, MapAdminLevel } from '@/types'
 import { useAppStore } from '@/store'
 import { useActiveDataset, useActiveMeasure, useRegionModel, useSelectedRegion } from '@/hooks/useAnalysis'
 import { useDisplayedValues } from '@/hooks/useDisplayedValues'
-import { showAsHelp, valueModeForChoice, type ShowAsChoice } from '@/lib/displayedValues'
+import { compactShowAsLabels, showAsHelp, valueModeForChoice, type ShowAsChoice } from '@/lib/displayedValues'
 import { GRADIENT_PRESETS, REGION_SHADING_GRADIENT_CSS, swatchStops } from '@/lib/uiThemePresets'
 import { PLANT_CATEGORIES, REFERENCE_LAYER_STYLE } from '@/lib/mapLayerPalette'
 import type { MapViewportPlacement } from '@/lib/mapViewport'
@@ -72,12 +73,28 @@ interface SidebarProps {
   openRequestId?: number
 }
 
-/** Labels sit below the track, as in the map time card. */
+/** Labels sit below the track, and the square plate thumbs match the map time card (MapTimeToolbar). Inset by half a thumb so the end thumbs stay inside the panel. */
 const plotYearRangeSliderSx = {
   mt: 0.5,
-  px: { xs: 0.5, sm: 1 },
+  mx: '7px',
+  width: 'calc(100% - 14px)',
   boxSizing: 'border-box',
   overflow: 'visible',
+  color: 'var(--ink)',
+  '& .MuiSlider-rail': { opacity: 1, height: 4, borderRadius: 0, backgroundColor: 'var(--rule)' },
+  '& .MuiSlider-track': { border: 'none', height: 4, borderRadius: 0, backgroundColor: 'var(--ink-2)' },
+  '& .MuiSlider-thumb': {
+    width: 14,
+    height: 14,
+    borderRadius: '3px',
+    backgroundColor: 'var(--plate)',
+    border: '2px solid var(--ink)',
+    boxShadow: 'none',
+    '&::before': { boxShadow: 'none' },
+    '&:hover': { boxShadow: '0 0 0 3px var(--rule)' },
+    '&.Mui-focusVisible': { boxShadow: 'none', outline: '2px solid var(--focus)', outlineOffset: '2px' },
+    '&.Mui-active': { boxShadow: '0 0 0 4px var(--rule)' },
+  },
   '& .MuiSlider-root.MuiSlider-marked': { marginBottom: '30px' },
   '& .MuiSlider-mark': { display: 'none' },
   '& .MuiSlider-markLabel': {
@@ -154,17 +171,20 @@ function ShowAsControl({ choices, selected, help, disabled, onChoose }: {
   useEffect(() => {
     if (selected !== 'total') setLastRate(selected)
   }, [selected])
+  // Short segment labels: the shared denominator noun moves to the heading, so no label wraps.
+  const short = compactShowAsLabels(choices)
   const segments: ShowAsChoice[] = compact
     ? [{ id: isRate ? selected : (rates.some((r) => r.id === lastRate) ? lastRate : rates[0].id), label: 'Rate' }, { id: 'total', label: 'Total' }]
-    : choices
+    : choices.map((c) => ({ ...c, label: short.labels[c.id] ?? c.label }))
+  const rows = !compact && short.stacked
   return (
     <section aria-labelledby="show-as-heading" className="border-t border-rule pt-2">
-      <h3 id="show-as-heading" className="label mb-1.5">Show as</h3>
+      <h3 id="show-as-heading" className="label mb-1.5">Show as{!compact && short.noun ? `, relative to ${short.noun}` : ''}</h3>
       <Box
         role="radiogroup"
         aria-labelledby="show-as-heading"
         className="grid gap-1"
-        sx={{ gridTemplateColumns: `repeat(${segments.length}, minmax(0, 1fr))` }}
+        sx={{ gridTemplateColumns: rows ? '1fr' : `repeat(${segments.length}, minmax(0, 1fr))` }}
       >
         {segments.map((choice) => {
           const checked = compact ? (choice.id === 'total') === !isRate : choice.id === selected
@@ -175,7 +195,7 @@ function ShowAsControl({ choices, selected, help, disabled, onChoose }: {
               aria-checked={checked}
               disabled={disabled}
               onClick={() => onChoose(choice.id)}
-              className="min-h-8 rounded px-1.5 py-1 text-s leading-tight"
+              className={`min-h-8 whitespace-nowrap rounded px-1.5 py-1 text-s leading-tight ${rows ? '!justify-start' : ''}`}
               sx={segmentSx(checked)}
             >
               {choice.label}
@@ -503,15 +523,19 @@ export default function Sidebar({
               </Tooltip>
             )}
             {currentTab === 'map' && (
-              <Tooltip title="Region shading" placement="left" disableFocusListener disableTouchListener>
-                <label data-touch-target className="flex h-11 w-11 cursor-pointer items-center justify-center">
-                  <Switch
-                    size="small"
-                    checked={showChoropleth}
-                    onChange={(_, checked) => onToggleChoropleth(checked)}
-                    inputProps={{ 'aria-label': 'Region shading' }}
-                  />
-                </label>
+              <Tooltip title={showChoropleth ? 'Hide region shading' : 'Show region shading'} placement="left" disableFocusListener disableTouchListener>
+                <button
+                  type="button"
+                  data-touch-target
+                  aria-pressed={showChoropleth}
+                  aria-label="Region shading"
+                  onClick={() => onToggleChoropleth(!showChoropleth)}
+                  className={`flex h-11 w-11 items-center justify-center rounded border sm:h-9 sm:w-9 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${
+                    showChoropleth ? 'plate-ink' : 'border-rule-strong bg-surface text-ink-2 hover:border-ink hover:text-ink'
+                  }`}
+                >
+                  <LayersIcon fontSize="small" aria-hidden />
+                </button>
               </Tooltip>
             )}
           </Box>

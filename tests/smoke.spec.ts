@@ -89,3 +89,17 @@ test('a region selected on the map is selected in the plot and the table', async
   await page.getByRole('tab', { name: 'Table' }).click()
   await expect(page.getByTestId('region-table').locator('tr[aria-selected="true"]')).toContainText('Gampaha')
 })
+
+test('a plot lens round-trips through the URL, and Auto drops it', async ({ page }) => {
+  await page.goto(`/?dataset=${CENSUS}&tab=plots&lens=heatmap`)
+  await waitForDataset(page)
+  const lenses = page.getByTestId('lens-switch')
+  await expect(lenses.getByRole('radio', { name: 'Grid' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.locator('[data-lens="heatmap"]').getByTestId('plot-canvas')).toBeVisible()
+
+  await lenses.getByRole('radio', { name: /^Auto:/ }).click()
+  await expect(page).not.toHaveURL(/lens=/)
+  await page.goBack()
+  await expect(page).toHaveURL(/lens=heatmap/)
+  await expect(lenses.getByRole('radio', { name: 'Grid' })).toHaveAttribute('aria-checked', 'true')
+})

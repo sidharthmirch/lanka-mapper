@@ -175,6 +175,8 @@ export default function HomePage() {
   const hydrateFromUrl = useAppStore((s) => s.hydrateFromUrl)
   const setPlotYearRange = useAppStore((s) => s.setPlotYearRange)
   const setPlotSeriesSelection = useAppStore((s) => s.setPlotSeriesSelection)
+  const plotLens = useAppStore((s) => s.plotLens)
+  const setPlotLens = useAppStore((s) => s.setPlotLens)
   const setCurrentTab = useAppStore((s) => s.setCurrentTab)
   const setThemeMode = useAppStore((s) => s.setThemeMode)
   const toggleSidebar = useAppStore((s) => s.toggleSidebar)
@@ -696,7 +698,7 @@ export default function HomePage() {
                 animate={{ opacity: 1 }}
                 transition={{ duration: prefersReducedMotion ? 0 : 0.3 }}
                 id="main-content"
-                className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded border border-rule bg-ground"
+                className={`relative min-h-0 min-w-0 flex-1 overflow-hidden bg-ground ${currentTab === 'map' ? 'rounded border border-rule' : ''}`}
                 aria-label="Main content"
                 aria-busy={loading}
                 style={{
@@ -939,6 +941,8 @@ export default function HomePage() {
                     onOpenTab={setCurrentTab}
                     isDark={isDarkMode}
                     qualityAt={displayed.quality}
+                    lens={plotLens}
+                    onLensChange={setPlotLens}
                   />
                 )}
 

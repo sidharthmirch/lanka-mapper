@@ -130,6 +130,28 @@ export function showAsChoices(
   return [...ordered.map((o) => ({ id: o.id, label: sentenceCase(o.label) })), { id: 'total' as const, label: 'Total' }]
 }
 
+/**
+ * Segment labels for "Show as" that never wrap: the denominator noun every
+ * rate shares moves to the group label ("Per 100,000 residents" → "Per
+ * 100,000" under "Show as, relative to residents"). `stacked` asks for one
+ * full-width row per choice when a label is still too long for a segment.
+ */
+export function compactShowAsLabels(choices: readonly ShowAsChoice[]): { noun: string | null; labels: Record<string, string>; stacked: boolean } {
+  const labels: Record<string, string> = Object.fromEntries(choices.map((c) => [c.id, c.label]))
+  const rates = choices.filter((c) => c.id !== 'total')
+  const tails = rates.map((c) => c.label.match(/^(.*?)\s+(?:of\s+)?(residents?|land(?: area)?)$/i))
+  const group = (m: RegExpMatchArray | null) => (m ? (/^resident/i.test(m[2]) ? 'residents' : 'land area') : null)
+  const noun = rates.length > 0 && tails.every((m) => m && group(m) === group(tails[0])) ? group(tails[0]) : null
+  if (noun) {
+    rates.forEach((c, i) => {
+      const rest = tails[i]![1].trim()
+      labels[c.id] = /^per$/i.test(rest) ? (noun === 'residents' ? 'Per person' : c.label) : rest
+    })
+  }
+  const stacked = Object.values(labels).some((l) => l.length > 12)
+  return { noun, labels, stacked }
+}
+
 /** The ValueMode a "Show as" click should store: 'auto' when it picks the recommendation. */
 export function valueModeForChoice(choice: ShowAsChoice['id'], recommended: NormalizationOption | null): ValueMode {
   if (recommended && choice === recommended.id) return 'auto'

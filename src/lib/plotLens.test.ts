@@ -3,6 +3,7 @@ import type { MeasureSpec } from '@/types'
 import { DISTRICTS } from './regions'
 import {
   availableLenses,
+  dodgeLabels,
   defaultLens,
   findTotalSeries,
   indexToBase,
@@ -11,6 +12,7 @@ import {
   profilePlotData,
   rankedAt,
   rankedMark,
+  shortSeriesLabels,
   resolvePlotLens,
   seriesYearMatrix,
   slopePairs,
@@ -202,5 +204,29 @@ describe('the stack puts picked parts at the bottom, groups the rest, and skips 
     const s = stackLayout(data, [2000, 2001, 2002], ['A', 'B', 'C'], ['C', 'A'], mode)
     const top = (y: number) => s.bands[s.bands.length - 1].points.find((p) => p.year === y)?.y1
     expect({ years: s.years, skipped: s.skipped, keys: s.bands.map((b) => b.key), top2000: top(2000), top2001: top(2001) }).toEqual(expected)
+  })
+})
+
+describe('direct labels keep a minimum gap inside the plot (D37)', () => {
+  it.each<[string, number[], number, number, number, number[]]>([
+    ['already apart: unchanged', [10, 40, 80], 14, 0, 100, [10, 40, 80]],
+    ['a collision pushes the lower label down', [50, 52], 14, 0, 100, [50, 64]],
+    ['input order is kept', [52, 50], 14, 0, 100, [64, 50]],
+    ['the bottom edge pushes labels back up', [95, 96], 14, 0, 100, [86, 100]],
+    ['too many for the room: packed from the top', [5, 5, 5], 14, 0, 20, [0, 14, 28]],
+  ])('%s', (_label, positions, gap, lo, hi, expected) => {
+    expect(dodgeLabels(positions, gap, lo, hi)).toEqual(expected)
+  })
+})
+
+describe('direct labels drop the phrase every series shares', () => {
+  it.each<[string, string[], string[]]>([
+    ['shared prefix with " - "', ['Total Vehicle Population - MOTOR CARS', 'Total Vehicle Population - BUSES'], ['MOTOR CARS', 'BUSES']],
+    ['shared prefix with "-"', ['Labour Statistics-Employment-Services', 'Labour Statistics-Employment-Industry'], ['Services', 'Industry']],
+    ['no separator: unchanged', ['Colombo', 'Colombo East'], ['Colombo', 'Colombo East']],
+    ['one series: unchanged', ['Total Fish Production - All'], ['Total Fish Production - All']],
+  ])('%s', (_label, names, expected) => {
+    const m = shortSeriesLabels(names)
+    expect(names.map((n) => m.get(n))).toEqual(expected)
   })
 })

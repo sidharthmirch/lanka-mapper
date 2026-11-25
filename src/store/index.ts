@@ -1,6 +1,7 @@
 'use client'
 
 import { create } from 'zustand'
+import type { PlotLensId } from '@/lib/plotLens'
 import { persist, devtools } from 'zustand/middleware'
 import type { AppTab, DatasetSource, LatLngTuple, MapAdminLevel, MapData, TabularData, ThemeMode, DatasetManifestEntry } from '@/types'
 import {
@@ -21,6 +22,7 @@ import { buildMapDataInterpolated, PROVINCE_TO_DISTRICTS } from '@/lib/mapInterp
 import { orderSeriesByMagnitude } from '@/lib/seriesOrder'
 import { canonicalProvinceName, provinceOfDistrict } from '@/lib/regionNames'
 import type { ValueMode } from '@/lib/displayedValues'
+import type { SourceView } from '@/lib/sourceInventory'
 
 interface LoadDatasetOptions {
   forceRefresh?: boolean
@@ -41,6 +43,10 @@ export interface UrlAnalysisState {
   tab?: AppTab
   /** "Show as" choice; omitted means 'auto'. */
   norm?: ValueMode
+  /** Plots lens; omitted means automatic. */
+  lens?: PlotLensId
+  /** Sources tab: the open source and section (URL-only, never persisted). */
+  source?: SourceView | null
 }
 
 /** The playback frame on the map, when playback is between two data years. */
@@ -87,6 +93,10 @@ interface AppState {
   /** Inclusive year range for the Plots tab (map tab uses currentYear). */
   plotYearRange: [number, number] | null
   plotSeriesSelection: string[]
+  /** Chart form on the Plots tab; null = the lens the data defaults to (src/lib/plotLens.ts). */
+  plotLens: PlotLensId | null
+  /** Sources tab: the source whose detail is open; null = the source list. URL-only, not persisted. */
+  sourceView: SourceView | null
   loading: boolean
   error: string | null
 
@@ -147,6 +157,8 @@ interface AppState {
   setCurrentTab: (tab: AppTab) => void
   setPlotYearRange: (range: [number, number]) => void
   setPlotSeriesSelection: (names: string[]) => void
+  setPlotLens: (lens: PlotLensId | null) => void
+  setSourceView: (view: SourceView | null) => void
   setThemeMode: (mode: ThemeMode) => void
   setGradientPresetId: (id: string) => void
   setValueMode: (mode: ValueMode) => void
@@ -286,6 +298,8 @@ export const useAppStore = create<AppState>()(
         seriesData: {},
         plotYearRange: null,
         plotSeriesSelection: [],
+        plotLens: null,
+        sourceView: null,
         loading: false,
         error: null,
 
@@ -369,6 +383,8 @@ export const useAppStore = create<AppState>()(
           else if (url.dataset) next.currentTab = 'map'
           // The link's "Show as" choice, or the recommendation.
           if (url.dataset || url.norm) next.valueMode = url.norm ?? 'auto'
+          if (url.dataset || url.lens) next.plotLens = url.lens ?? null
+          if (url.source !== undefined) next.sourceView = url.source
           if (url.region !== undefined) {
             const province = url.region ? canonicalProvinceName(url.region) : null
             next.selectedProvince = province
@@ -586,6 +602,9 @@ export const useAppStore = create<AppState>()(
               seriesData,
               plotYearRange: keepPlotChoices && latest.plotYearRange ? latest.plotYearRange : defaultPlotRange,
               plotSeriesSelection,
+              // A chosen lens belongs to the dataset it was chosen for (a link's lens is
+              // hydrated before the first load, so the same dataset keeps it).
+              plotLens: currentState.currentDataset === datasetId ? latest.plotLens : null,
               currentDatasetLevel: resolvedLevel,
               ...selection,
             })
@@ -644,6 +663,8 @@ export const useAppStore = create<AppState>()(
         },
         setPlotYearRange: (range) => set({ plotYearRange: range }),
         setPlotSeriesSelection: (names) => set({ plotSeriesSelection: names }),
+        setPlotLens: (lens) => set({ plotLens: lens }),
+        setSourceView: (view) => set({ sourceView: view }),
         setThemeMode: (mode) => set({ themeMode: mode }),
         setValueMode: (mode) => set({ valueMode: mode }),
         setGradientPresetId: (id) => set({ gradientPresetId: id }),

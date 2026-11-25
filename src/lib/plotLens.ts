@@ -532,7 +532,7 @@ export function smallMultiplePanels(seriesData: SeriesData, names: readonly stri
 }
 
 /** Measure for indexed values, so the UI formats them through formatValue like any index. */
-export const INDEXED_MEASURE: MeasureSpec = { kind: 'index', unit: 'index', scale: 1, additive: false, sourceDecimals: 1 }
+export const INDEXED_MEASURE: MeasureSpec = { kind: 'index', unit: 'index', scale: 1, additive: false, sourceDecimals: 0 }
 
 /**
  * Indexed view (D41): each series ÷ its value at the base year × 100. The base
@@ -607,4 +607,47 @@ export function stackLayout(
     }
   }
   return { mode, years: complete, skipped, bands, totals }
+}
+
+/**
+ * Direct-label layout (D37, D50): move label positions (pixels, any order) the
+ * least needed so neighbours sit at least `gap` apart inside [lo, hi]. Returns
+ * positions in input order. When there is not room for all, they are packed
+ * evenly from `lo`.
+ */
+export function dodgeLabels(positions: readonly number[], gap: number, lo = -Infinity, hi = Infinity): number[] {
+  const order = positions.map((p, i) => ({ p, i })).sort((a, b) => a.p - b.p || a.i - b.i)
+  const out = order.map((o) => Math.min(hi, Math.max(lo, o.p)))
+  for (let k = 1; k < out.length; k++) if (out[k] - out[k - 1] < gap) out[k] = out[k - 1] + gap
+  const last = out.length - 1
+  if (last >= 0 && out[last] > hi) {
+    out[last] = hi
+    for (let k = last - 1; k >= 0; k--) if (out[k + 1] - out[k] < gap) out[k] = out[k + 1] - gap
+    if (out[0] < lo) for (let k = 0; k <= last; k++) out[k] = lo + k * gap
+  }
+  const result = new Array<number>(positions.length)
+  order.forEach((o, k) => { result[o.i] = out[k] })
+  return result
+}
+
+/**
+ * Short names for direct labels: drop a leading phrase every series shares
+ * ("Total Vehicle Population - MOTOR CARS" → "MOTOR CARS"), cut at a " - ",
+ * "-" or ": " separator so a word is never split. Names that would become
+ * empty, or a single series, keep their full name.
+ */
+export function shortSeriesLabels(names: readonly string[]): Map<string, string> {
+  const out = new Map(names.map((n) => [n, n]))
+  if (names.length < 2) return out
+  let prefix = names[0]
+  for (const n of names) while (!n.startsWith(prefix)) prefix = prefix.slice(0, -1)
+  const cut = Math.max(prefix.lastIndexOf(' - '), prefix.lastIndexOf(': '), prefix.lastIndexOf('-'))
+  if (cut <= 0) return out
+  const sep = prefix.slice(cut).match(/^( - |: |-)/)?.[0] ?? ''
+  const strip = cut + sep.length
+  for (const n of names) {
+    const rest = n.slice(strip).trim()
+    if (rest) out.set(n, rest)
+  }
+  return out
 }

@@ -3,6 +3,7 @@ import type { DatasetManifestEntry, MeasureSpec } from '@/types'
 import { resolveMapDecision } from './normalize'
 import { classIndexFor } from './classify'
 import {
+  compactShowAsLabels,
   buildDisplayBase,
   buildDisplayFrame,
   denominatorCaption,
@@ -172,5 +173,19 @@ describe('flagged values and the colour scale', () => {
     expect(colombo.value).toBe(9000)
     expect(classIndexFor(colombo.value, base.classification!)).toBe(base.classification!.k - 1)
     expect(frame.qualityAt('Colombo')?.action ?? null).toBe(withFlag ? 'flag' : null)
+  })
+})
+
+describe('"Show as" labels fit their segments', () => {
+  const total = { id: 'total' as const, label: 'Total' }
+  it.each<[string, Array<{ id: never; label: string }>, string | null, string[], boolean]>([
+    ['rates per residents share the noun', [{ id: 'per-100k', label: 'Per 100,000 residents' }, { id: 'per-1000', label: 'Per 1,000 residents' }] as never, 'residents', ['Per 100,000', 'Per 1,000', 'Total'], false],
+    ['per resident becomes per person', [{ id: 'per-capita', label: 'Per resident' }] as never, 'residents', ['Per person', 'Total'], false],
+    ['land and residents mixed keep full labels, stacked', [{ id: 'per-1000', label: 'Per 1,000 residents' }, { id: 'per-km2', label: 'Per km² of land' }] as never, null, ['Per 1,000 residents', 'Per km² of land', 'Total'], true],
+    ['a long numerator noun stacks the rows', [{ id: 'per-1000', label: 'Arrivals per 1,000 residents' }] as never, 'residents', ['Arrivals per 1,000', 'Total'], true],
+  ])('%s', (_label, rates, noun, labels, stacked) => {
+    const choices = [...rates, total]
+    const r = compactShowAsLabels(choices)
+    expect([r.noun, choices.map((c) => r.labels[c.id]), r.stacked]).toEqual([noun, labels, stacked])
   })
 })
