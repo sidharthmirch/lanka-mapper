@@ -21,6 +21,12 @@
  *   --json, offline): the suspect-value detector over every series. New
  *   unreviewed candidates and stale entries warn; a malformed register entry
  *   fails.
+ * Source inventory (scripts/build-source-inventory.mjs --check): every
+ *   catalogue dataset is in exactly one source's pulled list, every
+ *   data-quality purge / withhold is in the inventory, and the committed files
+ *   match their inputs. Fails, except when only a pipeline snapshot refresh
+ *   (nuuuwan, LDFLK, CBSL) made it stale, which warns: the unattended pipeline
+ *   cannot rebuild it.
  * Upstream (skipped with --offline): the LDFLK district/province tables
  *   (latest year each) and nuuuwan all.json parse, and their region labels
  *   resolve with the app's own rules (src/lib/regions.ts and
@@ -642,7 +648,37 @@ function checkDataQuality() {
   return `data quality ${report.reviewed} reviewed, ${report.unreviewed.length} unreviewed`
 }
 
-const summary = [`${localCount} curated datasets`, `${nadaCount} NADA studies`, 'geo 25/9', 'denominators 25/9', checkMapDecisions(), checkDataQuality()]
+// ---------------------------------------------------------------------------
+// Source inventory (src/data/source-inventory.json + public/data/source-inventory/):
+// every catalogue dataset in exactly one source's pulled list, every purge /
+// withhold in the inventory, files in step with their inputs
+// ---------------------------------------------------------------------------
+
+function checkSourceInventory() {
+  const scope = 'source-inventory'
+  let report
+  try {
+    let out
+    try {
+      out = execFileSync(process.execPath, ['--no-warnings', path.join(ROOT, 'scripts/build-source-inventory.mjs'), '--check', '--json'], {
+        cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
+      })
+    } catch (e) {
+      if (!e.stdout) throw e
+      out = e.stdout
+    }
+    report = JSON.parse(out)
+  } catch (e) {
+    // Not able to build the catalogue here (old Node): the check cannot vouch for the inventory.
+    fail(scope, `could not run the inventory check: ${String(e.message).split('\n')[0]}`)
+    return 'source inventory (not checked)'
+  }
+  for (const e of report.errors) fail(scope, e)
+  for (const w of report.warnings) warn(scope, w)
+  return `source inventory ${report.sources.length} sources`
+}
+
+const summary = [`${localCount} curated datasets`, `${nadaCount} NADA studies`, 'geo 25/9', 'denominators 25/9', checkMapDecisions(), checkDataQuality(), checkSourceInventory()]
 if (!OFFLINE) {
   for (const [label, check] of [['LDFLK tables', checkLdflk], ['nuuuwan series', checkNuuuwan]]) {
     try {

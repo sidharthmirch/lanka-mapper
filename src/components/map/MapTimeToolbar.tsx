@@ -42,20 +42,22 @@ interface MapTimeToolbarProps {
 }
 
 
-/** Square transport button — hairline terminal control. */
 const transportButtonSx = {
   width: 34,
   height: 34,
   minWidth: 34,
   padding: 0,
-  borderRadius: '6px',
-  border: '1px solid var(--border-2)',
-  backgroundColor: 'var(--surface-2)',
+  borderRadius: '3px',
+  border: '1px solid var(--rule-strong)',
+  backgroundColor: 'var(--surface)',
   color: 'var(--ink)',
-  '&:hover': { backgroundColor: 'var(--surface-3)', borderColor: 'var(--ink-3)' },
-  '&:active': { transform: 'translateY(1px)' },
-  '&.Mui-disabled': { color: 'var(--ink-3)', opacity: 0.4, borderColor: 'var(--border)' },
+  '&:hover': { backgroundColor: 'var(--fill)', borderColor: 'var(--ink)' },
+  '&:active': { backgroundColor: 'var(--rule)' },
+  '&.Mui-disabled': { color: 'var(--ink-3)', opacity: 0.45, borderColor: 'var(--rule)' },
 } as const
+
+/** The current year: the largest numeral on the page, on the signal plate. Phones step it down so the scrubber keeps its width. */
+const YEAR_PLATE = 'num inline-flex items-center rounded border border-plate-edge bg-plate px-1.5 font-cond font-bold text-plate-ink'
 
 export default function MapTimeToolbar({
   currentYear,
@@ -89,7 +91,7 @@ export default function MapTimeToolbar({
   const sliderMax = Math.max(0, sortedYears.length - 1)
   const liveYear = scrubbing ? (playbackLinearYear as number) : currentYear
   const sliderValue = getTimelinePositionForYear(sortedYears, liveYear)
-  /** Integer display year — fractional playback time would flicker digits. */
+  /** Whole years only: fractional playback time would flicker the digits. */
   const headerYearText = String(Math.round(liveYear))
 
   const hasMultipleYears = sortedYears.length > 1
@@ -123,49 +125,45 @@ export default function MapTimeToolbar({
     }))
   }, [sortedYears, railWidth])
 
-  /** Terminal scrubber rail: thin track, accent fill, square playhead, mono ticks below. */
   const railSx = {
     py: 0,
-    color: 'var(--accent)',
+    color: 'var(--ink)',
     overflow: 'visible',
     '&.MuiSlider-marked': { marginBottom: '24px' },
     '& .MuiSlider-rail': {
       opacity: 1,
       height: 4,
-      borderRadius: 2,
-      backgroundColor: 'var(--border-2)',
+      borderRadius: 0,
+      backgroundColor: 'var(--rule)',
     },
     '& .MuiSlider-track': {
       border: 'none',
       height: 4,
-      borderRadius: 2,
-      backgroundColor: 'var(--accent)',
+      borderRadius: 0,
+      backgroundColor: 'var(--ink-2)',
     },
     '& .MuiSlider-thumb': {
-      width: 12,
-      height: 12,
+      width: 14,
+      height: 14,
       borderRadius: '3px',
-      backgroundColor: 'var(--accent)',
-      border: '2px solid var(--surface)',
-      boxShadow: '0 0 0 1px var(--accent)',
-      transition: 'box-shadow 160ms ease',
-      '&:hover, &.Mui-focusVisible': {
-        boxShadow: '0 0 0 1px var(--accent), 0 0 0 6px color-mix(in oklab, var(--accent) 22%, transparent)',
-      },
-      '&.Mui-active': { boxShadow: '0 0 0 1px var(--accent), 0 0 0 8px color-mix(in oklab, var(--accent) 26%, transparent)' },
+      backgroundColor: 'var(--plate)',
+      border: '2px solid var(--ink)',
+      boxShadow: 'none',
+      '&::before': { boxShadow: 'none' },
+      '&:hover': { boxShadow: '0 0 0 3px var(--rule)' },
+      '&.Mui-focusVisible': { boxShadow: 'none', outline: '2px solid var(--focus)', outlineOffset: '2px' },
+      '&.Mui-active': { boxShadow: '0 0 0 4px var(--rule)' },
     },
     '& .MuiSlider-thumb.Mui-disabled': {
-      width: 12,
-      height: 12,
-      backgroundColor: 'var(--accent)',
-      border: '2px solid var(--surface)',
-      boxShadow: '0 0 0 1px var(--accent)',
+      width: 14,
+      height: 14,
+      backgroundColor: 'var(--plate)',
+      border: '2px solid var(--ink)',
     },
     '& .MuiSlider-mark': { display: 'none' },
     '& .MuiSlider-markLabel': {
-      fontFamily: 'var(--font-mono), ui-monospace, monospace',
-      fontSize: 11,
-      letterSpacing: '0.04em',
+      fontSize: 12,
+      fontVariantNumeric: 'tabular-nums lining-nums',
       color: 'var(--ink-3)',
       whiteSpace: 'nowrap',
       top: '20px',
@@ -175,29 +173,23 @@ export default function MapTimeToolbar({
     [`& .MuiSlider-markLabel[data-index="${sliderMax}"]`]: { transform: 'translateX(-100%)' },
   } as const
 
-  // Single-year datasets: collapse to a compact readout — nothing to scrub.
+  // Single-year datasets: nothing to scrub, so the card is a readout.
   if (!hasMultipleYears) {
     return (
-      <Box
-        className="rounded-md border border-rule/85 bg-surface/94 px-4 py-2 shadow-[var(--shadow-md)] backdrop-blur-sm"
-        style={{ fontFamily: 'var(--font-mono), ui-monospace, monospace' }}
-      >
+      <Box className="rounded border border-rule bg-surface px-2.5 py-1.5 shadow-float">
         <Box className="flex items-center gap-3">
-          <span className="term-label">YEAR</span>
-          <span className="tabular-nums text-[15px] font-semibold text-[var(--accent)]">{currentYear}</span>
-          <span className="ml-auto text-[11px] tracking-[0.06em] text-[var(--ink-3)]">SINGLE FRAME · NO TIMELINE</span>
+          <span className={`${YEAR_PLATE} ${compact ? 'text-title' : 'text-year'}`}>{currentYear}</span>
+          <span className="text-s text-ink-2">Only year published</span>
         </Box>
       </Box>
     )
   }
 
   const yearReadout = (
-    <Box className="flex items-baseline gap-2">
-      <span className={`tabular-nums font-semibold leading-none text-[var(--accent)] ${compact ? 'text-[18px]' : 'text-[22px]'}`}>
-        {headerYearText}
-      </span>
+    <Box className="flex items-center gap-2">
+      <span data-testid="time-card-year" className={`${YEAR_PLATE} ${compact ? 'text-title' : 'text-year'}`}>{headerYearText}</span>
       {!compact && (
-        <span className="hidden text-[11px] tracking-[0.06em] text-[var(--ink-3)] sm:inline">
+        <span className="num hidden text-s text-ink-2 sm:inline">
           {sortedYears[0]}–{sortedYears[sortedYears.length - 1]}
         </span>
       )}
@@ -230,17 +222,17 @@ export default function MapTimeToolbar({
           sx={{
             width: 40,
             height: 40,
-            borderRadius: '7px',
-            border: '1px solid var(--accent)',
-            backgroundColor: playbackActive ? 'var(--accent)' : 'var(--accent-soft)',
-            color: playbackActive ? 'var(--bg)' : 'var(--accent)',
-            '&:hover': { backgroundColor: 'var(--accent)', color: 'var(--bg)' },
-            '&:active': { transform: 'translateY(1px)' },
+            borderRadius: '3px',
+            border: '1px solid var(--ink)',
+            backgroundColor: 'var(--ink)',
+            color: 'var(--ground)',
+            '&:hover': { backgroundColor: 'var(--ink-2)', borderColor: 'var(--ink-2)' },
+            '&:active': { backgroundColor: 'var(--ink-3)' },
             '&.Mui-disabled': {
               color: 'var(--ink-3)',
-              opacity: 0.4,
-              borderColor: 'var(--border)',
-              backgroundColor: 'var(--surface-2)',
+              opacity: 0.45,
+              borderColor: 'var(--rule)',
+              backgroundColor: 'var(--fill)',
             },
           }}
         >
@@ -272,14 +264,18 @@ export default function MapTimeToolbar({
         <IconButton
           size="small"
           aria-label={loopEnabled ? 'Disable looping' : 'Enable looping'}
+          aria-pressed={loopEnabled}
           disabled={loading}
           onClick={() => onLoopChange(!loopEnabled)}
-          sx={{
-            ...transportButtonSx,
-            color: loopEnabled ? 'var(--accent)' : 'var(--ink-2)',
-            borderColor: loopEnabled ? 'var(--accent)' : 'var(--border-2)',
-            backgroundColor: loopEnabled ? 'var(--accent-soft)' : 'var(--surface-2)',
-          }}
+          sx={loopEnabled
+            ? {
+                ...transportButtonSx,
+                color: 'var(--plate-ink)',
+                borderColor: 'var(--plate-edge)',
+                backgroundColor: 'var(--plate)',
+                '&:hover': { backgroundColor: 'var(--plate)', borderColor: 'var(--ink)' },
+              }
+            : transportButtonSx}
         >
           <LoopIcon sx={{ fontSize: 17 }} />
         </IconButton>
@@ -291,7 +287,7 @@ export default function MapTimeToolbar({
     <Box
       role="group"
       aria-label="Playback speed"
-      className="flex items-center overflow-hidden rounded-md border border-[var(--border-2)] bg-[var(--surface-2)]"
+      className="flex items-center overflow-hidden rounded border border-rule-strong bg-surface"
     >
       <Tooltip title="Slower playback">
         <span>
@@ -306,7 +302,7 @@ export default function MapTimeToolbar({
           </IconButton>
         </span>
       </Tooltip>
-      <span className="min-w-9 px-1 text-center tabular-nums text-[11px] font-semibold text-[var(--accent)]">
+      <span className="num min-w-9 px-1 text-center text-s font-semibold text-ink">
         {playbackSpeed}×
       </span>
       <Tooltip title="Faster playback">
@@ -360,8 +356,7 @@ export default function MapTimeToolbar({
     return (
       <Box
         data-testid="map-time-toolbar"
-        className="w-full rounded-md border border-rule/85 bg-surface/95 px-2.5 pb-1 pt-2 shadow-[var(--shadow-md)] backdrop-blur-sm"
-        style={{ fontFamily: 'var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace' }}
+        className="w-full rounded border border-rule bg-surface px-2 pb-1 pt-1.5 shadow-float"
       >
         <Box className="flex items-center gap-2.5">
           {yearReadout}
@@ -372,7 +367,7 @@ export default function MapTimeToolbar({
             aria-label="More playback controls"
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((v) => !v)}
-            sx={{ ...transportButtonSx, color: moreOpen ? 'var(--accent)' : 'var(--ink-2)' }}
+            sx={moreOpen ? { ...transportButtonSx, borderColor: 'var(--ink)', backgroundColor: 'var(--fill)' } : transportButtonSx}
           >
             <TuneIcon sx={{ fontSize: 17 }} />
           </IconButton>
@@ -392,10 +387,9 @@ export default function MapTimeToolbar({
   return (
     <Box
       data-testid="map-time-toolbar"
-      className="w-full rounded-md border border-rule/85 bg-surface/94 px-3 py-2.5 shadow-[var(--shadow-md)] backdrop-blur-sm sm:px-3.5 sm:py-3"
-      style={{ fontFamily: 'var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace' }}
+      className="w-full rounded border border-rule bg-surface px-3 py-2 shadow-float"
     >
-      <Box className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
+      <Box className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {yearReadout}
         <Box className="flex items-center gap-1.5">
           {previousButton}
@@ -405,12 +399,12 @@ export default function MapTimeToolbar({
         </Box>
         <Box className="ml-auto flex items-center gap-2.5">
           {speedGroup}
-          <span className="hidden tabular-nums text-[11px] tracking-[0.06em] text-[var(--ink-3)] min-[440px]:inline">
-            {String(currentIndex + 1).padStart(2, '0')}/{String(sortedYears.length).padStart(2, '0')}
+          <span className="num hidden text-s text-ink-3 min-[440px]:inline">
+            Year {currentIndex + 1} of {sortedYears.length}
           </span>
         </Box>
       </Box>
-      <Box ref={railRef} className="mt-2.5 px-1">{slider}</Box>
+      <Box ref={railRef} className="mt-2 px-1">{slider}</Box>
     </Box>
   )
 }

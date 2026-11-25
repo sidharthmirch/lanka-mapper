@@ -20,12 +20,15 @@ test('map renders the choropleth', async ({ page }) => {
   await expect(page.locator('.leaflet-container canvas').first()).toBeVisible()
 })
 
-test('theme toggle flips the register', async ({ page }) => {
+test('light is the default theme and the toggle flips it', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Switch to light theme' }).click()
-  await expect(page.locator('body')).toHaveClass(/light-mode/)
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
+  const html = page.locator('html')
   await page.getByRole('button', { name: 'Switch to dark theme' }).click()
-  await expect(page.locator('body')).toHaveClass(/dark-mode/)
+  await expect(html).toHaveAttribute('data-theme', 'dark')
+  await page.getByRole('button', { name: 'Switch to light theme' }).click()
+  await expect(html).toHaveAttribute('data-theme', 'light')
 })
 
 test('table tab ranks regions for the shared year', async ({ page }) => {

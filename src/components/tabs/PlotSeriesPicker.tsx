@@ -9,7 +9,7 @@ interface PlotSeriesPickerProps {
   seriesNames: string[]
   /** Selected names. */
   selected: string[]
-  /** Values per series as plotted (rates when normalised) — drives the largest → smallest order + swatch colors. */
+  /** Values per series as plotted (rates when normalised): sets the largest-first order and swatch colours. */
   seriesData: Record<string, Record<number, number>>
   /** Selected and pinned regions: always drawn and coloured first, as on the plot. */
   priority?: string[]
@@ -21,11 +21,11 @@ const SHOW_FILTER_THRESHOLD = 7
 const ALL_SERIES_CONFIRM_THRESHOLD = 12
 
 /**
- * Compact, finger-friendly series picker for the Plots tab. Long series names
- * (e.g. "Eligible for university admission as a percentage of number sat for GCE
- * (A or L)") were unreadable as truncated MUI chips; here each series is a full
- * roomy row with a checkbox and a swatch matching its chart line. Selecting
- * appends (preserving chart color order); a filter appears once the list is long.
+ * Series picker for the Plots tab. Each series is a full row (names such as
+ * "Eligible for university admission as a percentage of number sat for GCE
+ * (A or L)" are unreadable when truncated) with a checkbox and a swatch
+ * matching its line. Selecting appends, so line colours keep their order; a
+ * filter appears once the list is long.
  */
 export default function PlotSeriesPicker({ seriesNames, selected, seriesData, priority = [], onChange, isDark }: PlotSeriesPickerProps) {
   const [query, setQuery] = useState('')
@@ -61,13 +61,13 @@ export default function PlotSeriesPicker({ seriesNames, selected, seriesData, pr
     <div
       role="group"
       aria-label="Series on plot"
-      className="overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-2)]"
+      className="overflow-hidden rounded border border-rule bg-surface"
     >
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-2">
+      <div className="flex items-center justify-between gap-2 border-b border-rule bg-fill px-3 py-1.5">
         <div className="flex items-baseline gap-2">
-          <span className="term-label">Series on plot</span>
-          <span className="mono text-[11px] text-[var(--ink-3)]">
-            {selected.length}/{seriesNames.length}
+          <span className="label">Series on plot</span>
+          <span className="num text-s text-ink-3">
+            {selected.length} of {seriesNames.length}
           </span>
         </div>
         <div className="flex items-center gap-1">
@@ -84,7 +84,7 @@ export default function PlotSeriesPicker({ seriesNames, selected, seriesData, pr
               onChange(seriesNames)
             }}
             disabled={allOn}
-            className="mono rounded-[5px] border border-[var(--border-2)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40"
+            className="min-h-[26px] rounded border border-rule-strong bg-surface px-2 text-s font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule disabled:cursor-not-allowed disabled:border-rule disabled:text-ink-3 disabled:hover:bg-surface"
           >
             All
           </button>
@@ -92,7 +92,7 @@ export default function PlotSeriesPicker({ seriesNames, selected, seriesData, pr
             type="button"
             onClick={() => onChange([])}
             disabled={selected.length === 0}
-            className="mono rounded-[5px] border border-[var(--border-2)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40"
+            className="min-h-[26px] rounded border border-rule-strong bg-surface px-2 text-s font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule disabled:cursor-not-allowed disabled:border-rule disabled:text-ink-3 disabled:hover:bg-surface"
           >
             None
           </button>
@@ -100,21 +100,21 @@ export default function PlotSeriesPicker({ seriesNames, selected, seriesData, pr
       </div>
 
       {seriesNames.length >= SHOW_FILTER_THRESHOLD && (
-        <div className="border-b border-[var(--border)] p-2">
+        <div className="border-b border-rule p-2">
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter series…"
             aria-label="Filter series"
-            className="w-full rounded-[5px] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-[13px] text-[var(--ink)] outline-none placeholder:text-[var(--ink-3)] focus:border-[var(--accent)]"
+            className="w-full rounded border border-rule-strong bg-surface px-2.5 py-1.5 text-m text-ink placeholder:text-ink-3 hover:border-ink focus-visible:border-focus focus-visible:outline-offset-0"
           />
         </div>
       )}
 
       <ul className="max-h-[238px] overflow-y-auto overscroll-contain py-1">
         {filtered.length === 0 ? (
-          <li className="px-3 py-6 text-center text-[12px] text-[var(--ink-3)]">No series match “{query}”.</li>
+          <li className="px-3 py-6 text-center text-s text-ink-3">No series match “{query}”.</li>
         ) : (
           filtered.map((name) => {
             const on = selectedSet.has(name)
@@ -125,17 +125,17 @@ export default function PlotSeriesPicker({ seriesNames, selected, seriesData, pr
                   type="button"
                   aria-pressed={on}
                   onClick={() => toggle(name)}
-                  className={`flex w-full items-start gap-2.5 px-3 py-2 text-left transition-colors hover:bg-[var(--surface-3)] ${on ? 'bg-[color-mix(in_oklab,var(--accent)_9%,transparent)]' : ''}`}
+                  className="flex w-full items-start gap-2.5 px-3 py-1.5 text-left hover:bg-fill active:bg-rule"
                 >
                   <span
                     aria-hidden
-                    className={`mt-0.5 grid h-[15px] w-[15px] shrink-0 place-items-center rounded-[4px] border transition-colors ${
-                      on ? 'border-[var(--accent)] bg-[var(--accent)]' : 'border-[var(--border-2)] bg-[var(--surface)]'
+                    className={`mt-0.5 grid h-[15px] w-[15px] shrink-0 place-items-center rounded border ${
+                      on ? 'border-ink bg-ink' : 'border-rule-strong bg-surface'
                     }`}
                   >
-                    {on && <CheckIcon sx={{ fontSize: 11, color: 'var(--bg)' }} />}
+                    {on && <CheckIcon sx={{ fontSize: 12, color: 'var(--ground)' }} />}
                   </span>
-                  <span className="min-w-0 flex-1 break-words text-[12.5px] leading-snug text-[var(--ink)]">
+                  <span className="min-w-0 flex-1 break-words text-s text-ink">
                     {name}
                   </span>
                   {on && color && (
@@ -148,7 +148,7 @@ export default function PlotSeriesPicker({ seriesNames, selected, seriesData, pr
                   )}
                   {on && !color && (
                     <span
-                      className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full border border-[var(--ink-3)]"
+                      className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full border border-ink-3"
                       title={`Not drawn: the plot shows at most ${MAX_SERIES_COLORS} lines`}
                     >
                       <span className="sr-only">Not drawn: the plot shows at most {MAX_SERIES_COLORS} lines</span>

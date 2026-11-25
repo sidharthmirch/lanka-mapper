@@ -12,7 +12,7 @@ export const PROVINCE_TO_DISTRICTS: Record<string, string[]> = {
   'Sabaragamuwa Province': ['Ratnapura', 'Kegalle'],
 }
 
-export function lerpValues(a: number, b: number, t: number): number {
+function lerpValues(a: number, b: number, t: number): number {
   return a + (b - a) * t
 }
 
@@ -26,7 +26,7 @@ function observed(value: number | undefined): value is number {
  * were observed, and otherwise show the one observed endpoint only at its own
  * year. A real 0 is a value and interpolates like any other.
  */
-export function interpolateObserved(
+function interpolateObserved(
   values: Record<number, number> | undefined,
   y0: number,
   y1: number,

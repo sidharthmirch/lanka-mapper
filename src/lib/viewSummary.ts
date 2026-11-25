@@ -6,7 +6,7 @@
  * (`formatValue`), so the text matches the view digit for digit.
  */
 
-export interface RankedValue {
+interface RankedValue {
   name: string
   value: number
 }
@@ -46,7 +46,7 @@ export function summarizeRanking({ measure, year, values, expected, noun, format
   return `${measure}, ${year}: ${highest}, lowest ${bottom.name} ${format(bottom.value)}, median ${format(mid)}; ${coverage}.`
 }
 
-export interface SeriesSummary {
+interface SeriesSummary {
   name: string
   first: { year: number; value: number } | null
   last: { year: number; value: number } | null

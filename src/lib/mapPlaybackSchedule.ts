@@ -2,7 +2,7 @@
 export const FRAMES_PER_GAP = 12
 
 /** Base ms per animation frame at 1× speed. Tuned with FRAMES_PER_GAP. */
-export const MAP_PLAYBACK_BASE_MS = 450
+const MAP_PLAYBACK_BASE_MS = 450
 
 /** Converts a playback speed multiplier to a setInterval duration (ms). */
 export function getMapPlaybackFrameIntervalMs(speed: number): number {

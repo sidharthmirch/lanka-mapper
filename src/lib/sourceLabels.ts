@@ -1,6 +1,6 @@
 import type { DatasetSource } from '@/types'
 
-/** Short pill label for a dataset's catalog source. */
+/** Short label for a dataset's catalog source. */
 export function sourceShortLabel(source: DatasetSource): string {
   if (source === 'ldflk') return 'LDFLK'
   if (source === 'local') return 'GOV.LK'

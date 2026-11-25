@@ -16,7 +16,7 @@
  */
 
 export type ClassMethod = 'equal-interval' | 'natural-breaks' | 'quantile' | 'manual'
-export type ClassLevel = 'district' | 'province'
+type ClassLevel = 'district' | 'province'
 export type ClassSide = 'below' | 'neutral' | 'above'
 
 /** Serialisable result of a classification. */
@@ -59,7 +59,7 @@ export interface ClassifyOptions {
   units?: number
 }
 
-export const DEFAULT_K: Record<ClassLevel, number> = { district: 5, province: 4 }
+const DEFAULT_K: Record<ClassLevel, number> = { district: 5, province: 4 }
 const MAX_K: Record<ClassLevel, number> = { district: 6, province: 5 }
 
 // ---------------------------------------------------------------------------
@@ -80,7 +80,7 @@ function quantileOf(sorted: readonly number[], p: number): number {
 }
 
 /** Fisher–Pearson sample skewness g1 (0 for fewer than 3 values or no spread). */
-export function skewness(values: readonly number[]): number {
+function skewness(values: readonly number[]): number {
   const n = values.length
   if (n < 3) return 0
   const mean = values.reduce((a, b) => a + b, 0) / n
@@ -97,7 +97,7 @@ export function skewness(values: readonly number[]): number {
 }
 
 /** Any value beyond Q1 − 3·IQR or Q3 + 3·IQR. */
-export function hasExtremeOutliers(values: readonly number[]): boolean {
+function hasExtremeOutliers(values: readonly number[]): boolean {
   const s = finiteSorted(values)
   if (s.length < 4) return false
   const q1 = quantileOf(s, 0.25)
@@ -272,7 +272,7 @@ function resolveK(opts: ClassifyOptions, units: number, distinct: number): numbe
 }
 
 /** The R2.2 auto rule, applied to the values being classed. */
-export function autoMethod(values: readonly number[], opts: Pick<ClassifyOptions, 'midpoint' | 'threshold'> = {}): ClassMethod {
+function autoMethod(values: readonly number[], opts: Pick<ClassifyOptions, 'midpoint' | 'threshold'> = {}): ClassMethod {
   if (opts.midpoint !== undefined || opts.threshold !== undefined) return 'manual'
   return Math.abs(skewness(values)) < 1 && !hasExtremeOutliers(values) ? 'equal-interval' : 'natural-breaks'
 }
@@ -305,7 +305,7 @@ function divergingBreaks(min: number, max: number, mid: number, k: number, neutr
 }
 
 /** Which side of the midpoint each class lies on. */
-export function classSides(c: Pick<Classification, 'breaks' | 'min' | 'max' | 'midpoint'>): ClassSide[] | undefined {
+function classSides(c: Pick<Classification, 'breaks' | 'min' | 'max' | 'midpoint'>): ClassSide[] | undefined {
   if (c.midpoint === undefined) return undefined
   const bounds = [c.min, ...c.breaks, c.max]
   return bounds.slice(0, -1).map((lo, i) => {

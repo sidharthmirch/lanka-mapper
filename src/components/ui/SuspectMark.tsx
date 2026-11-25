@@ -15,7 +15,7 @@ export default function SuspectMark({ text, size = 13, decorative = false }: {
 }) {
   const a11y = decorative ? { 'aria-hidden': true as const } : { role: 'img', 'aria-label': text, title: text }
   return (
-    <span {...a11y} className="inline-flex shrink-0 align-[-2px] text-[var(--amber)]">
+    <span {...a11y} className="inline-flex shrink-0 align-[-2px] text-warn">
       <ErrorOutlineIcon sx={{ fontSize: size }} />
     </span>
   )

@@ -39,7 +39,7 @@ import type { ValueQuality } from './qualityRegister'
 /** 'auto' follows the decision; 'total' is proportional symbols; an option id picks that rate. */
 export type ValueMode = 'auto' | 'total' | NormalizationOptionId
 
-export const NORMALIZATION_OPTION_IDS: readonly NormalizationOptionId[] = [
+const NORMALIZATION_OPTION_IDS: readonly NormalizationOptionId[] = [
   'per-capita',
   'per-1000',
   'per-10k',
@@ -59,7 +59,7 @@ export function parseValueMode(raw: string | null | undefined): ValueMode | unde
 }
 
 /** Options of a decision that have denominators at this level for these years. */
-export function availableOptions(
+function availableOptions(
   decision: Pick<MapDecisionResult, 'options'>,
   level: RegionLevel | null,
   years?: readonly number[],
@@ -108,7 +108,7 @@ export interface ShowAsChoice {
 }
 
 /** Capitalise the first letter: "per 10,000 residents" → "Per 10,000 residents". */
-export function sentenceCase(text: string): string {
+function sentenceCase(text: string): string {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : text
 }
 
@@ -138,7 +138,7 @@ export function valueModeForChoice(choice: ShowAsChoice['id'], recommended: Norm
 }
 
 /** Strip internal rule references ("(R1.3)") from a decision reason for display. */
-export function plainReason(reason: string): string {
+function plainReason(reason: string): string {
   return reason.replace(/\s*\((?:R\d[^)]*|beyond guide)\)/g, '').replace(/\s+([.,;:])/g, '$1').trim()
 }
 
@@ -254,7 +254,7 @@ export interface DisplayedRow extends NormalizedMapRow {
 const IDENTITY_SERIES = new WeakMap<object, NormalizedSeries>()
 
 /** The series as displayed: normalised for a rate, the raw series otherwise. */
-export function displayedSeries(
+function displayedSeries(
   seriesData: Record<string, Record<number, number>>,
   level: RegionLevel,
   option: NormalizationOption | null,
@@ -270,7 +270,7 @@ export function displayedSeries(
 }
 
 /** Rows for one year (or a playback frame) as displayed, with the raw value and denominator kept. */
-export function displayedRows(
+function displayedRows(
   rawRows: readonly MapData[],
   level: RegionLevel,
   year: number,
@@ -296,7 +296,7 @@ export function displayedRows(
  * Rows for an interpolated playback frame, interpolated between the displayed
  * values of y0 and y1 (never a raw value divided by a mid-year denominator).
  */
-export function displayedFrameRows(
+function displayedFrameRows(
   series: NormalizedSeries,
   rawRows: readonly MapData[],
   level: RegionLevel,
@@ -312,7 +312,7 @@ export function displayedFrameRows(
 }
 
 /** One value per region (province datasets arrive expanded onto districts). */
-export function uniqueRegionValues(rows: readonly Pick<DisplayedRow, 'region' | 'value'>[]): number[] {
+function uniqueRegionValues(rows: readonly Pick<DisplayedRow, 'region' | 'value'>[]): number[] {
   const seen = new Map<string, number>()
   for (const r of rows) {
     const key = r.region.toLowerCase()
@@ -322,7 +322,7 @@ export function uniqueRegionValues(rows: readonly Pick<DisplayedRow, 'region' | 
 }
 
 /** Every finite value in a series (all regions, all years). */
-export function seriesValues(series: Record<string, Record<number, number>>): number[] {
+function seriesValues(series: Record<string, Record<number, number>>): number[] {
   const out: number[] = []
   for (const byYear of Object.values(series)) {
     for (const v of Object.values(byYear)) if (Number.isFinite(v)) out.push(v)
@@ -331,21 +331,21 @@ export function seriesValues(series: Record<string, Record<number, number>>): nu
 }
 
 /** The displayed MeasureSpec: the derived rate for a normalised view (decimals sized from all values). */
-export function displayedMeasure(raw: MeasureSpec, option: NormalizationOption | null, sample: readonly number[]): MeasureSpec {
+function displayedMeasure(raw: MeasureSpec, option: NormalizationOption | null, sample: readonly number[]): MeasureSpec {
   return option ? derivedMeasure(raw, option, sample) : raw
 }
 
 /** Region-years the data-quality register flags as suspect. */
-export type FlaggedPredicate = (region: string, year: number) => boolean
+type FlaggedPredicate = (region: string, year: number) => boolean
 /** The flag or withhold on one region-year (src/lib/qualityRegister.ts). */
-export type QualityLookup = (region: string, year: number) => ValueQuality | null
+type QualityLookup = (region: string, year: number) => ValueQuality | null
 
 /**
  * The series without its flagged region-years. Flagged values are still
  * drawn, but never set class breaks, the legend's min / max or the symbol
  * scale: one upstream typo must not stretch the whole colour scale.
  */
-export function withoutFlagged(
+function withoutFlagged(
   series: Record<string, Record<number, number>>,
   flagged: FlaggedPredicate | null | undefined,
 ): Record<string, Record<number, number>> {
@@ -368,7 +368,7 @@ export function withoutFlagged(
  * every year of the displayed series when there is one, else over this
  * year's region values. Province data classes on the 9 province values.
  */
-export function classifyDisplayed(input: {
+function classifyDisplayed(input: {
   series: Record<string, Record<number, number>> | null
   currentValues: readonly number[]
   level: RegionLevel
@@ -385,7 +385,7 @@ export function classifyDisplayed(input: {
 }
 
 /** Largest value over all years (symbols keep one size scale through playback, R8.3). */
-export function symbolMaxValue(series: Record<string, Record<number, number>> | null, currentValues: readonly number[]): number {
+function symbolMaxValue(series: Record<string, Record<number, number>> | null, currentValues: readonly number[]): number {
   let max = 0
   const values = series && Object.keys(series).length > 0 ? seriesValues(series) : currentValues
   for (const v of values) if (v > max) max = v

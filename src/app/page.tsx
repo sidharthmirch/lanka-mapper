@@ -3,13 +3,12 @@ import dynamic from 'next/dynamic'
 const HomePage = dynamic(() => import('@/app/HomePage'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-screen w-screen items-center justify-center bg-[var(--bg)]">
-      <div className="flex items-center gap-2.5">
-        <span
-          className="h-4 w-2 animate-pulse bg-[var(--accent)]"
-          style={{ boxShadow: '0 0 12px color-mix(in oklab, var(--accent) 55%, transparent)' }}
-        />
-        <span className="mono text-[12px] uppercase tracking-[0.16em] text-[var(--ink-3)]">Lanka Mapper</span>
+    <div className="flex h-screen w-screen flex-col bg-ground">
+      <div className="flex h-12 items-center bg-rail px-4">
+        <span className="font-semi text-l font-bold text-rail-ink">Lanka Mapper</span>
+      </div>
+      <div className="flex flex-1 items-center justify-center">
+        <span role="status" className="text-m text-ink-2">Loading…</span>
       </div>
     </div>
   ),

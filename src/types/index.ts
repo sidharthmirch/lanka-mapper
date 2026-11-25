@@ -1,30 +1,6 @@
 /** Geographic coordinate pair used by map state and bounds. */
 export type LatLngTuple = [lat: number, lng: number]
 
-/** Leaflet-style map bounds represented by south-west and north-east corners. */
-export type MapBounds = [southWest: LatLngTuple, northEast: LatLngTuple]
-
-/**
- * Minimal geometry model for district boundaries used in Sri Lanka map layers.
- */
-export interface DistrictGeometry {
-  type: 'Polygon' | 'MultiPolygon'
-  coordinates: LatLngTuple[][] | LatLngTuple[][][]
-}
-
-/**
- * GeoJSON feature for a Sri Lanka district boundary with district-specific properties.
- */
-export interface DistrictFeature {
-  type: 'Feature'
-  geometry: DistrictGeometry
-  properties: {
-    electoralDistrict: string
-    electoralDistrictCode: string
-    [key: string]: unknown
-  }
-}
-
 /** ldflk + nuuuwan are the live upstream catalogs; local = static datasets we curate (data.gov.lk / CBSL / DCS). */
 export type DatasetSource = 'ldflk' | 'nuuuwan' | 'local'
 
@@ -179,8 +155,3 @@ export type ThemeMode = 'light' | 'dark' | 'system'
  */
 export type MapAdminLevel = 'province' | 'district' | 'city'
 
-export interface ColorScale {
-  min: number
-  max: number
-  colors: string[]
-}

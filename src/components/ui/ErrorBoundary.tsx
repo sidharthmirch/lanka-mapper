@@ -1,8 +1,7 @@
 'use client'
 
 import { Component, ReactNode } from 'react'
-import { Box, Typography, Button } from '@mui/material'
-import { Error as ErrorIcon } from '@mui/icons-material'
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
 
 interface Props {
   children: ReactNode
@@ -35,30 +34,25 @@ export default class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <Box className="h-screen w-screen flex items-center justify-center bg-[var(--bg)] p-4">
-          <Box className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-8 max-w-md text-center shadow-[var(--shadow-md)]">
-            <ErrorIcon className="mb-4" style={{ fontSize: 64, color: 'var(--alert)' }} />
-            <Typography variant="h5" className="mb-2 font-medium" style={{ color: 'var(--ink)' }}>
-              Something went wrong
-            </Typography>
-            <Typography variant="body2" className="mb-4" style={{ color: 'var(--ink-2)' }}>
-              {this.state.error?.message || 'An unexpected error occurred'}
-            </Typography>
-            <Button
-              variant="contained"
-              color="primary"
-              onClick={() => {
-                // Soft reset: clearing the boundary is enough to re-mount
-                // the children and preserve sidebar / tab / playback state.
-                // A full page reload should stay reserved for genuinely
-                // unrecoverable failures.
-                this.setState({ hasError: false, error: null })
-              }}
+        <div role="alert" className="flex h-screen w-screen items-center justify-center bg-ground p-4">
+          <div className="w-full max-w-md rounded border border-rule bg-surface p-5">
+            <h2 className="flex items-center gap-2 font-semi text-l font-bold text-ink">
+              <ErrorOutlineIcon sx={{ fontSize: 20, color: 'var(--warn)' }} />
+              This view stopped working
+            </h2>
+            <p className="mt-2 text-m text-ink-2">
+              {this.state.error?.message || 'An unexpected error occurred.'} Try again to reload the view; your dataset, year and selection are kept.
+            </p>
+            <button
+              type="button"
+              // Clearing the boundary re-mounts the children and keeps store state; a page reload would lose playback and sidebar state.
+              onClick={() => this.setState({ hasError: false, error: null })}
+              className="mt-4 min-h-[32px] rounded border border-rule-strong bg-surface px-3 text-m font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule"
             >
-              Try Again
-            </Button>
-          </Box>
-        </Box>
+              Try again
+            </button>
+          </div>
+        </div>
       )
     }
 

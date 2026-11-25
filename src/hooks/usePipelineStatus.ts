@@ -12,7 +12,7 @@ function isPipelineStatus(value: unknown): value is PipelineStatus {
 }
 
 /** One shared read of `pipeline-status.json`. Missing or malformed → null, never an error. */
-export function loadPipelineStatus(): Promise<PipelineStatus | null> {
+function loadPipelineStatus(): Promise<PipelineStatus | null> {
   if (!request) {
     request = fetch(`${PUBLIC_BASE_PATH}/data/pipeline-status.json`, { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))

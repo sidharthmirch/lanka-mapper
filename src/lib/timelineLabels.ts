@@ -1,4 +1,4 @@
-/** A four-digit year label at 11px mono is ~30px wide; keep a clear gap between labels. */
+/** A four-digit year label is under 30px wide at the axis size; keep a clear gap between labels. */
 const LABEL_WIDTH_PX = 30
 const LABEL_GAP_PX = 14
 /** Centre-to-centre spacing between two centred interior labels. */

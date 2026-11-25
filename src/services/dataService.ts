@@ -192,6 +192,48 @@ export function getParseDiagnostics(): Record<string, ParseDiagnostic> {
   }]))
 }
 
+/**
+ * What became of each raw nuuuwan series, keyed like `placeholderZeros`
+ * (`nuuuwan:<source>:<category>:<sub_category>`; several raw rows share a key
+ * when CBSL publishes one series at several frequencies). `groups` are the
+ * region / national groups the rows joined; `dropped` counts rows left out of
+ * every group, by rule. Read by scripts/build-source-inventory.mjs so the
+ * Sources tab can say which upstream series are not shown and why.
+ */
+export type NuuuwanDropRule =
+  | 'no-numeric-values' // no (period, number) point at all
+  | 'placeholder-zeros-only' // only a leading zero run, judged a placeholder
+  | 'no-complete-year' // sub-annual points that never cover a complete year
+  | 'unusable-name' // sub_category empty or "()"
+  | 'single-series-category' // national category with only one series
+  | 'measure-conflict' // members' measures could not be merged into one
+
+export interface NuuuwanSeriesDisposition {
+  rows: number
+  groups: string[]
+  dropped: Partial<Record<NuuuwanDropRule, number>>
+}
+
+const nuuuwanDispositions = new Map<string, NuuuwanSeriesDisposition>()
+
+function nuuuwanSeriesKey(series: { sourceId: string; category: string; subCategory: string }): string {
+  return `nuuuwan:${series.sourceId}:${series.category}:${series.subCategory}`
+}
+
+function noteNuuuwanSeries(key: string, outcome: { group: string } | { dropped: NuuuwanDropRule }): void {
+  const entry = nuuuwanDispositions.get(key) ?? { rows: 0, groups: [], dropped: {} }
+  if ('group' in outcome) {
+    if (!entry.groups.includes(outcome.group)) entry.groups.push(outcome.group)
+  } else {
+    entry.dropped[outcome.dropped] = (entry.dropped[outcome.dropped] ?? 0) + 1
+  }
+  nuuuwanDispositions.set(key, entry)
+}
+
+export function getNuuuwanSeriesDispositions(): Record<string, NuuuwanSeriesDisposition> {
+  return Object.fromEntries(Array.from(nuuuwanDispositions.entries()).map(([k, v]) => [k, { rows: v.rows, groups: [...v.groups], dropped: { ...v.dropped } }]))
+}
+
 function normalizeLocationToken(value: string): string {
   return value
     .toLowerCase()
@@ -613,7 +655,10 @@ function analyseNuuuwanSeries(parsedSeries: ParsedNuuuwanSeries, siblingsShowZer
   } else if (zeroRun.keptBecause === 'siblings' || zeroRun.keptBecause === 'ramp') {
     parseDiagnostics.set(key, { dropped: [], totals: [], leadingZerosKept: zeroRun.keptBecause })
   }
-  if (entries.length === 0) return null
+  if (entries.length === 0) {
+    noteNuuuwanSeries(key, { dropped: zeroRun.dropped.length > 0 ? 'placeholder-zeros-only' : 'no-numeric-values' })
+    return null
+  }
 
   const points = entries
     .map(([key, value]) => [parsePeriodKey(key), value] as [PeriodKey | null, number])
@@ -623,7 +668,10 @@ function analyseNuuuwanSeries(parsedSeries: ParsedNuuuwanSeries, siblingsShowZer
   const rolled = rollupToAnnual(entries, measure.annualRollup ?? 'last', {
     requireYearEnd: requiresYearEnd(measure, subCategory, cumulative),
   })
-  if (Object.keys(rolled.values).length === 0) return null
+  if (Object.keys(rolled.values).length === 0) {
+    noteNuuuwanSeries(key, { dropped: 'no-complete-year' })
+    return null
+  }
 
   return {
     sourceId,
@@ -713,6 +761,13 @@ async function fetchNuuuwanGroups(options: FetchOptions = {}): Promise<Record<st
   const fetchedAt = fetched?.fetchedAt ?? nuuuwanCatalogCache?.fetchedAt ?? new Date().toISOString()
 
   const parsedSeries = allSeries.map(parseNuuuwanSeries)
+  nuuuwanDispositions.clear()
+  parsedSeries.forEach((parsed) => {
+    const key = nuuuwanSeriesKey(parsed)
+    const entry = nuuuwanDispositions.get(key) ?? { rows: 0, groups: [], dropped: {} }
+    entry.rows += 1
+    nuuuwanDispositions.set(key, entry)
+  })
   // Sibling evidence per region group: does zero occur there as a real value?
   const groupShowsZero = new Map<string, boolean>()
   parsedSeries.forEach(({ groupKey, entries }) => {
@@ -759,6 +814,7 @@ async function fetchNuuuwanGroups(options: FetchOptions = {}): Promise<Record<st
     }
     const group = finalizeGroup({ ...draft, members: agreeing })
     if (group) groupsByKey[group.key] = group
+    agreeing.forEach((m) => noteNuuuwanSeries(nuuuwanSeriesKey(m.series), group ? { group: group.key } : { dropped: 'measure-conflict' }))
   })
 
   // Second pass: national series, one group per (source, category), split by
@@ -766,7 +822,10 @@ async function fetchNuuuwanGroups(options: FetchOptions = {}): Promise<Record<st
   // US$ earnings and y-o-y %), so every dataset has exactly one unit.
   const byCategory = new Map<string, AnalysedSeries[]>()
   nationalCandidates.forEach((series) => {
-    if (!isUsableSeriesEntityName(series.subCategory)) return
+    if (!isUsableSeriesEntityName(series.subCategory)) {
+      noteNuuuwanSeries(nuuuwanSeriesKey(series), { dropped: 'unusable-name' })
+      return
+    }
     const key = [series.sourceId, series.category.trim(), 'national'].join('::')
     const list = byCategory.get(key) ?? []
     list.push(series)
@@ -776,7 +835,10 @@ async function fetchNuuuwanGroups(options: FetchOptions = {}): Promise<Record<st
   byCategory.forEach((seriesList, baseKey) => {
     const entityNames = new Set(seriesList.map((s) => s.subCategory))
     // Require at least 2 entities for a meaningful group.
-    if (entityNames.size < 2) return
+    if (entityNames.size < 2) {
+      seriesList.forEach((series) => noteNuuuwanSeries(nuuuwanSeriesKey(series), { dropped: 'single-series-category' }))
+      return
+    }
     const bySignature = new Map<string, AnalysedSeries[]>()
     seriesList.forEach((series) => {
       const sig = measureSignature(series.measure)
@@ -798,6 +860,7 @@ async function fetchNuuuwanGroups(options: FetchOptions = {}): Promise<Record<st
       }
       const group = finalizeGroup(draft)
       if (group) groupsByKey[group.key] = group
+      members.forEach((series) => noteNuuuwanSeries(nuuuwanSeriesKey(series), group ? { group: group.key } : { dropped: 'measure-conflict' }))
     })
   })
 

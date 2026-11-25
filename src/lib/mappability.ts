@@ -46,7 +46,7 @@ import { isTotalLabel, resolveDistrict, resolveProvince } from './regions'
 
 export type SuitabilityView = 'map' | 'plot' | 'table'
 
-export interface SuitabilityFactor {
+interface SuitabilityFactor {
   /** `axis.name`, e.g. `map.geography`. */
   id: string
   /** Points this factor is worth on its axis (axis weights sum to 100). */
@@ -74,7 +74,7 @@ export interface AssessOptions {
   decisions?: MapDecisions
 }
 
-export const MAP_THRESHOLD = 50
+const MAP_THRESHOLD = 50
 
 const WEIGHTS = {
   map: { geography: 30, measure: 30, timeDepth: 15, focus: 15, freshness: 10 },

@@ -8,7 +8,7 @@ import type { MeasureSpec } from '@/types'
  * - `dot`: a position mark on a common scale, for index-type measures whose
  *   zero is arbitrary (D5), with the base value drawn when it is in range.
  */
-export type RankingEncoding = 'bar' | 'diverging' | 'dot'
+type RankingEncoding = 'bar' | 'diverging' | 'dot'
 
 export interface RankingScale {
   encoding: RankingEncoding

@@ -16,6 +16,4 @@ interface MapDecisionsFile {
 
 const file = raw as unknown as MapDecisionsFile
 
-export const MAP_DECISIONS_VERSION: number = file.version
-
 export const MAP_DECISIONS: MapDecisions = Object.freeze({ ...file.decisions })

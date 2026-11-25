@@ -16,7 +16,7 @@ import {
   normalizeDistrict,
   normalizeProvince,
 } from '@/services/dataService'
-import { type AccentTone, DEFAULT_ACCENT_ID, DEFAULT_GRADIENT_ID } from '@/lib/uiThemePresets'
+import { DEFAULT_GRADIENT_ID, isGradientPresetId } from '@/lib/uiThemePresets'
 import { buildMapDataInterpolated, PROVINCE_TO_DISTRICTS } from '@/lib/mapInterpolation'
 import { orderSeriesByMagnitude } from '@/lib/seriesOrder'
 import { canonicalProvinceName, provinceOfDistrict } from '@/lib/regionNames'
@@ -44,7 +44,7 @@ export interface UrlAnalysisState {
 }
 
 /** The playback frame on the map, when playback is between two data years. */
-export interface MapFrame {
+interface MapFrame {
   y0: number
   y1: number
   t: number
@@ -110,10 +110,6 @@ interface AppState {
   currentTab: AppTab
   showTooltips: boolean
   themeMode: ThemeMode
-  /** UI accent (MUI primary + `--primary`). */
-  accentPresetId: string
-  /** Bold preset colors vs soft grey-tint (`soft`) for primary UI. */
-  accentTone: AccentTone
   /** Choropleth / region shading color ramp. */
   gradientPresetId: string
   /**
@@ -152,8 +148,6 @@ interface AppState {
   setPlotYearRange: (range: [number, number]) => void
   setPlotSeriesSelection: (names: string[]) => void
   setThemeMode: (mode: ThemeMode) => void
-  setAccentPresetId: (id: string) => void
-  setAccentTone: (tone: AccentTone) => void
   setGradientPresetId: (id: string) => void
   setValueMode: (mode: ValueMode) => void
   toggleSidebar: () => void
@@ -306,11 +300,7 @@ export const useAppStore = create<AppState>()(
         showCebLive: false,
         currentTab: 'map',
         showTooltips: true,
-        // Dark-first: the terminal boots into the warm-dark register. A returning
-        // user who explicitly chose light keeps it (see migrate v8).
-        themeMode: 'dark',
-        accentPresetId: DEFAULT_ACCENT_ID,
-        accentTone: 'main',
+        themeMode: 'light',
         gradientPresetId: DEFAULT_GRADIENT_ID,
         valueMode: 'auto',
         mapFrame: null,
@@ -655,8 +645,6 @@ export const useAppStore = create<AppState>()(
         setPlotYearRange: (range) => set({ plotYearRange: range }),
         setPlotSeriesSelection: (names) => set({ plotSeriesSelection: names }),
         setThemeMode: (mode) => set({ themeMode: mode }),
-        setAccentPresetId: (id) => set({ accentPresetId: id }),
-        setAccentTone: (tone) => set({ accentTone: tone }),
         setValueMode: (mode) => set({ valueMode: mode }),
         setGradientPresetId: (id) => set({ gradientPresetId: id }),
         toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
@@ -699,7 +687,7 @@ export const useAppStore = create<AppState>()(
       }),
       {
         name: 'sri-lanka-visualizer',
-        version: 10,
+        version: 11,
         migrate: (persistedState: unknown, version: number) => {
           const state = persistedState as Record<string, unknown>
           if (version === 0) {
@@ -716,21 +704,11 @@ export const useAppStore = create<AppState>()(
             // Field removed: plotYScaleMode never shipped
             delete state.plotYScaleMode
           }
-          if (version < 4) {
-            state.accentPresetId = state.accentPresetId ?? DEFAULT_ACCENT_ID
-            state.gradientPresetId = state.gradientPresetId ?? DEFAULT_GRADIENT_ID
-          }
-          if (version < 6) {
-            state.accentTone = (state.accentTone as AccentTone | undefined) ?? 'main'
-          }
           if (version < 7) {
             // visualizationMode removed (heatmap never wired)
             delete state.visualizationMode
           }
           if (version < 8) {
-            // Terminal redesign defaults to the warm-dark register. Promote
-            // `system` (the old default) to explicit dark; honor a prior
-            // explicit light/dark choice.
             if (state.themeMode == null || state.themeMode === 'system') {
               state.themeMode = 'dark'
             }
@@ -745,6 +723,12 @@ export const useAppStore = create<AppState>()(
             delete state.colorScaleMode
             delete state.colorScale
           }
+          if (version < 11) {
+            // Accent pickers retired; ramps renamed. A stored theme choice is kept.
+            delete state.accentPresetId
+            delete state.accentTone
+            if (!isGradientPresetId(state.gradientPresetId)) state.gradientPresetId = DEFAULT_GRADIENT_ID
+          }
           return state as unknown as AppState
         },
         partialize: (state) => ({
@@ -755,8 +739,6 @@ export const useAppStore = create<AppState>()(
           selectedMetric: state.selectedMetric,
           themeMode: state.themeMode,
           currentDataset: state.currentDataset,
-          accentPresetId: state.accentPresetId,
-          accentTone: state.accentTone,
           gradientPresetId: state.gradientPresetId,
         }),
       },
@@ -764,45 +746,3 @@ export const useAppStore = create<AppState>()(
     { name: 'SriLankaStore' },
   ),
 )
-
-export const useMapState = () => useAppStore((state) => ({
-  center: state.mapCenter,
-  zoom: state.zoom,
-  selectedDistrict: state.selectedDistrict,
-  selectedProvince: state.selectedProvince,
-}))
-
-export const useDataState = () => useAppStore((state) => ({
-  dataset: state.currentDataset,
-  year: state.currentYear,
-  data: state.data,
-  selectedMetric: state.selectedMetric,
-  currentDatasetLevel: state.currentDatasetLevel,
-  currentDatasetSource: state.currentDatasetSource,
-  currentDatasetSecondarySource: state.currentDatasetSecondarySource,
-  currentDatasetUnit: state.currentDatasetUnit,
-  availableMetrics: state.availableMetrics,
-  tableData: state.tableData,
-  seriesData: state.seriesData,
-  plotYearRange: state.plotYearRange,
-  plotSeriesSelection: state.plotSeriesSelection,
-  loading: state.loading,
-  error: state.error,
-  datasetManifest: state.datasetManifest,
-  catalogLoading: state.catalogLoading,
-  lastCatalogSync: state.lastCatalogSync,
-  catalogCounts: state.catalogCounts,
-}))
-
-export const useUIState = () => useAppStore((state) => ({
-  sidebarOpen: state.sidebarOpen,
-  showChoropleth: state.showChoropleth,
-  showCentroids: state.showCentroids,
-  mapAdminLevel: state.mapAdminLevel,
-  currentTab: state.currentTab,
-  showTooltips: state.showTooltips,
-  themeMode: state.themeMode,
-  accentPresetId: state.accentPresetId,
-  accentTone: state.accentTone,
-  gradientPresetId: state.gradientPresetId,
-}))

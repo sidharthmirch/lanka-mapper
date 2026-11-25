@@ -6,7 +6,7 @@ import { resolveMeasure } from '@/lib/formatDataValue'
 import type { DatasetManifestEntry, MeasureSpec } from '@/types'
 
 /** The curated district indicators (public/data/local) shown in a region profile. */
-export const DISTRICT_INDICATORS: ReadonlyArray<{ id: string; label: string; metric?: string }> = [
+const DISTRICT_INDICATORS: ReadonlyArray<{ id: string; label: string; metric?: string }> = [
   { id: 'population-by-district-census', label: 'Population' },
   { id: 'population-change-by-district-2012-2024', label: 'Population change since 2012', metric: 'Change %' },
   { id: 'poverty-by-district', label: 'Poverty headcount' },

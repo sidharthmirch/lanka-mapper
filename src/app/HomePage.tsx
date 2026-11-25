@@ -11,6 +11,8 @@ import {
   useMediaQuery,
 } from '@mui/material'
 import CloseIcon from '@mui/icons-material/Close'
+import AddIcon from '@mui/icons-material/Add'
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useShallow } from 'zustand/react/shallow'
 import Sidebar from '@/components/ui/Sidebar'
@@ -19,7 +21,7 @@ import { useAppStore } from '@/store'
 import ErrorBoundary from '@/components/ui/ErrorBoundary'
 import RankingsChart from '@/components/tabs/RankingsChart'
 import MapTimeToolbar, { type MapPlaybackSpeed } from '@/components/map/MapTimeToolbar'
-import MapColorLegend from '@/components/map/MapColorLegend'
+import MapColorLegend, { PlantLegend } from '@/components/map/MapColorLegend'
 import CebLivePanel from '@/components/map/CebLivePanel'
 import FloatingPanel from '@/components/map/FloatingPanel'
 import {
@@ -31,11 +33,8 @@ import {
   type PlaybackFrame,
 } from '@/lib/mapPlaybackSchedule'
 import type { AppTab, DatasetManifestEntry, MapAdminLevel } from '@/types'
-import {
-  applyRegionShadingGradientCssVars,
-  getAccentUiPalette,
-  getGradientColors,
-} from '@/lib/uiThemePresets'
+import { applyRegionShadingGradientCssVars, getGradientScheme, swatchStops } from '@/lib/uiThemePresets'
+import { themeTokens } from '@/lib/themeTokens'
 import { formatRank, formatValue, measureUnitLabel } from '@/lib/formatDataValue'
 import type { MapViewportPlacement } from '@/lib/mapViewport'
 import { useActiveDataset, useActiveMeasure, useRegionModel } from '@/hooks/useAnalysis'
@@ -53,8 +52,8 @@ const MAP_HINT_KEY = 'lanka-mapper:map-hint-dismissed'
 const SriLankaMap = dynamic(() => import('@/components/map/SriLankaMap'), {
   ssr: false,
   loading: () => (
-    <Box className="flex h-full w-full items-center justify-center bg-[var(--bg)]">
-      <span className="text-[12px] text-[var(--ink-3)]">Loading map…</span>
+    <Box className="flex h-full w-full items-center justify-center bg-ground">
+      <span role="status" className="text-m text-ink-2">Loading map…</span>
     </Box>
   ),
 })
@@ -62,6 +61,8 @@ const SriLankaMap = dynamic(() => import('@/components/map/SriLankaMap'), {
 const TimeSeriesChart = dynamic(() => import('@/components/tabs/TimeSeriesChart'))
 const DataTable = dynamic(() => import('@/components/tabs/DataTable'))
 const SourcesContent = dynamic(() => import('@/components/tabs/SourcesContent'))
+
+const SECONDARY_BUTTON = 'min-h-[32px] rounded border border-rule-strong bg-surface px-2.5 text-m font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule'
 
 const CATALOG_POLL_INTERVAL = 20 * 60 * 1000
 const ACTIVE_DATASET_POLL_INTERVAL = 6 * 60 * 1000
@@ -129,8 +130,6 @@ export default function HomePage() {
     catalogCounts,
     plotYearRange,
     plotSeriesSelection,
-    accentPresetId,
-    accentTone,
     gradientPresetId,
   } = useAppStore(
     useShallow((s) => ({
@@ -167,8 +166,6 @@ export default function HomePage() {
       catalogCounts: s.catalogCounts,
       plotYearRange: s.plotYearRange,
       plotSeriesSelection: s.plotSeriesSelection,
-      accentPresetId: s.accentPresetId,
-      accentTone: s.accentTone,
       gradientPresetId: s.gradientPresetId,
     })),
   )
@@ -230,7 +227,7 @@ export default function HomePage() {
   const [mounted, setMounted] = useState(false)
   const [urlReady, setUrlReady] = useState(false)
   const prefersReducedMotion = useReducedMotion() ?? false
-  /** Floating "Top Regions" card can be closed (restored via the on-map chip). */
+  /** The Top Regions card can be closed; an on-map button restores it. */
   const [rankingsHidden, setRankingsHidden] = useState(false)
   const [mapViewportPlacement, setMapViewportPlacement] = useState<MapViewportPlacement>('auto')
   const [mapPlaybackActive, setMapPlaybackActive] = useState(false)
@@ -309,7 +306,7 @@ export default function HomePage() {
   )
 
   const mapClassColors = useMemo(
-    () => (displayed.classification ? classColorsFor(displayed.classification, getGradientColors(gradientPresetId), isDarkMode) : []),
+    () => (displayed.classification ? classColorsFor(displayed.classification, getGradientScheme(gradientPresetId), isDarkMode) : []),
     [displayed.classification, gradientPresetId, isDarkMode],
   )
   /** What the map shows: "Crime by District per 100,000 residents". */
@@ -329,6 +326,13 @@ export default function HomePage() {
       format: (v) => formatValue(v, mapMeasure, 'inline', { domain: mapModel.domain, withUnit: false }),
     })
   }, [mapModel, mapMeasure, shownTitle])
+  const subtitle = useMemo(() => {
+    const shownAs = currentTab === 'map' || (currentTab === 'plots' && displayed.option) ? shownAsSuffix(displayed.option) : null
+    if (shownAs) return shownAs
+    if (!activeDataset || currentTab === 'sources') return null
+    const unit = measureUnitLabel(currentTab === 'table' ? measure : mapMeasure, 'table')
+    return unit === '%' ? 'Percent' : unit || null
+  }, [currentTab, displayed.option, activeDataset, measure, mapMeasure])
   const tooltipYear = mapPlaybackActive && playbackLinearYear !== null ? Math.round(playbackLinearYear) : currentYear
   const selectedRow = selectedRegionName && mapModel ? mapModel.byName.get(selectedRegionName.toLowerCase()) ?? null : null
   // The profile lives in the inspector; on the map a compact readout appears
@@ -359,40 +363,65 @@ export default function HomePage() {
   }, [randomCandidates, loadDataset, stopPlayback])
 
   const theme = useMemo(() => {
-    const accent = getAccentUiPalette(accentPresetId, accentTone, isDarkMode)
+    const t = themeTokens(isDarkMode)
     return createTheme({
       palette: {
         mode: isDarkMode ? 'dark' : 'light',
-        primary: { main: accent.main, dark: accent.dark, light: accent.light },
-        secondary: { main: isDarkMode ? '#74b394' : '#3b665a' },
-        background: isDarkMode
-          ? { default: '#0f1311', paper: '#161b18' }
-          : { default: '#f4f0e8', paper: '#fdfbf6' },
-        text: isDarkMode
-          ? { primary: '#ece6db', secondary: '#abb1a2' }
-          : { primary: '#22201c', secondary: '#5e574b' },
-        divider: isDarkMode ? '#2a322b' : '#ddd4c4',
-        error: { main: isDarkMode ? '#e07a5f' : '#9a341f' },
-        success: { main: isDarkMode ? '#74b394' : '#2f6b54' },
-        warning: { main: isDarkMode ? '#d6a14a' : '#8a6320' },
+        // Switches, sliders and checkboxes read as ink; focus is drawn in the focus colour below.
+        primary: { main: t.ink, contrastText: t.ground },
+        background: { default: t.ground, paper: t.surface },
+        text: { primary: t.ink, secondary: t.ink2, disabled: t.ink3 },
+        divider: t.rule,
+        error: { main: t.warn },
+        warning: { main: t.warn },
+        action: { hover: t.fill, selected: t.fill, focus: t.fill },
       },
-      shape: { borderRadius: 8 },
+      shape: { borderRadius: 3 },
       typography: {
-        fontFamily: 'var(--font-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
-        h6: { fontWeight: 660, lineHeight: 1.15, letterSpacing: 0 },
-        subtitle2: { fontWeight: 620, letterSpacing: 0 },
-        button: { fontWeight: 600, letterSpacing: 0 },
+        fontFamily: 'var(--font-ui), ui-sans-serif, system-ui, sans-serif',
+        fontSize: 14,
+        h6: { fontFamily: 'var(--font-semi), var(--font-ui), sans-serif', fontWeight: 700, fontSize: '1rem', lineHeight: 1.375 },
+        subtitle2: { fontFamily: 'var(--font-semi), var(--font-ui), sans-serif', fontWeight: 600, fontSize: '0.875rem' },
+        body1: { fontSize: '0.875rem' },
+        body2: { fontSize: '0.875rem' },
+        caption: { fontSize: '0.75rem' },
+        button: { fontWeight: 600, fontSize: '0.875rem', textTransform: 'none', letterSpacing: 0 },
       },
       components: {
         MuiButton: {
           defaultProps: { disableElevation: true },
-          styleOverrides: { root: { textTransform: 'none', borderRadius: 8 } },
+          styleOverrides: { root: { textTransform: 'none', borderRadius: 3 } },
         },
-        MuiIconButton: { styleOverrides: { root: { borderRadius: 8 } } },
+        MuiIconButton: { styleOverrides: { root: { borderRadius: 3 } } },
         MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } },
+        MuiOutlinedInput: {
+          styleOverrides: {
+            root: {
+              '& .MuiOutlinedInput-notchedOutline': { borderColor: t.ruleStrong },
+              '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: t.ink },
+              '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: t.focus },
+            },
+          },
+        },
+        MuiInputLabel: { styleOverrides: { root: { '&.Mui-focused': { color: t.focus } } } },
+        MuiSwitch: {
+          styleOverrides: {
+            switchBase: { '&.Mui-checked + .MuiSwitch-track': { opacity: 0.6 } },
+            track: { backgroundColor: t.ruleStrong, opacity: 1 },
+          },
+        },
+        MuiTooltip: {
+          styleOverrides: {
+            tooltip: { backgroundColor: t.ink, color: t.ground, fontSize: '0.75rem', borderRadius: 3 },
+            arrow: { color: t.ink },
+          },
+        },
+        MuiMenu: { styleOverrides: { paper: { border: `1px solid ${t.rule}`, boxShadow: t.shadow } } },
+        MuiPopover: { styleOverrides: { paper: { border: `1px solid ${t.rule}`, boxShadow: t.shadow } } },
+        MuiAutocomplete: { styleOverrides: { paper: { border: `1px solid ${t.rule}`, boxShadow: t.shadow } } },
       },
     })
-  }, [isDarkMode, accentPresetId, accentTone])
+  }, [isDarkMode])
 
   useEffect(() => {
     setMounted(true)
@@ -422,27 +451,14 @@ export default function HomePage() {
   }, [isMobileLayout, mounted, sidebarOpen, toggleSidebar])
 
   useEffect(() => {
-    document.body.classList.toggle('dark-mode', isDarkMode)
-    document.body.classList.toggle('light-mode', !isDarkMode)
+    document.documentElement.dataset.theme = isDarkMode ? 'dark' : 'light'
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeTokens(isDarkMode).rail)
   }, [isDarkMode])
 
   useEffect(() => {
-    const accent = getAccentUiPalette(accentPresetId, accentTone, isDarkMode)
-    const root = document.documentElement.style
-    root.setProperty('--primary', accent.main)
-    root.setProperty('--primary-dark', accent.dark)
-    root.setProperty('--primary-light', accent.light)
-    root.setProperty('--accent', accent.main)
-    root.setProperty('--accent-dark', accent.dark)
-    root.setProperty('--accent-light', accent.light)
-    root.setProperty('--accent-soft', `color-mix(in oklab, ${accent.main} 16%, var(--bg))`)
-  }, [accentPresetId, accentTone, isDarkMode])
-
-  useEffect(() => {
-    // The ramp is authored dim→luminous for the dark desk; reverse it in the
-    // light register so high values stay high-contrast.
-    const colors = getGradientColors(gradientPresetId)
-    applyRegionShadingGradientCssVars(isDarkMode ? colors : [...colors].reverse())
+    // Low to high, matching the map: the dark theme runs the stops dark to light.
+    const colors = swatchStops(getGradientScheme(gradientPresetId))
+    applyRegionShadingGradientCssVars(isDarkMode ? [...colors].reverse() : colors)
   }, [gradientPresetId, isDarkMode])
 
   useEffect(() => {
@@ -558,8 +574,8 @@ export default function HomePage() {
     return (
       <ThemeProvider theme={theme}>
         <CssBaseline />
-        <Box className="flex h-screen w-screen items-center justify-center bg-[var(--bg)]">
-          <span className="font-serif-identity text-[12px] text-[var(--ink-3)]">Lanka Mapper</span>
+        <Box className="flex h-screen w-screen items-center justify-center bg-ground">
+          <span role="status" className="text-m text-ink-2">Loading…</span>
         </Box>
       </ThemeProvider>
     )
@@ -579,7 +595,7 @@ export default function HomePage() {
       data-map-overlay-role="selection"
       role="status"
       aria-live="polite"
-      className={`pointer-events-auto rounded-md border border-[var(--accent)] bg-[var(--surface)] shadow-[var(--shadow-md)] ${
+      className={`pointer-events-auto rounded border border-ink bg-surface shadow-float ${
         isMobileLayout ? 'flex items-center gap-2 py-1 pl-3 pr-1' : 'w-full min-w-[12rem] px-3 py-2'
       }`}
     >
@@ -587,19 +603,19 @@ export default function HomePage() {
         <>
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline gap-2">
-              <span className="truncate text-[13.5px] font-semibold text-[var(--ink)]">{selectedRegionName}</span>
+              <span className="truncate text-m font-semibold text-ink">{selectedRegionName}</span>
               {selectedRow && mapModel && (
-                <span className="num shrink-0 text-[12px] text-[var(--ink-2)]">{formatRank(selectedRow.rank, mapModel.count)}</span>
+                <span className="num shrink-0 text-s text-ink-2">{formatRank(selectedRow.rank, mapModel.count)}</span>
               )}
             </div>
-            <div className="num text-[13px] font-bold text-[var(--accent)]">
+            <div className="num text-m font-bold text-ink">
               {selectedRow ? formatValue(selectedRow.value, mapMeasure, 'tooltip', { domain: mapModel?.domain }) : `No data for ${currentYear}`}
             </div>
           </div>
           <button
             type="button"
             onClick={openProfile}
-            className="min-h-[36px] shrink-0 rounded-md border border-[var(--border-2)] px-2.5 text-[12px] font-semibold text-[var(--ink)]"
+            className="min-h-[36px] shrink-0 rounded border border-rule-strong bg-surface px-2.5 text-s font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule"
           >
             Profile
           </button>
@@ -607,7 +623,7 @@ export default function HomePage() {
             type="button"
             onClick={() => selectRegion(null)}
             aria-label={`Clear selection: ${selectedRegionName}`}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[var(--ink-3)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded text-ink-3 hover:bg-fill hover:text-ink active:bg-rule"
           >
             <CloseIcon sx={{ fontSize: 16 }} />
           </button>
@@ -616,27 +632,27 @@ export default function HomePage() {
         <>
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <div className="truncate text-[13.5px] font-semibold text-[var(--ink)]">{selectedRegionName}</div>
-              <div className="num mt-0.5 text-[14px] font-bold text-[var(--accent)]">
+              <div className="truncate text-m font-semibold text-ink">{selectedRegionName}</div>
+              <div className="num mt-0.5 text-l font-bold text-ink">
                 {selectedRow ? formatValue(selectedRow.value, mapMeasure, 'tooltip', { domain: mapModel?.domain }) : `No data for ${currentYear}`}
               </div>
               {selectedRow && mapModel && (
-                <div className="num text-[11.5px] text-[var(--ink-2)]">{formatRank(selectedRow.rank, mapModel.count)} · {currentYear}</div>
+                <div className="num text-s text-ink-2">{formatRank(selectedRow.rank, mapModel.count)} · {currentYear}</div>
               )}
             </div>
             <button
               type="button"
               onClick={() => selectRegion(null)}
               aria-label={`Clear selection: ${selectedRegionName}`}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--ink-3)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-ink-3 hover:bg-fill hover:text-ink active:bg-rule"
             >
-              <CloseIcon sx={{ fontSize: 15 }} />
+              <CloseIcon sx={{ fontSize: 16 }} />
             </button>
           </div>
           <button
             type="button"
             onClick={openProfile}
-            className="mt-1.5 min-h-[28px] text-[12px] font-semibold text-[var(--accent)] underline underline-offset-[3px]"
+            className="mt-1.5 min-h-[28px] text-s font-semibold text-link underline hover:text-ink"
           >
             Open profile
           </button>
@@ -651,38 +667,36 @@ export default function HomePage() {
       <ErrorBoundary>
         <a href="#main-content" className="skip-link">Skip to main content</a>
         <Box
-          className="app-shell relative h-[100dvh] w-screen overflow-hidden"
-          role="main"
+          className="app-shell relative flex h-[100dvh] w-screen flex-col overflow-hidden"
           style={{ '--command-rail-top': `${commandRailTop}px` } as CSSProperties}
         >
-          <Box className="flex h-full w-full gap-2 p-2 sm:gap-3 sm:p-3">
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5 sm:gap-2">
-              <div ref={commandSurfaceRef}>
-                <CommandSurface
-                  datasetName={activeDataset?.name ?? null}
-                  shownAs={currentTab === 'map' || (currentTab === 'plots' && displayed.option) ? shownAsSuffix(displayed.option) : null}
-                  source={currentDatasetSource}
-                  year={activeDataset ? currentYear : null}
-                  regionName={selectedRegionName}
-                  onClearRegion={() => selectRegion(null)}
-                  catalogCounts={catalogCounts}
-                  lastSync={lastCatalogSync}
-                  catalogLoading={catalogLoading}
-                  onSync={() => void initializeCatalog(true)}
-                  isDark={isDarkMode}
-                  onSetDark={(dark) => setThemeMode(dark ? 'dark' : 'light')}
-                  currentTab={currentTab}
-                  onTabChange={setCurrentTab}
-                  datasetManifest={datasetManifest}
-                  onSelectDataset={handleToolbarDatasetSelect}
-                />
-              </div>
+          <div ref={commandSurfaceRef}>
+            <CommandSurface
+              datasetName={activeDataset?.name ?? null}
+              subtitle={subtitle}
+              source={currentDatasetSource}
+              year={activeDataset ? currentYear : null}
+              regionName={selectedRegionName}
+              onClearRegion={() => selectRegion(null)}
+              catalogCounts={catalogCounts}
+              lastSync={lastCatalogSync}
+              catalogLoading={catalogLoading}
+              onSync={() => void initializeCatalog(true)}
+              isDark={isDarkMode}
+              onSetDark={(dark) => setThemeMode(dark ? 'dark' : 'light')}
+              currentTab={currentTab}
+              onTabChange={setCurrentTab}
+              datasetManifest={datasetManifest}
+              onSelectDataset={handleToolbarDatasetSelect}
+            />
+          </div>
+          <Box role="main" className="flex min-h-0 w-full flex-1 gap-2 p-2">
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: prefersReducedMotion ? 0 : 0.3 }}
                 id="main-content"
-                className="data-canvas relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-md bg-[var(--bg)]"
+                className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded border border-rule bg-ground"
                 aria-label="Main content"
                 aria-busy={loading}
                 style={{
@@ -726,7 +740,6 @@ export default function HomePage() {
                       onZoomChange={setMapZoom}
                       comparisonRegions={comparisonRegions}
                       sidebarOpen={sidebarOpen}
-                      accentColor={getAccentUiPalette(accentPresetId, accentTone, isDarkMode).main}
                       mapPlaybackActive={mapPlaybackActive}
                       viewportPlacement={mapViewportPlacement}
                       rankingsVisible={mapHasRegions && !rankingsHidden}
@@ -737,16 +750,16 @@ export default function HomePage() {
                     {mapSummary && <p id="map-summary" data-testid="view-summary" className="sr-only">{mapSummary}</p>}
 
                     {data && data.length === 0 && !loading && (
-                      <Box className="absolute left-1/2 top-1/2 z-[860] w-[min(22rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-[var(--border)] bg-surface/95 px-5 py-4 text-center shadow-[var(--shadow-lg)] backdrop-blur-md">
-                        <p className="text-[13px] font-semibold text-[var(--ink)]">Nothing to map for {currentYear}</p>
-                        <p className="mt-1 text-[12.5px] leading-snug text-[var(--ink-2)]">
+                      <Box className="absolute left-1/2 top-1/2 z-[860] w-[min(22rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 rounded border border-rule bg-surface px-4 py-3 text-center shadow-float">
+                        <p className="font-semi text-l font-bold text-ink">Nothing to map for {currentYear}</p>
+                        <p className="mt-1 text-m text-ink-2">
                           {activeDataset?.level === 'national'
                             ? 'This series is national, with no regional breakdown.'
                             : 'This dataset has no regional values for this year.'}
                         </p>
                         <div className="mt-2.5 flex justify-center gap-2">
-                          <button type="button" onClick={() => setCurrentTab('plots')} className="min-h-[32px] rounded-md border border-[var(--border-2)] px-2.5 text-[12px] font-semibold hover:border-[var(--accent)]">Open Plots</button>
-                          <button type="button" onClick={() => setCurrentTab('table')} className="min-h-[32px] rounded-md border border-[var(--border-2)] px-2.5 text-[12px] font-semibold hover:border-[var(--accent)]">Open Table</button>
+                          <button type="button" onClick={() => setCurrentTab('plots')} className={SECONDARY_BUTTON}>Open Plots</button>
+                          <button type="button" onClick={() => setCurrentTab('table')} className={SECONDARY_BUTTON}>Open Table</button>
                         </div>
                       </Box>
                     )}
@@ -796,10 +809,10 @@ export default function HomePage() {
                         type="button"
                         onClick={() => setRankingsHidden(false)}
                         data-map-overlay-role="rankings"
-                        className="absolute left-3 top-3 flex min-h-[32px] items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[var(--ink-2)] shadow-[var(--shadow-md)] transition-colors hover:border-[var(--accent)] hover:text-[var(--ink)]"
+                        className="absolute left-3 top-3 flex min-h-[32px] items-center gap-1 rounded border border-rule-strong bg-surface pl-2.5 pr-2 font-semi text-m font-bold text-ink shadow-float hover:border-ink hover:bg-fill active:bg-rule"
                       >
-                        <span className="term-label">Top Regions</span>
-                        <span aria-hidden className="text-[13px] leading-none">+</span>
+                        Top Regions
+                        <AddIcon aria-hidden sx={{ fontSize: 16 }} />
                       </button>
                     )}
 
@@ -831,6 +844,7 @@ export default function HomePage() {
                           compact={isMobileLayout}
                         />
                       )}
+                      {showPlants && <PlantLegend />}
                       {showSelectionChip && !isMobileLayout && selectionReadout}
                     </div>
 
@@ -866,7 +880,7 @@ export default function HomePage() {
                             data-testid="map-hint"
                             role="note"
                             // Floats above the time card without changing its measured size, so the map framing never shifts for it.
-                            className="pointer-events-auto absolute bottom-full left-0 mb-2 flex max-w-full items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] py-1 pl-3 pr-1 text-[12px] leading-snug text-[var(--ink-2)] shadow-[var(--shadow-md)]"
+                            className="pointer-events-auto absolute bottom-full left-0 mb-2 flex max-w-full items-center gap-2 rounded border border-rule bg-surface py-1 pl-3 pr-1 text-s text-ink-2 shadow-float"
                           >
                             <span>
                               {isMobileLayout
@@ -877,9 +891,9 @@ export default function HomePage() {
                               type="button"
                               onClick={dismissMapHint}
                               aria-label="Dismiss hint"
-                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--ink-3)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-ink-3 hover:bg-fill hover:text-ink active:bg-rule"
                             >
-                              <CloseIcon sx={{ fontSize: 14 }} />
+                              <CloseIcon sx={{ fontSize: 16 }} />
                             </button>
                           </div>
                         )}
@@ -965,20 +979,19 @@ export default function HomePage() {
                   <div
                     data-testid="dataset-loading-overlay"
                     role="status"
-                    className="absolute inset-0 z-[var(--layer-toast)] flex items-center justify-center bg-canvas/40 backdrop-blur-[2px]"
+                    className="absolute inset-0 z-[var(--layer-toast)] flex items-center justify-center bg-ground/50"
                   >
-                    <div className="flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-md)]">
+                    <div className="flex max-w-[calc(100%-2rem)] items-center gap-3 rounded border border-rule bg-surface px-4 py-3 shadow-float">
                       {prefersReducedMotion
-                        ? <span aria-hidden className="h-5 w-5 rounded-full border-2 border-[var(--accent)]" />
-                        : <CircularProgress size={20} thickness={5} />}
-                      <span className="text-[13px] font-semibold text-[var(--ink)]">
+                        ? <span aria-hidden className="h-5 w-5 shrink-0 rounded-full border-2 border-ink" />
+                        : <CircularProgress size={20} thickness={5} sx={{ color: 'var(--ink)', flexShrink: 0 }} />}
+                      <span className="truncate text-m font-semibold text-ink">
                         Loading {activeDataset?.name ?? 'dataset'}…
                       </span>
                     </div>
                   </div>
                 )}
               </motion.div>
-            </div>
 
             <Sidebar
               open={sidebarOpen}
@@ -1019,14 +1032,15 @@ export default function HomePage() {
           </Box>
 
           {error && (
-            <div role="alert" className="fixed bottom-20 left-1/2 z-[1300] flex w-[min(32rem,calc(100%-1.5rem))] -translate-x-1/2 items-start gap-3 rounded-lg border border-[color-mix(in_oklab,var(--bad)_55%,var(--border))] bg-[var(--surface)] px-3.5 py-3 shadow-[var(--shadow-lg)]">
-              <div className="min-w-0 flex-1 text-[12.5px] leading-snug">
-                <p className="font-semibold text-[var(--ink)]">Couldn’t load {activeDataset?.name ?? 'the dataset catalog'}.</p>
-                <p className="mt-0.5 text-[var(--ink-2)]">
+            <div role="alert" className="fixed bottom-20 left-1/2 z-[1300] flex w-[min(32rem,calc(100%-1.5rem))] -translate-x-1/2 items-start gap-3 rounded border border-warn bg-warn-fill px-3 py-3 shadow-float">
+              <ErrorOutlineIcon aria-hidden className="mt-0.5 shrink-0 text-warn" sx={{ fontSize: 18 }} />
+              <div className="min-w-0 flex-1 text-m">
+                <p className="font-semibold text-ink">Couldn’t load {activeDataset?.name ?? 'the dataset catalog'}.</p>
+                <p className="mt-0.5 text-ink-2">
                   The source did not respond ({error}).{data && data.length > 0 ? ' The figures on screen are the last good copy.' : ' Retry, or pick another dataset.'}
                 </p>
               </div>
-              <button type="button" onClick={retryLoad} className="min-h-[32px] shrink-0 rounded-md border border-[var(--border-2)] px-2.5 text-[12px] font-semibold text-[var(--ink)] hover:border-[var(--accent)]">
+              <button type="button" onClick={retryLoad} className={`${SECONDARY_BUTTON} shrink-0`}>
                 Retry
               </button>
             </div>

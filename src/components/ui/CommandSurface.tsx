@@ -6,14 +6,14 @@ import DarkModeOutlinedIcon from '@mui/icons-material/DarkModeOutlined'
 import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined'
 import TabBar from '@/components/tabs/TabBar'
 import CatalogHealthMenu from '@/components/ui/CatalogHealthMenu'
-import AppearanceMenu from '@/components/ui/AppearanceMenu'
+import DatasetSearch from '@/components/ui/DatasetSearch'
 import type { AppTab, DatasetManifestEntry, DatasetSource } from '@/types'
 import { sourceShortLabel } from '@/lib/sourceLabels'
 
 export interface CommandSurfaceProps {
   datasetName: string | null
-  /** What the map shows when it is not the published value: "per 100,000 residents". */
-  shownAs?: string | null
+  /** What the view shows, in its unit: "per 100,000 residents", "persons". */
+  subtitle?: string | null
   source: DatasetSource | null
   /** The shared analysis year (map, plots reference line, table). */
   year: number | null
@@ -33,13 +33,12 @@ export interface CommandSurfaceProps {
 }
 
 /**
- * The header owns analysis context (what dataset, which year, which region),
- * navigation, global discovery, one catalog-health signal and appearance.
- * Figures and lineage live in the inspector.
+ * The rail names the product, what is shown and in what unit, and holds
+ * search; the row under it carries the views and the shared year and region.
  */
 export default function CommandSurface({
   datasetName,
-  shownAs = null,
+  subtitle = null,
   source,
   year,
   regionName,
@@ -55,88 +54,94 @@ export default function CommandSurface({
   datasetManifest,
   onSelectDataset,
 }: CommandSurfaceProps) {
+  const sourceLabel = source ? sourceShortLabel(source) : null
+
   return (
-    <header
-      data-testid="command-surface"
-      className="command-surface shrink-0 overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface)]"
-    >
-      <div className="flex w-full items-center gap-2 px-2.5 py-1.5 sm:gap-3 sm:px-3 sm:py-2">
-        <div data-testid="analysis-context" className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden sm:gap-3">
-          <div data-testid="command-brand" className="hidden shrink-0 items-center gap-1.5 xl:flex" title="Lanka Mapper">
-            <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-[2px] bg-[var(--accent)]" />
-            <span data-testid="command-brand-label" className="font-serif-identity text-[11px] font-medium text-[var(--ink-3)]">
+    <header data-testid="command-surface" className="shrink-0">
+      <div className="rail bg-rail text-rail-ink">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 md:min-h-[52px] md:flex-nowrap">
+          <div data-testid="command-brand" className="order-1 shrink-0" title="Lanka Mapper">
+            <span data-testid="command-brand-label" className="whitespace-nowrap font-semi text-l font-bold">
               Lanka Mapper
             </span>
           </div>
-          <span aria-hidden className="hidden h-3.5 w-px shrink-0 bg-[var(--border)] xl:block" />
+          <span aria-hidden className="order-1 hidden h-7 w-px shrink-0 bg-rail-rule md:block" />
 
-          {datasetName ? (
-            <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
-              <h1
-                data-testid="active-dataset-title"
-                className="min-w-0 truncate text-[15px] font-semibold leading-tight tracking-[-0.01em] text-[var(--ink)] sm:text-[16px]"
-                title={datasetName}
-              >
-                {datasetName}
-              </h1>
-              {shownAs && (
-                <span data-testid="context-shown-as" className="hidden min-w-0 shrink truncate text-[13px] text-[var(--ink-2)] sm:inline" title={shownAs}>
-                  {shownAs}
-                </span>
-              )}
-              {source && (
-                <span className="hidden shrink-0 text-[11px] font-medium text-[var(--ink-3)] lg:inline">{sourceShortLabel(source)}</span>
-              )}
-              {year !== null && (
-                <span data-testid="context-year" className="num shrink-0 rounded-[5px] border border-[var(--border-2)] px-1.5 py-0.5 text-[12px] font-semibold text-[var(--accent)]">
-                  {year}
-                </span>
-              )}
-              {regionName && (
-                <span
-                  data-testid="context-region"
-                  className="hidden max-w-[11rem] shrink-0 items-center gap-1 rounded-[5px] border border-[var(--accent)] bg-[var(--accent-soft)] py-0.5 pl-2 pr-0.5 text-[12px] font-semibold text-[var(--ink)] sm:flex"
+          <div data-testid="analysis-context" className="order-3 min-w-0 basis-full md:order-2 md:flex-1 md:basis-auto">
+            {datasetName ? (
+              <>
+                <h1
+                  data-testid="active-dataset-title"
+                  className="truncate font-semi text-l font-bold md:text-title"
+                  title={datasetName}
                 >
-                  <span className="truncate">{regionName}</span>
-                  <button
-                    type="button"
-                    onClick={onClearRegion}
-                    aria-label={`Clear selection: ${regionName}`}
-                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] text-[var(--ink-2)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
-                  >
-                    <CloseIcon sx={{ fontSize: 13 }} />
-                  </button>
-                </span>
-              )}
-            </div>
-          ) : (
-            <span className="text-[12px] text-[var(--ink-3)]">Loading the dataset catalog…</span>
-          )}
-        </div>
+                  {datasetName}
+                </h1>
+                {(subtitle || sourceLabel) && (
+                  <p className="truncate text-s text-rail-ink-2" title={[subtitle, sourceLabel].filter(Boolean).join(' · ')}>
+                    {subtitle && <span data-testid="context-shown-as">{subtitle}</span>}
+                    {subtitle && sourceLabel ? ' · ' : ''}
+                    {sourceLabel}
+                  </p>
+                )}
+              </>
+            ) : (
+              <span className="text-m text-rail-ink-2">Loading the dataset catalog…</span>
+            )}
+          </div>
 
-        <div data-testid="command-meta" className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-          <CatalogHealthMenu counts={catalogCounts} lastSync={lastSync} loading={catalogLoading} onSync={onSync} />
-          <AppearanceMenu isDark={isDark} onSetDark={onSetDark} />
-          <Tooltip title={isDark ? 'Switch to light' : 'Switch to dark'}>
-            <IconButton
-              onClick={() => onSetDark(!isDark)}
-              size="small"
-              aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-              sx={{ width: 32, height: 32, color: 'var(--ink-2)', borderRadius: '6px', '&:hover': { color: 'var(--ink)', backgroundColor: 'var(--surface-2)' } }}
-            >
-              {isDark ? <LightModeOutlinedIcon sx={{ fontSize: 16 }} /> : <DarkModeOutlinedIcon sx={{ fontSize: 16 }} />}
-            </IconButton>
-          </Tooltip>
+          <div className="order-4 basis-full pb-1 md:order-3 md:basis-auto md:pb-0">
+            <DatasetSearch datasetManifest={datasetManifest} onSelectDataset={onSelectDataset} className="w-full md:w-[min(360px,30vw)]" />
+          </div>
+
+          <div data-testid="command-meta" className="order-2 ml-auto flex shrink-0 items-center gap-1 md:order-4 md:ml-0">
+            <CatalogHealthMenu counts={catalogCounts} lastSync={lastSync} loading={catalogLoading} onSync={onSync} />
+            <Tooltip title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}>
+              <IconButton
+                onClick={() => onSetDark(!isDark)}
+                size="small"
+                aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+                sx={{
+                  width: 32,
+                  height: 32,
+                  color: 'var(--rail-ink-2)',
+                  '&:hover': { color: 'var(--rail-ink)', backgroundColor: 'var(--rail-hover)' },
+                  '&:active': { backgroundColor: 'var(--rail-rule)' },
+                }}
+              >
+                {isDark ? <LightModeOutlinedIcon sx={{ fontSize: 18 }} /> : <DarkModeOutlinedIcon sx={{ fontSize: 18 }} />}
+              </IconButton>
+            </Tooltip>
+          </div>
         </div>
       </div>
-      <div className="border-t border-rule/80" aria-hidden />
-      <TabBar
-        currentTab={currentTab}
-        onTabChange={onTabChange}
-        datasetManifest={datasetManifest}
-        onSelectDataset={onSelectDataset}
-        embedded
-      />
+
+      <div className="flex min-h-[40px] items-center gap-2 border-b border-rule bg-surface px-2 sm:px-3">
+        <div className="min-w-0 flex-1">
+          <TabBar currentTab={currentTab} onTabChange={onTabChange} />
+        </div>
+        {regionName && (
+          <span
+            data-testid="context-region"
+            className="hidden max-w-[12rem] shrink-0 items-center gap-1 rounded border border-ink py-0.5 pl-2 pr-0.5 text-s font-semibold text-ink sm:flex"
+          >
+            <span className="truncate">{regionName}</span>
+            <button
+              type="button"
+              onClick={onClearRegion}
+              aria-label={`Clear selection: ${regionName}`}
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-ink-2 hover:bg-fill hover:text-ink active:bg-rule"
+            >
+              <CloseIcon sx={{ fontSize: 14 }} />
+            </button>
+          </span>
+        )}
+        {year !== null && (
+          <span data-testid="context-year" className="plate plate-current shrink-0" title="Year shown in every view">
+            {year}
+          </span>
+        )}
+      </div>
     </header>
   )
 }

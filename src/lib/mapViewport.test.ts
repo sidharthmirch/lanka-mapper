@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   calculateMapSafeInsets,
+  largestFreeFrame,
   resolveMapViewportPlacement,
   type MapSafeViewport,
+  type OverlayRect,
 } from './mapViewport'
 
 describe('map viewport placement', () => {
@@ -52,5 +54,51 @@ describe('map viewport placement', () => {
     expect(calculateMapSafeInsets('right', { ...desktop, selectionVisible: true }).right).toBeGreaterThan(
       base.right,
     )
+  })
+})
+
+describe('the island is fitted into the free area between measured overlays', () => {
+  const rankings: OverlayRect = { left: 12, top: 12, right: 312, bottom: 520 }
+  const timeline: OverlayRect = { left: 12, top: 470, right: 700, bottom: 588 }
+  const shortLegend: OverlayRect = { left: 640, top: 12, right: 872, bottom: 170 }
+  const tallLegend: OverlayRect = { left: 640, top: 12, right: 872, bottom: 330 }
+  const overlap = (a: OverlayRect, b: OverlayRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+
+  // [case, canvas, overlays, expected side the legend is avoided on]
+  it.each<[string, [number, number], OverlayRect[]]>([
+    ['beside rankings, legend short', [884, 600], [rankings, shortLegend, timeline]],
+    ['beside rankings, legend tall (the 1280×720 case)', [884, 600], [rankings, tallLegend, timeline]],
+    ['wide canvas, tall legend', [1100, 760], [rankings, { ...tallLegend, left: 856, right: 1088 }, { ...timeline, top: 630, bottom: 748 }]],
+    ['phone: rankings over the north, legend chip above the timeline', [375, 640], [
+      { left: 12, top: 12, right: 260, bottom: 60 },
+      { left: 12, top: 470, right: 200, bottom: 506 },
+      { left: 12, top: 518, right: 363, bottom: 628 },
+    ]],
+  ])('%s: the frame clears every overlay', (_label, [width, height], overlays) => {
+    const insets = largestFreeFrame(width, height, overlays)
+    const frame = { left: insets.left, top: insets.top, right: width - insets.right, bottom: height - insets.bottom }
+    expect(frame.right).toBeGreaterThan(frame.left)
+    expect(frame.bottom).toBeGreaterThan(frame.top)
+    for (const o of overlays) expect(overlap(frame, o), JSON.stringify(o)).toBe(false)
+  })
+
+  it('picks the placement that draws the island larger', () => {
+    // Under a tall legend the band beside it is too narrow; below it is too short: the larger island wins.
+    const besideOrBelow = largestFreeFrame(884, 600, [rankings, tallLegend, timeline])
+    const width = 884 - besideOrBelow.left - besideOrBelow.right
+    const height = 600 - besideOrBelow.top - besideOrBelow.bottom
+    const size = Math.min(width, height / 1.66)
+    const beside = Math.min(640 - 12 - 324, (470 - 12 - 20) / 1.66)
+    expect(size).toBeGreaterThanOrEqual(beside - 0.5)
+  })
+
+  it('auto placement uses the measured frame; centre mirrors it', () => {
+    const viewport: MapSafeViewport = {
+      width: 884, height: 600, mode: 'desktop', rankingsVisible: true, legendVisible: true,
+      selectionVisible: false, timelineVisible: true, railVisible: false, obstacles: [rankings, tallLegend, timeline],
+    }
+    expect(calculateMapSafeInsets('auto', viewport)).toEqual(largestFreeFrame(884, 600, viewport.obstacles!))
+    const centred = calculateMapSafeInsets('auto', { ...viewport, rankingsVisible: false, obstacles: [tallLegend, timeline] })
+    expect(centred.left).toBe(centred.right)
   })
 })

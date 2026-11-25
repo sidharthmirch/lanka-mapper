@@ -3,24 +3,8 @@
 @tailwind utilities;
 @import 'leaflet/dist/leaflet.css';
 
-/*
- * LANKA terminal design system — warm-dark, data-first.
- *
- * Dark is the default register: a Bloomberg-style data desk, sharing its base
- * with the MHPP dashboards on artifacts.mirch.me (#0f1311 green-black, terracotta
- * accent, sage / coral / amber semantics). A warm light variant ships under
- * `body.light-mode` for parity with the artifacts hub.
- *
- * Hierarchy reads through value contrast + hairline rules, never heavy shadows.
- * Saturated color is reserved for data encodings and live state. Every numeric
- * readout is mono + tabular so columns of figures line up like a terminal.
- *
- * Legacy alias names (--background, --surface, --on-surface, --outline,
- * --primary…) are remapped so existing components inherit the look without
- * per-file churn. New semantic tokens sit alongside them.
- */
+/* Colour tokens come from src/lib/themeTokens.ts (inlined by the root layout). */
 :root {
-  /* Semantic ownership for every surface above the Leaflet canvas. */
   /* Leaflet panes run through the 600s; app-owned map UI starts above them. */
   --layer-map-control: 700;
   --layer-map-overlay: 710;
@@ -29,79 +13,12 @@
   --layer-inspector: 810;
   --layer-toast: 820;
   --layer-popover: 830;
-  /* Surfaces — page sits below panels; panels read by value step, not shadow */
-  --bg: #0f1311;
-  --surface: #161b18;
-  --surface-2: #1d231f;
-  --surface-3: #262d27;
 
-  /* Ink — warm off-white ramp, AA-disciplined against --surface */
-  --ink: #ece6db;
-  --ink-2: #abb1a2;
-  --ink-3: #99a18d;
+  --radius: 3px;
 
-  /* Hairlines */
-  --border: #2a322b;
-  --border-2: #3a423a;
-
-  /* Accents — terracotta primary; sage / coral / amber carry state */
-  --accent: #e07d54;
-  --accent-dark: #c2632f;
-  --accent-light: #ec9a78;
-  --accent-soft: #2a1d14;
-  /* Text on a filled accent surface: dark ink on the bright dark-register accent. */
-  --on-accent: #0f1311;
-  --accent-2: #74b394;
-  --accent-2-soft: #17241c;
-  --good: #74b394;
-  --bad: #e07a5f;
-  --amber: #d6a14a;
-  /* No-data regions: neutral fill, dashed outline (never a ramp colour). */
-  --no-data: #1b211d;
-  --no-data-stroke: #4a534a;
-  --info: #6ea3c2;
-  --gold: #b08a5b;
-  --alert: #e07a5f;
-
-  /* Radii — tight working controls; pills opt in explicitly */
-  --radius: 7px;
-  --radius-sm: 5px;
-  --radius-pill: 999px;
-
-  /* Type */
-  --font-serif: ui-serif, Georgia, 'Times New Roman', serif;
-  --text-caption: 0.6875rem;
-  --text-meta: 0.75rem;
-  --text-ui: 0.875rem;
-  --text-body: 1rem;
-  --text-heading: 1.125rem;
-
-  /* ---- Legacy aliases (remapped to dark base) ---- */
-  --background: var(--bg);
-  --foreground: var(--ink);
-  --primary: var(--accent);
-  --primary-dark: var(--accent-dark);
-  --primary-light: var(--accent-light);
-  --secondary: var(--accent-2);
-  --surface-variant: var(--surface-2);
-  --on-surface: var(--ink);
-  --on-surface-variant: var(--ink-2);
-  --outline: var(--border);
-
-  /* Region-shading ramp (data encoding; overwritten by active preset).
-     Terminal convention: low = dim/deep, high = luminous/hot. */
-  --gradient-0: #2c2016;
-  --gradient-1: #6a3f23;
-  --gradient-2: #9d5a30;
-  --gradient-3: #c8783f;
-  --gradient-4: #e0a35d;
-  --gradient-5: #f4d196;
-
-  /* Shadows — faint and warm; borders do the structural work */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.34);
-  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.40);
-  --shadow-lg: 0 12px 30px rgba(0, 0, 0, 0.48);
-  --shadow-xl: 0 20px 48px rgba(0, 0, 0, 0.55);
+  --text-s: 0.75rem;
+  --text-m: 0.875rem;
+  --text-l: 1rem;
 }
 
 @media (pointer: coarse) {
@@ -120,8 +37,6 @@
     min-height: 44px !important;
   }
 
-  /* Global actions and movable map panels are compact on desktop, but stay
-     thumb-sized whenever the device reports a coarse pointer. */
   [data-testid='command-surface'] button,
   [data-testid='command-surface'] .MuiInputBase-root,
   .map-overlay-handle button {
@@ -134,8 +49,6 @@
     min-height: 44px !important;
   }
 
-  /* The mobile inspector is a task sheet: every exposed action gets a
-     consistent thumb-sized target without changing desktop density. */
   [data-testid='dataset-inspector'][role='dialog'] button,
   [data-testid='dataset-inspector'][role='dialog'] a[href],
   [data-testid='dataset-inspector'][role='dialog'] [role='combobox'],
@@ -146,8 +59,8 @@
     min-height: 44px;
   }
 
-  /* Switches keep their drawn size (stretching the root squashed the track
-     into an orange square); the label around them is the 44px target. */
+  /* Switches keep their drawn size (stretching the root squashes the track);
+     the label around them is the 44px target. */
   [data-touch-target] {
     min-width: 44px;
     min-height: 44px;
@@ -157,11 +70,10 @@
     display: inline-flex;
     align-items: center;
   }
-
 }
 
 /* Tailwind cannot reliably emit arbitrary z-index values backed by CSS vars in
-   every build mode; role selectors make map ownership explicit and durable. */
+   every build mode, so map overlay stacking is set by role. */
 [data-map-overlay-role='recenter'] { z-index: var(--layer-map-control) !important; }
 [data-map-overlay-role='rankings'],
 [data-map-overlay-role='legend'],
@@ -169,64 +81,12 @@
 [data-map-overlay-role='live-panel'],
 [data-map-overlay-role='timeline'] { z-index: var(--layer-map-overlay) !important; }
 
-/*
- * Warm light variant — same warm-neutral family, inverted. Only the base
- * tokens are overridden; the legacy aliases reference them via var() and must
- * be repeated here because var() substitution happens where a custom property
- * is *declared*. Toggled by the `light-mode` body class (sidebar Theme → Dark
- * mode off). Dark stays the boot default.
- */
-body.light-mode {
-  --bg: #f4f0e8;
-  --surface: #fdfbf6;
-  --surface-2: #efe9dd;
-  --surface-3: #e7e0d2;
-  --ink: #22201c;
-  --ink-2: #5e574b;
-  --ink-3: #6f6757;
-  --border: #ddd4c4;
-  --border-2: #cfc5b2;
-  --accent: #b45830;
-  --accent-dark: #8f4424;
-  --accent-light: #c97a52;
-  --accent-soft: #f1e3d8;
-  --on-accent: #ffffff;
-  --accent-2: #3b665a;
-  --accent-2-soft: #dde6e0;
-  --good: #2f6b54;
-  --bad: #9a341f;
-  --amber: #8a6320;
-  --info: #356784;
-  --gold: #8f6b3d;
-  --alert: #9a341f;
-  --no-data: #ece5d8;
-  --no-data-stroke: #b9ae98;
-
-  --background: var(--bg);
-  --foreground: var(--ink);
-  --primary: var(--accent);
-  --primary-dark: var(--accent-dark);
-  --primary-light: var(--accent-light);
-  --secondary: var(--accent-2);
-  --surface-variant: var(--surface-2);
-  --on-surface: var(--ink);
-  --on-surface-variant: var(--ink-2);
-  --outline: var(--border);
-
-  --shadow-sm: 0 1px 2px rgba(34, 32, 28, 0.05);
-  --shadow-md: 0 2px 6px rgba(34, 32, 28, 0.07);
-  --shadow-lg: 0 8px 20px rgba(34, 32, 28, 0.08);
-  --shadow-xl: 0 14px 32px rgba(34, 32, 28, 0.10);
-}
-
-body.light-mode .leaflet-container {
-  background: var(--surface-3);
-}
-
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule-strong) transparent;
 }
 
 html,
@@ -237,23 +97,21 @@ body {
 
 body {
   color: var(--ink);
-  background: var(--bg);
-  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  letter-spacing: 0;
+  background: var(--ground);
+  font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+  font-size: var(--text-m);
+  line-height: 1.4;
+  font-variant-numeric: lining-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-kerning: normal;
-  font-optical-sizing: auto;
   position: relative;
 }
 
 .app-shell {
   --command-rail-top: 7.25rem;
-  background:
-    radial-gradient(120% 80% at 50% -10%, color-mix(in oklab, var(--accent) 6%, transparent) 0%, transparent 55%),
-    var(--bg);
-  /* Keep content clear of the notch / home indicator / rounded corners
-     (viewport-fit=cover exposes these insets; 0 on non-notched devices). */
+  background: var(--ground);
+  /* viewport-fit=cover exposes the notch and home-indicator insets. */
   padding:
     env(safe-area-inset-top)
     env(safe-area-inset-right)
@@ -261,185 +119,165 @@ body {
     env(safe-area-inset-left);
 }
 
-/* ---- Terminal primitives ---- */
-
-/* Uppercase mono micro-labels (panel headers, field captions). The terminal
-   idiom, not a marketing eyebrow: short, structural, every one earns its row. */
-.term-label {
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
+/* Section and field labels: sentence case, semibold, the semi-condensed width. */
+.label {
+  font-family: var(--font-semi), var(--font-ui), sans-serif;
+  font-size: var(--text-s);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-3);
+  line-height: 1rem;
+  color: var(--ink-2);
 }
 
-/* Every figure on the desk: mono + tabular so columns of numbers align. */
-.tnum {
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1, 'cv01' 1;
-}
-
-.mono {
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-variant-numeric: tabular-nums;
-}
-
-/* A rendered figure: mono, tabular, and never wrapped or clipped. */
+/* A rendered figure: tabular lining digits so columns align, never wrapped. */
 .num {
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
   white-space: nowrap;
 }
 
-/* Dates read in the sans face with tabular digits: a mono space between
-   "25" and "Nov" is a full character wide and reads as a double gap. */
-.date {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* Units sit beside a figure in a quieter voice, once per context. */
+/* A unit beside a figure, once per context. */
 .unit {
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  font-weight: 500;
+  font-size: var(--text-s);
+  font-weight: 400;
   color: var(--ink-3);
   white-space: nowrap;
+}
+
+/* Number plates mark position and sequence (rank, year, class counts). */
+.plate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-cond), var(--font-ui), sans-serif;
+  font-weight: 700;
+  font-size: var(--text-m);
+  line-height: 1;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.plate-ink {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ground);
+}
+
+.plate-current {
+  background: var(--plate);
+  border-color: var(--plate-edge);
+  color: var(--plate-ink);
 }
 
 ::selection {
-  background: color-mix(in oklab, var(--accent) 34%, transparent);
+  background: color-mix(in oklab, var(--plate) 55%, transparent);
   color: var(--ink);
 }
 
 input,
 textarea {
-  caret-color: var(--accent);
+  caret-color: var(--link);
 }
 
-/* Dated data: a hollow amber dot that does not pulse. */
-.stale-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  border: 1.5px solid var(--amber);
-}
-
-/* Live status dot — sage, with a soft breathing ring. */
-.live-dot {
-  position: relative;
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: var(--good);
-}
-
-.live-dot::after {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in oklab, var(--good) 60%, transparent);
-  animation: livePulse 2.4s ease-out infinite;
-}
-
-@keyframes livePulse {
-  0% {
-    transform: scale(0.6);
-    opacity: 0.9;
-  }
-  100% {
-    transform: scale(1.5);
-    opacity: 0;
-  }
+a {
+  color: var(--link);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
 }
 
 /* ---- Leaflet ---- */
 .leaflet-container {
-  background: var(--bg);
-  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-}
-
-/* Deliberately vector-first: the map is an island workspace, not a window on
-   a global basemap. This removes network tile flashes while keeping data and
-   boundaries visually dominant. */
-.leaflet-container.sri-lanka-map {
-  background: linear-gradient(160deg, #173f53, #0c2433);
-}
-
-body.light-mode .leaflet-container.sri-lanka-map {
-  background: linear-gradient(160deg, #b4d6e2, #8cc0d0);
+  background: var(--sea);
+  font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
 }
 
 .leaflet-popup-content-wrapper {
   border-radius: var(--radius);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow);
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--rule);
   background: var(--surface);
 }
 
 .leaflet-popup-content {
   margin: 0;
-  padding: 12px 14px;
-  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  font-size: 13.5px;
-  line-height: 1.5;
+  padding: 10px 12px;
+  font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+  font-size: var(--text-m);
+  line-height: 1.45;
   color: var(--ink);
 }
 
 .leaflet-popup-tip {
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
 }
 
 .custom-leaflet-tooltip {
   background: var(--surface) !important;
-  border: 1px solid var(--border-2) !important;
+  border: 1px solid var(--ink) !important;
   border-radius: var(--radius) !important;
-  box-shadow: var(--shadow-md) !important;
+  box-shadow: var(--shadow) !important;
   padding: 0 !important;
   max-width: min(320px, calc(100vw - 32px)) !important;
   overflow: hidden !important;
   color: var(--ink) !important;
-  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif !important;
-  transition: opacity 0.18s ease, transform 0.18s ease !important;
+  font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif !important;
+  transition: opacity 0.15s ease, transform 0.15s ease !important;
 }
 
 .custom-leaflet-tooltip::before {
-  border-top-color: var(--border-2) !important;
+  border-top-color: var(--ink) !important;
 }
 
 .leaflet-tooltip-left.custom-leaflet-tooltip::before {
-  border-left-color: var(--border-2) !important;
+  border-left-color: var(--ink) !important;
 }
 
 .leaflet-tooltip-right.custom-leaflet-tooltip::before {
-  border-right-color: var(--border-2) !important;
+  border-right-color: var(--ink) !important;
 }
 
 .leaflet-tooltip-bottom.custom-leaflet-tooltip::before {
-  border-bottom-color: var(--border-2) !important;
+  border-bottom-color: var(--ink) !important;
+}
+
+.leaflet-bar {
+  border: 1px solid var(--rule-strong) !important;
+  border-radius: var(--radius) !important;
+  box-shadow: var(--shadow) !important;
 }
 
 .leaflet-bar a,
 .leaflet-bar a:hover {
   background: var(--surface);
   color: var(--ink);
-  border-color: var(--border);
+  border-color: var(--rule);
 }
 
-/*
- * Hover smoothing ONLY on stroke. Transitioning fill / fill-opacity / opacity
- * makes the choropleth fade in from 0 every time Leaflet repaints a path on
- * zoom/pan — read as the gradient "glitching in and out". Stroke is safe.
- */
+.leaflet-bar a:hover {
+  background: var(--fill);
+}
+
+.leaflet-bar a:first-child {
+  border-top-left-radius: var(--radius);
+  border-top-right-radius: var(--radius);
+}
+
+.leaflet-bar a:last-child {
+  border-bottom-left-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
+}
+
+/* Transition stroke only: transitioning fill makes the choropleth fade in from
+   0 every time Leaflet repaints a path on zoom or pan. */
 path.leaflet-interactive {
-  transition: stroke 0.18s ease, stroke-width 0.18s ease;
+  transition: stroke 0.15s ease, stroke-width 0.15s ease;
 }
 
 /* ---- Controls ---- */
@@ -448,26 +286,23 @@ button,
 [role='button'],
 .MuiButtonBase-root {
   transition:
-    background-color 180ms ease,
-    border-color 180ms ease,
-    color 180ms ease,
-    box-shadow 180ms ease,
-    transform 140ms ease;
-}
-
-button:active,
-.MuiButtonBase-root:active {
-  transform: translateY(0.5px);
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
+.rail :focus-visible {
+  outline-color: var(--rail-ink);
+}
+
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -475,41 +310,10 @@ button:active,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border-2);
-  border-radius: var(--radius-pill);
-  border: 2px solid var(--surface);
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-3);
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes slideInUp {
-  from {
-    transform: translateY(12px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-.animate-fadeIn {
-  animation: fadeIn 0.3s ease-out;
-}
-
-.animate-slideInUp {
-  animation: slideInUp 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  background: var(--rule-strong);
+  border-radius: var(--radius);
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -520,10 +324,6 @@ button:active,
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-
-  .live-dot::after {
-    animation: none;
   }
 }
 
@@ -540,27 +340,19 @@ button:active,
     border-width: 0;
   }
 
-  .data-canvas {
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--border) 55%, transparent);
-  }
-
-  .command-surface .MuiTab-root.Mui-selected {
-    color: var(--accent) !important;
-  }
-
   .skip-link {
     position: absolute;
     left: 0.75rem;
     top: -120%;
     z-index: 1200;
     border-radius: var(--radius);
-    border: 1px solid var(--border);
+    border: 1px solid var(--ink);
     background: var(--surface);
     color: var(--ink);
-    padding: 0.55rem 0.8rem;
-    font-size: 0.75rem;
-    font-weight: 650;
-    box-shadow: var(--shadow-md);
+    padding: 0.5rem 0.75rem;
+    font-size: var(--text-s);
+    font-weight: 600;
+    box-shadow: var(--shadow);
   }
 
   .skip-link:focus-visible {
@@ -569,20 +361,6 @@ button:active,
 
   .text-balance {
     text-wrap: balance;
-  }
-
-  .font-serif-identity {
-    /* Terminal signature: mono identity title. */
-    font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-    letter-spacing: 0.02em;
-  }
-
-  .text-primary {
-    color: var(--accent);
-  }
-
-  .bg-primary {
-    background-color: var(--accent);
   }
 }
 

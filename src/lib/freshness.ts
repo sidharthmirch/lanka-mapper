@@ -21,7 +21,7 @@ const DAY = 24 * HOUR
 /** CEB publishes one daily curve; older than this and the latest day is missing. */
 export const CEB_MAX_AGE_MS = 36 * HOUR
 /** Catalog snapshots refresh daily; three missed runs and they are out of date. */
-export const CATALOG_MAX_AGE_MS = 72 * HOUR
+const CATALOG_MAX_AGE_MS = 72 * HOUR
 
 const CADENCE_WINDOW: Record<PipelineJobStatus['cadence'], number> = {
   hourly: 2 * HOUR,

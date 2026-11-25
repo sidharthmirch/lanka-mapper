@@ -19,9 +19,8 @@ interface FloatingPanelProps {
 
 /**
  * Wraps a map overlay card so it can be dragged to reposition and closed.
- * Drag is driven by a grip handle (pointer-captured, so it never fights the
- * Leaflet pan beneath); position is a transform offset kept in component state
- * for the session. A small control strip (grip + ✕) sits above the card.
+ * Drag is driven by a pointer-captured grip handle, so it never fights the
+ * Leaflet pan beneath; the offset lasts for the session.
  */
 export default function FloatingPanel({ className, onClose, label, overlayRole, children }: FloatingPanelProps) {
   const [offset, setOffset] = useState({ x: 0, y: 0 })
@@ -127,7 +126,7 @@ export default function FloatingPanel({ className, onClose, label, overlayRole, 
       className={className}
       style={offset.x || offset.y ? { transform: `translate(${offset.x}px, ${offset.y}px)` } : undefined}
     >
-      <div className="map-overlay-handle mb-0.5 flex items-center justify-between gap-1 rounded-t-md bg-surface/88 px-0.5 backdrop-blur-sm">
+      <div className="map-overlay-handle mb-1 flex items-center justify-between gap-1 rounded border border-rule bg-surface px-0.5 shadow-float">
         <button
           type="button"
           aria-label={`Drag ${label}`}
@@ -137,7 +136,7 @@ export default function FloatingPanel({ className, onClose, label, overlayRole, 
           onPointerCancel={endDrag}
           onKeyDown={onDragKeyDown}
           title="Drag to move. Arrow keys move; Shift + arrow moves farther."
-          className="flex h-7 cursor-grab touch-none items-center rounded-md px-1 text-[var(--ink-3)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--ink-2)] active:cursor-grabbing"
+          className="flex h-7 cursor-grab touch-none items-center rounded px-1 text-ink-2 hover:bg-fill hover:text-ink active:cursor-grabbing active:bg-rule"
         >
           <DragIndicatorIcon sx={{ fontSize: 16 }} />
         </button>
@@ -145,7 +144,7 @@ export default function FloatingPanel({ className, onClose, label, overlayRole, 
           type="button"
           aria-label={`Reset ${label} position`}
           onClick={() => setOffset({ x: 0, y: 0 })}
-          className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-3)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+          className="flex h-7 w-7 items-center justify-center rounded text-ink-2 hover:bg-fill hover:text-ink active:bg-rule"
         >
           <RestartAltIcon sx={{ fontSize: 15 }} />
         </button>
@@ -154,7 +153,7 @@ export default function FloatingPanel({ className, onClose, label, overlayRole, 
             type="button"
             aria-label={`Close ${label}`}
             onClick={onClose}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-3)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+            className="flex h-7 w-7 items-center justify-center rounded text-ink-2 hover:bg-fill hover:text-ink active:bg-rule"
           >
             <CloseIcon sx={{ fontSize: 16 }} />
           </button>

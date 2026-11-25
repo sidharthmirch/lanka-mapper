@@ -46,7 +46,7 @@ const NBSP = '\u00a0'
  * Returns true when `unit` should be shown beside numeric values (tooltips, sidebar, charts).
  * Placeholders like "value", "None", or empty strings are rejected.
  */
-export function isDisplayableUnit(unit: string | null | undefined): boolean {
+function isDisplayableUnit(unit: string | null | undefined): boolean {
   if (unit == null) return false
   const t = unit.trim()
   if (t.length === 0) return false
@@ -287,7 +287,7 @@ function attachesUnitByDefault(context: FormatContext): boolean {
  * source's published decimals, inferred from the series when the manifest does
  * not say, and widens only when the smallest value would otherwise read as 0.
  */
-export function resolveDecimals(
+function resolveDecimals(
   measure: MeasureSpec,
   options: Pick<FormatOptions, 'domain' | 'derived'> & { value?: number } = {},
 ): number {
@@ -490,7 +490,7 @@ export function formatRelativeChange(ratio: number | null | undefined): string {
 }
 
 /** 1 → "1st", 22 → "22nd", 13 → "13th". */
-export function ordinal(n: number): string {
+function ordinal(n: number): string {
   const mod100 = n % 100
   if (mod100 >= 11 && mod100 <= 13) return `${n}th`
   const suffix = n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th'

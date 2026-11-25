@@ -19,10 +19,10 @@
  */
 import type { MeasureKind, MeasureSpec } from '@/types'
 
-export type MeasureScale = MeasureSpec['scale']
+type MeasureScale = MeasureSpec['scale']
 export type AnnualRollup = NonNullable<MeasureSpec['annualRollup']>
 
-export interface MeasureContext {
+interface MeasureContext {
   /** Upstream category (nuuuwan `category`), used for source conventions. */
   category?: string
   /** Upstream source id (`cbsl`, `world_bank`, `adb`, `imf`, `ldflk`, …). */
@@ -92,7 +92,7 @@ export interface LeadingZeroOptions {
  * placeholder series step in at ≥ 0.60 (LECO bulk-supply revenue 0.60,
  * GCE candidates 0.74–1.04, effective exchange-rate indices ~1.0).
  */
-export const LEADING_ZERO_STEP_RATIO = 0.58
+const LEADING_ZERO_STEP_RATIO = 0.58
 
 /**
  * Drop a series' leading run of zeros when it is a "not yet collected"
@@ -209,7 +209,7 @@ function stripUnitDecorations(unit: string): string {
     .trim()
 }
 
-export function scaleFromUnit(raw: string | null | undefined): MeasureScale | null {
+function scaleFromUnit(raw: string | null | undefined): MeasureScale | null {
   const t = (raw ?? '').trim()
   if (!t) return null
   if (BILLION_RE.test(t)) return 1e9
@@ -223,7 +223,7 @@ export function scaleFromUnit(raw: string | null | undefined): MeasureScale | nu
  * "(SLRs million)", "(t '000)", "('000)", "US Million", "(million passenger-km)".
  * Bare "million" mid-sentence is ignored ("per million people").
  */
-export function scaleFromTitle(title: string): MeasureScale | null {
+function scaleFromTitle(title: string): MeasureScale | null {
   const t = title ?? ''
   const near = (word: string) => new RegExp(
     `(?:\\(\\s*[^()]{0,24}?\\b${word}\\b[^()]*\\)|(?:\\b(?:rs|slrs|lkr|usd|us)\\b\\.?|us\\$|\\$)\\s*${word}\\b|\\bin\\s+${word}\\b|[-–]\\s*${word}\\b\\.?\\s*$)`,
@@ -613,7 +613,7 @@ export function mergeMeasures(measures: MeasureSpec[]): MeasureSpec | undefined 
 // Time: period keys, frequency and annual roll-up
 // ---------------------------------------------------------------------------
 
-export type Frequency = 'annual' | 'semiannual' | 'quarterly' | 'monthly'
+type Frequency = 'annual' | 'semiannual' | 'quarterly' | 'monthly'
 
 export interface PeriodKey {
   year: number
@@ -648,7 +648,7 @@ export function parsePeriodKey(raw: string | number): PeriodKey | null {
 }
 
 /** Infer observation frequency from the months present across a series. */
-export function inferFrequency(periods: PeriodKey[]): Frequency {
+function inferFrequency(periods: PeriodKey[]): Frequency {
   const months = new Set(periods.filter((p) => p.month !== null).map((p) => p.month as number))
   if (months.size === 0) return 'annual'
   const list = Array.from(months)

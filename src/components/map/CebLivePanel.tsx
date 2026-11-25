@@ -12,6 +12,7 @@ import {
   jobFreshness,
 } from '@/lib/freshness'
 import { usePipelineStatus } from '@/hooks/usePipelineStatus'
+import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined'
 
 const PUBLIC_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 
@@ -39,8 +40,8 @@ const MEGAWATTS: MeasureSpec = { kind: 'quantity', unit: 'MW', scale: 1, additiv
  * National generation mix from the CEB Generation Summary. CEB publishes a
  * daily curve; a scheduled job bakes its last 15-minute reading into static
  * JSON. That is a published reading, not a live feed, so the panel names the
- * reading time and flags it amber once the latest day is more than 36 hours
- * old (computed here, not trusted from the job's own status).
+ * reading time and warns once the latest day is more than 36 hours old
+ * (computed here, not trusted from the job's own status).
  */
 export default function CebLivePanel() {
   const [data, setData] = useState<CebData | null>(null)
@@ -64,8 +65,8 @@ export default function CebLivePanel() {
 
   if (failed) {
     return (
-      <div className="pointer-events-auto w-[min(272px,calc(100vw-1.5rem))] rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 text-[12px] text-[var(--ink-2)] shadow-[var(--shadow-lg)]">
-        <p className="font-semibold text-[var(--ink)]">Generation mix unavailable</p>
+      <div className="pointer-events-auto w-[min(272px,calc(100vw-1.5rem))] rounded border border-rule bg-surface p-2.5 text-s text-ink-2 shadow-float">
+        <p className="text-m font-semibold text-ink">Generation mix unavailable</p>
         <p className="mt-1">The CEB snapshot could not be loaded. Close this panel and try again later.</p>
       </div>
     )
@@ -85,14 +86,14 @@ export default function CebLivePanel() {
   return (
     <div
       data-freshness={freshness.state}
-      className={`pointer-events-auto w-[min(272px,calc(100vw-1.5rem))] rounded-lg border bg-[var(--surface)] p-3 shadow-[var(--shadow-lg)] ${
-        outOfDate ? 'border-[color-mix(in_oklab,var(--amber)_50%,var(--border))]' : 'border-[var(--border)]'
+      className={`pointer-events-auto w-[min(272px,calc(100vw-1.5rem))] rounded border bg-surface p-2.5 shadow-float ${
+        outOfDate ? 'border-warn' : 'border-rule'
       }`}
     >
-      <h3 className="text-[13px] font-semibold text-[var(--ink)]">Generation mix</h3>
-      <p className="date text-[11.5px] text-[var(--ink-2)]">{readingText}</p>
-      <p className={`mt-0.5 flex items-center gap-1.5 text-[11.5px] leading-snug ${outOfDate ? 'text-[var(--amber)]' : 'text-[var(--ink-2)]'}`}>
-        {outOfDate && <span className="stale-dot shrink-0" aria-hidden />}
+      <h3 className="font-semi text-m font-bold text-ink">Generation mix</h3>
+      <p className="num text-s text-ink-2">{readingText}</p>
+      <p className={`mt-0.5 flex items-start gap-1 text-s ${outOfDate ? 'text-warn' : 'text-ink-2'}`}>
+        {outOfDate && <WarningAmberOutlinedIcon aria-hidden sx={{ fontSize: 14, mt: '1px' }} />}
         {freshness.state === 'failed'
           ? `Refresh failed${job?.message ? `: ${job.message}` : ''}. Showing the last published day.`
           : freshness.state === 'stale' && freshness.ageMs !== null
@@ -101,16 +102,16 @@ export default function CebLivePanel() {
       </p>
 
       <div className="mt-2 flex items-baseline gap-1.5">
-        <span className="num text-[20px] font-bold leading-none text-[var(--ink)]">
+        <span className="num text-l font-bold text-ink">
           {formatValue(data.totalMW, MEGAWATTS, 'table')}
         </span>
         <span className="unit">MW</span>
-        <span className="num ml-auto text-[12px] font-semibold" style={{ color: 'var(--good)' }}>
+        <span className="num ml-auto text-s font-semibold text-ink-2">
           {formatShare(data.cleanPct / 100)} renewable
         </span>
       </div>
 
-      <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded-[3px] border border-[var(--border)]" aria-hidden>
+      <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded border border-rule" aria-hidden>
         {data.sources
           .filter((s) => s.pct > 0)
           .map((s) => (
@@ -118,7 +119,7 @@ export default function CebLivePanel() {
           ))}
       </div>
 
-      <table className="mt-2 w-full text-[12px]">
+      <table className="mt-2 w-full text-s">
         <caption className="sr-only">Generation by source in megawatts and share of total</caption>
         <thead className="sr-only">
           <tr><th scope="col">Source</th><th scope="col">MW</th><th scope="col">Share</th></tr>
@@ -128,18 +129,18 @@ export default function CebLivePanel() {
             <tr key={s.name}>
               <td className="py-0.5">
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ background: s.color }} />
-                  <span className="truncate text-[var(--ink-2)]">{s.label}</span>
+                  <span className="h-2.5 w-2.5 shrink-0 rounded" style={{ background: s.color }} />
+                  <span className="truncate text-ink-2">{s.label}</span>
                 </span>
               </td>
-              <td className="num py-0.5 text-right text-[var(--ink-3)]">{formatValue(s.mw, MEGAWATTS, 'table', { domain })}</td>
-              <td className="num w-14 py-0.5 text-right font-semibold text-[var(--ink)]">{formatShare(s.pct / 100)}</td>
+              <td className="num py-0.5 text-right text-ink-3">{formatValue(s.mw, MEGAWATTS, 'table', { domain })}</td>
+              <td className="num w-14 py-0.5 text-right font-semibold text-ink">{formatShare(s.pct / 100)}</td>
             </tr>
           ))}
         </tbody>
       </table>
 
-      <p className="mt-2 border-t border-[var(--border)] pt-1.5 text-[11px] leading-snug text-[var(--ink-3)]">
+      <p className="mt-2 border-t border-rule pt-1.5 text-s text-ink-3">
         CEB Generation Summary, national total. Times are Sri Lanka time.
       </p>
     </div>

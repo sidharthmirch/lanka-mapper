@@ -142,7 +142,7 @@ const canonicalRegion = (raw: string, level: ComparisonLevel): string | null => 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
 /** Competition ranking ("1224"), highest value first; nulls stay unranked. */
-export function competitionRanks(values: readonly (number | null)[]): (number | null)[] {
+function competitionRanks(values: readonly (number | null)[]): (number | null)[] {
   return values.map((v) => (isNum(v) ? 1 + values.filter((o) => isNum(o) && o > v).length : null))
 }
 

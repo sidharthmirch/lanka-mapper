@@ -41,21 +41,15 @@ interface RegisterFile {
 const FILE_ENTRIES: QualityEntry[] = (raw as unknown as RegisterFile).entries ?? []
 
 let enabled = true
-let override: QualityEntry[] | null = null
 
 /** The audit scans raw upstream values, so it switches the register off. */
 export function setQualityRegisterEnabled(on: boolean): void {
   enabled = on
 }
 
-/** Tests substitute their own entries (null restores the committed register). */
-export function setQualityEntries(entries: QualityEntry[] | null): void {
-  override = entries
-}
-
-export function qualityEntries(): QualityEntry[] {
+function qualityEntries(): QualityEntry[] {
   if (!enabled) return []
-  return override ?? FILE_ENTRIES
+  return FILE_ENTRIES
 }
 
 // ---------------------------------------------------------------------------
@@ -100,7 +94,7 @@ const KIND_PHRASE: Record<QualityKind, string> = {
 }
 
 /** "Withheld: upstream value looks wrong (46,622 GWh in 2001 vs about 460 in neighbouring years)". */
-export function qualityText(action: 'flag' | 'withhold', kind: QualityKind, evidence: string): string {
+function qualityText(action: 'flag' | 'withhold', kind: QualityKind, evidence: string): string {
   return `${action === 'withhold' ? 'Withheld' : 'Suspect value'}: ${KIND_PHRASE[kind]} (${evidence})`
 }
 
@@ -198,7 +192,7 @@ const ACTION_TEXT: Record<QualityAction, string> = {
 }
 
 /** One Sources-tab line per reviewed finding. */
-export function qualityPresentationChange(e: QualityEntry): DatasetPresentationChange {
+function qualityPresentationChange(e: QualityEntry): DatasetPresentationChange {
   return { field: 'value', from: whereText(e), to: ACTION_TEXT[e.action], reason: e.evidence }
 }
 

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
-import { Box, Link } from '@mui/material'
+import { Box } from '@mui/material'
 import {
   Bar,
   BarChart,
@@ -26,6 +26,7 @@ import { sourceShortLabel } from '@/lib/sourceLabels'
 import type { ValueQuality } from '@/lib/qualityRegister'
 import { hoverEnter, hoverLeave, useHoveredRegion } from '@/store/hover'
 import SuspectMark from '@/components/ui/SuspectMark'
+import { themeTokens } from '@/lib/themeTokens'
 
 interface TimeSeriesChartProps {
   years: number[]
@@ -54,7 +55,6 @@ interface TimeSeriesChartProps {
 const MAX_BARS = 30
 /** The pointer picks the nearest line within this many pixels (D67). */
 const NEAREST_LINE_PX = 28
-const MONO = 'var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace'
 
 type Row = Record<string, number | null>
 
@@ -66,14 +66,14 @@ function DatasetNote({ text }: { text: string }) {
   const [open, setOpen] = useState(false)
   const long = text.length > 180
   return (
-    <div className="mt-1.5 max-w-[78ch] text-[12.5px] leading-relaxed text-[var(--ink-2)]">
+    <div className="mt-1 max-w-[78ch] text-s text-ink-2">
       <p className={open || !long ? '' : 'line-clamp-2'}>{text}</p>
       {long && (
         <button
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className="min-h-[28px] text-[12px] font-semibold text-[var(--accent)] underline underline-offset-[3px]"
+          className="min-h-[28px] text-s font-semibold text-link underline underline-offset-[3px] hover:decoration-2"
         >
           {open ? 'Show less' : 'Read the full dataset note'}
         </button>
@@ -102,7 +102,7 @@ function yearTicks(min: number, max: number): number[] {
  * gap between the 1981 and 2001 censuses looks like twenty years, and lines
  * are straight between observations (a curve would invent values) and break
  * where a value is missing or withheld. Unevenly spaced or short series get a
- * marker on every observation. At most six lines are drawn, each in its own
+ * marker on every observation. At most five lines are drawn, each in its own
  * colour-blind-safe hue; with a selection the rest turn grey, the selected
  * and pinned lines sit on top with their names at the line end, and the
  * shared year is a neutral reference line.
@@ -126,9 +126,15 @@ export default function TimeSeriesChart({
   isDark = true,
   qualityAt,
 }: TimeSeriesChartProps) {
-  const chrome = isDark
-    ? { grid: '#2a322b', tick: '#abb1a2', surface: '#161b18', ref: SERIES_REFERENCE.dark, muted: SERIES_MUTED.dark, ink: '#ece6db' }
-    : { grid: '#e2dacb', tick: '#5e574b', surface: '#fdfbf6', ref: SERIES_REFERENCE.light, muted: SERIES_MUTED.light, ink: '#22201c' }
+  const t = themeTokens(isDark)
+  const chrome = {
+    grid: t.rule,
+    tick: t.ink2,
+    ref: isDark ? SERIES_REFERENCE.dark : SERIES_REFERENCE.light,
+    muted: isDark ? SERIES_MUTED.dark : SERIES_MUTED.light,
+    ink: t.ink,
+    bar: t.ruleStrong,
+  }
   const palette = seriesPalette(isDark)
   const summaryId = useId()
   const canvasRef = useRef<HTMLDivElement | null>(null)
@@ -327,19 +333,19 @@ export default function TimeSeriesChart({
   if (names.length === 0) {
     return (
       <Box className="flex h-full items-center justify-center p-6">
-        <div className="max-w-sm rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-6 py-5 text-center">
-          <p className="text-[13px] font-semibold text-[var(--ink)]">No time series for {datasetName}</p>
-          <p className="mt-1.5 text-[12.5px] text-[var(--ink-2)]">This dataset has one snapshot. The Map and Table tabs show it.</p>
+        <div className="max-w-sm rounded border border-rule bg-surface px-5 py-4 text-center">
+          <p className="text-m font-semibold text-ink">No time series for {datasetName}</p>
+          <p className="mt-1 text-s text-ink-2">This dataset has one snapshot. The Map and Table tabs show it.</p>
           <div className="mt-3 flex justify-center gap-2">
-            {dataset?.hasGeo && <button type="button" onClick={() => onOpenTab('map')} className="min-h-[32px] rounded-md border border-[var(--border-2)] px-2.5 text-[12px] font-semibold hover:border-[var(--accent)]">Show on map</button>}
-            <button type="button" onClick={() => onOpenTab('table')} className="min-h-[32px] rounded-md border border-[var(--border-2)] px-2.5 text-[12px] font-semibold hover:border-[var(--accent)]">View table</button>
+            {dataset?.hasGeo && <button type="button" onClick={() => onOpenTab('map')} className="min-h-[30px] rounded border border-rule-strong bg-surface px-2.5 text-s font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule">Show on map</button>}
+            <button type="button" onClick={() => onOpenTab('table')} className="min-h-[30px] rounded border border-rule-strong bg-surface px-2.5 text-s font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule">View table</button>
           </div>
         </div>
       </Box>
     )
   }
 
-  const axisTick = { fontSize: 11, fill: chrome.tick, fontFamily: MONO }
+  const axisTick = { fontSize: 12, fill: chrome.tick }
   const tooltipContent = ({ active, label, payload }: { active?: boolean; label?: unknown; payload?: ReadonlyArray<{ dataKey?: unknown; value?: unknown }> }) => {
     if (!active || !payload?.length) return null
     const rows = payload
@@ -361,18 +367,18 @@ export default function TimeSeriesChart({
       return q?.action === 'flag' ? [{ name: r.name, text: q.text }] : []
     })
     return (
-      <div className="min-w-[13rem] rounded-md border border-[var(--border-2)] bg-[var(--surface)] px-3 py-2 shadow-[var(--shadow-md)]">
+      <div className="min-w-[13rem] rounded border border-ink bg-surface px-3 py-2 shadow-float">
         <div className="mb-1 flex items-baseline justify-between gap-4">
-          <span className="num text-[13px] font-semibold text-[var(--ink)]">{String(label)}</span>
+          <span className="num text-m font-bold text-ink">{String(label)}</span>
           {tooltipUnit && <span className="unit">{tooltipUnit}</span>}
         </div>
-        <table className="w-full text-[12px]">
+        <table className="w-full text-s">
           <tbody>
             {rows.map((r) => (
-              <tr key={r.name} className={r.name === selectedKey || r.name === hoveredKey ? 'font-semibold text-[var(--ink)]' : 'text-[var(--ink-2)]'}>
+              <tr key={r.name} className={r.name === selectedKey || r.name === hoveredKey ? 'font-semibold text-ink' : 'text-ink-2'}>
                 <td className="py-px pr-3">
                   <span className="flex items-center gap-1.5">
-                    <span aria-hidden className="h-2 w-2 shrink-0 rounded-[2px]" style={{ background: colorOf.get(r.name) }} />
+                    <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorOf.get(r.name) }} />
                     <span className="max-w-[11rem] truncate">{r.name}</span>
                   </span>
                 </td>
@@ -385,35 +391,35 @@ export default function TimeSeriesChart({
           </tbody>
         </table>
         {missing.length > 0 && (
-          <p className="mt-1 max-w-[16rem] text-[11.5px] leading-snug text-[var(--ink-3)]">
+          <p className="mt-1 max-w-[16rem] text-s text-ink-3">
             No value in {String(label)}: {missing.slice(0, 4).join(', ')}{missing.length > 4 ? ` and ${missing.length - 4} more` : ''}. See the dataset note.
           </p>
         )}
         {[...suspect, ...withheld].slice(0, 3).map((x) => (
-          <p key={x.name} className="mt-1 max-w-[16rem] text-[11.5px] leading-snug text-[var(--ink-2)]">
+          <p key={x.name} className="mt-1 max-w-[16rem] text-s text-ink-2">
             {x.name}: {x.text}
           </p>
         ))}
-        <p className="mt-1 text-[11px] text-[var(--ink-3)]">Click to move the year here</p>
+        <p className="mt-1 text-s text-ink-3">Click to move the year here</p>
       </div>
     )
   }
 
   const headerTitle = (
     <div className="min-w-0">
-      <h2 className="truncate text-[15px] font-semibold text-[var(--ink)]" title={datasetName}>{datasetName}</h2>
-      <p data-testid="plot-subtitle" className="mt-0.5 text-[12.5px] text-[var(--ink-2)]">
+      <h2 className="truncate font-semi text-l font-bold text-ink" title={datasetName}>{datasetName}</h2>
+      <p data-testid="plot-subtitle" className="text-m text-ink-2">
         {measureTitle}
         {plotMode === 'line' && minYear !== undefined && maxYear !== undefined ? `, ${minYear}–${maxYear}` : barYear !== undefined ? `, ${barYear}` : ''}
       </p>
-      <p className="mt-0.5 text-[12px] text-[var(--ink-3)]">
+      <p className="text-s text-ink-3">
         {provenance}
         {dataset?.citation && (
           <>
             {' · '}
-            <Link href={dataset.citationUrl} target="_blank" rel="noopener noreferrer" underline="hover" sx={{ color: 'var(--accent)', fontWeight: 600 }}>
-              Cite source
-            </Link>
+            {dataset.citationUrl
+              ? <a href={dataset.citationUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-link underline hover:decoration-2">Cite source<span className="sr-only"> (opens in a new tab)</span></a>
+              : <span>{dataset.citation}</span>}
           </>
         )}
       </p>
@@ -422,14 +428,14 @@ export default function TimeSeriesChart({
   )
 
   return (
-    <Box className="h-full overflow-y-auto p-3 sm:p-4">
-      <div className="mx-auto flex h-full min-h-[460px] max-w-[1200px] flex-col rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
-        <header className="mb-3 flex flex-wrap items-start justify-between gap-3">
+    <Box className="h-full overflow-y-auto p-2 sm:p-3">
+      <div className="mx-auto flex h-full min-h-[460px] max-w-[1200px] flex-col rounded border border-rule bg-surface p-3 sm:p-4 [&_.recharts-text]:[font-variant-numeric:tabular-nums_lining-nums]">
+        <header className="mb-2 flex flex-wrap items-start justify-between gap-3">
           {headerTitle}
           <nav aria-label="Related views" className="flex flex-wrap gap-1.5">
-            {dataset?.hasGeo && <button type="button" onClick={() => onOpenTab('map')} className="min-h-[30px] rounded-md border border-[var(--border-2)] px-2.5 text-[12px] font-semibold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--ink)]">Show on map</button>}
-            <button type="button" onClick={() => onOpenTab('table')} className="min-h-[30px] rounded-md border border-[var(--border-2)] px-2.5 text-[12px] font-semibold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--ink)]">View table</button>
-            <button type="button" onClick={() => onOpenTab('sources')} className="min-h-[30px] rounded-md border border-[var(--border-2)] px-2.5 text-[12px] font-semibold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--ink)]">View source</button>
+            {dataset?.hasGeo && <button type="button" onClick={() => onOpenTab('map')} className="min-h-[30px] rounded border border-rule-strong bg-surface px-2.5 text-s font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule">Show on map</button>}
+            <button type="button" onClick={() => onOpenTab('table')} className="min-h-[30px] rounded border border-rule-strong bg-surface px-2.5 text-s font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule">View table</button>
+            <button type="button" onClick={() => onOpenTab('sources')} className="min-h-[30px] rounded border border-rule-strong bg-surface px-2.5 text-s font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule">View source</button>
           </nav>
         </header>
         <p id={summaryId} data-testid="view-summary" className="sr-only">{summary}</p>
@@ -437,10 +443,10 @@ export default function TimeSeriesChart({
         {plotMode === 'line' && (
           <>
             {effectiveNames.length === 0 ? (
-              <div className="flex min-h-[320px] flex-1 items-center justify-center rounded-md border border-dashed border-[var(--border-2)] bg-[var(--surface-2)] px-6 text-center">
+              <div className="flex min-h-[320px] flex-1 items-center justify-center rounded border border-dashed border-rule-strong bg-fill px-6 text-center">
                 <div>
-                  <p className="text-[13px] font-semibold text-[var(--ink)]">No series selected</p>
-                  <p className="mt-1.5 text-[12.5px] text-[var(--ink-2)]">Pick series in the inspector, or select a region on the map.</p>
+                  <p className="text-m font-semibold text-ink">No series selected</p>
+                  <p className="mt-1 text-s text-ink-2">Pick series in the inspector, or select a region on the map.</p>
                 </div>
               </div>
             ) : (
@@ -449,12 +455,12 @@ export default function TimeSeriesChart({
                   <span className="flex flex-wrap items-baseline gap-x-2">
                     <span className="unit">{unitCaption || 'value'}</span>
                     {fittedAxis && (
-                      <span data-testid="plot-axis-note" className="text-[11.5px] text-[var(--ink-2)]">
+                      <span data-testid="plot-axis-note" className="text-s text-ink-2">
                         Axis starts at {formatValue(yScale.ticks[0], measure, 'axis', { step: yScale.step, domain: yScale.ticks })}, not zero, to show change
                       </span>
                     )}
                   </span>
-                  <span className="text-[11.5px] text-[var(--ink-3)]">
+                  <span className="text-s text-ink-3">
                     {filteredYears.length} observation{filteredYears.length === 1 ? '' : 's'}, {minYear}–{maxYear}
                     {ordered.length > rendered.length ? ` · ${rendered.length} of ${ordered.length} selected series drawn (at most ${MAX_SERIES_COLORS})` : ''}
                     {hasGaps ? ' · breaks mark years with no value' : ''}
@@ -507,7 +513,7 @@ export default function TimeSeriesChart({
                           x={currentYear}
                           stroke={chrome.ref}
                           strokeDasharray="4 3"
-                          label={{ value: String(currentYear), position: currentYear === minYear ? 'insideTopLeft' : 'top', fill: chrome.ref, fontSize: 11, fontFamily: MONO }}
+                          label={{ value: String(currentYear), position: currentYear === minYear ? 'insideTopLeft' : 'top', fill: chrome.ref, fontSize: 12, fontWeight: 700 }}
                         />
                       )}
                       {drawOrder.map((name) => {
@@ -550,7 +556,7 @@ export default function TimeSeriesChart({
                           y={p.value}
                           r={6}
                           fill="none"
-                          stroke="var(--amber)"
+                          stroke="var(--warn)"
                           strokeWidth={1.5}
                           ifOverflow="visible"
                         />
@@ -569,8 +575,7 @@ export default function TimeSeriesChart({
                             textAnchor: 'end',
                             fill: chrome.ink,
                             fontSize: 12,
-                            fontWeight: l.name === selectedKey ? 600 : 500,
-                            fontFamily: MONO,
+                            fontWeight: l.name === selectedKey ? 700 : 400,
                           }}
                         />
                       ))}
@@ -595,20 +600,20 @@ export default function TimeSeriesChart({
                           onBlur={() => hoverLeave(name, 'plot')}
                           aria-pressed={isSelected}
                           data-hovered={isHovered || undefined}
-                          className={`flex min-h-[30px] items-center gap-1.5 rounded-md border px-2 text-[12px] transition-colors ${
+                          className={`flex min-h-[30px] items-center gap-1.5 rounded border px-2 text-s active:bg-rule ${
                             isSelected
-                              ? 'border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--ink)]'
+                              ? 'border-plate-edge bg-plate font-semibold text-plate-ink'
                               : isCompared
-                                ? 'border-dashed border-[var(--accent)] text-[var(--ink)]'
+                                ? 'border-dashed border-ink bg-surface text-ink hover:bg-fill'
                                 : isHovered
-                                  ? 'border-[var(--ink-3)] text-[var(--ink)]'
-                                  : `border-[var(--border)] hover:border-[var(--border-2)] ${emphasis ? 'text-[var(--ink-3)]' : 'text-[var(--ink-2)]'}`
+                                  ? 'border-ink bg-fill text-ink'
+                                  : `border-rule bg-surface hover:border-ink hover:bg-fill ${emphasis ? 'text-ink-3' : 'text-ink-2'}`
                           }`}
                         >
-                          <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-[2px]" style={{ background: dim ? chrome.muted : colorOf.get(name) }} />
+                          <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-surface" style={{ background: dim ? chrome.muted : colorOf.get(name) }} />
                           <span>{name}</span>
                           {latest !== undefined && (
-                            <span className="num text-[11px] text-[var(--ink-3)]">{formatValue(seriesData[name][latest], measure, 'inline', { withUnit: false, domain: domainValues })}</span>
+                            <span className={`num ${isSelected ? 'text-plate-ink' : 'text-ink-3'}`}>{formatValue(seriesData[name][latest], measure, 'inline', { withUnit: false, domain: domainValues })}</span>
                           )}
                         </button>
                       </li>
@@ -624,7 +629,7 @@ export default function TimeSeriesChart({
           <>
             <div className="mb-1 flex items-baseline justify-between gap-3">
               <span className="unit">{measureUnitLabel(measure, 'axis') || 'value'} · {barYear}</span>
-              <span className="text-[11.5px] text-[var(--ink-3)]">
+              <span className="text-s text-ink-3">
                 {barRows.length > MAX_BARS ? `Top ${MAX_BARS} of ${barRows.length}` : `${barRows.length} of ${names.length} with a value`} · bars start at zero
               </span>
             </div>
@@ -647,28 +652,28 @@ export default function TimeSeriesChart({
                   <YAxis dataKey="name" type="category" tick={axisTick} stroke={chrome.grid} width={120} />
                   <Tooltip
                     isAnimationActive={false}
-                    cursor={{ fill: 'rgba(127,127,127,0.08)' }}
+                    cursor={{ fill: 'var(--fill)' }}
                     content={(({ active, payload }: { active?: boolean; payload?: ReadonlyArray<{ payload?: { name: string; value: number } }> }) => {
                       const row = active ? payload?.[0]?.payload : undefined
                       if (!row) return null
                       return (
-                        <div className="rounded-md border border-[var(--border-2)] bg-[var(--surface)] px-3 py-2 shadow-[var(--shadow-md)]">
-                          <div className="text-[13px] font-semibold text-[var(--ink)]">{row.name}</div>
-                          <div className="num text-[13px] text-[var(--accent)]">{formatValue(row.value, measure, 'tooltip', { domain: barDomain })}</div>
+                        <div className="rounded border border-ink bg-surface px-3 py-2 shadow-float">
+                          <div className="text-m font-semibold text-ink">{row.name}</div>
+                          <div className="num text-m font-bold text-ink">{formatValue(row.value, measure, 'tooltip', { domain: barDomain })}</div>
                           {(() => {
                             const q = barYear !== undefined ? qualityAt?.(row.name, barYear) : null
                             return q?.action === 'flag'
-                              ? <div className="mt-0.5 flex max-w-[16rem] items-start gap-1 text-[11.5px] leading-snug text-[var(--ink-2)]"><SuspectMark text={q.text} size={12} decorative /><span>{q.text}</span></div>
+                              ? <div className="mt-0.5 flex max-w-[16rem] items-start gap-1 text-s text-ink-2"><SuspectMark text={q.text} size={12} decorative /><span>{q.text}</span></div>
                               : null
                           })()}
-                          {barTotal ? <div className="num text-[11.5px] text-[var(--ink-2)]">{formatShare(row.value / barTotal)} of total</div> : null}
+                          {barTotal ? <div className="num text-s text-ink-2">{formatShare(row.value / barTotal)} of total</div> : null}
                         </div>
                       )
                     }) as never}
                   />
                   <Bar
                     dataKey="value"
-                    radius={[0, 3, 3, 0]}
+                    radius={[0, 2, 2, 0]}
                     isAnimationActive={false}
                     onClick={(entry) => onSelectRegion(String((entry as { name?: unknown }).name))}
                     onMouseEnter={(entry) => hoverEnter(String((entry as { name?: unknown }).name), 'plot')}
@@ -681,9 +686,9 @@ export default function TimeSeriesChart({
                       return (
                         <Cell
                           key={row.name}
-                          fill={isSelected ? 'var(--accent)' : isDark ? '#6b5440' : '#c9b49a'}
-                          stroke={isSelected ? 'var(--accent)' : isHovered ? chrome.ink : 'none'}
-                          strokeWidth={isHovered ? 1.5 : 1}
+                          fill={isSelected ? t.plate : chrome.bar}
+                          stroke={isSelected || isHovered ? chrome.ink : 'none'}
+                          strokeWidth={1.5}
                         />
                       )
                     })}

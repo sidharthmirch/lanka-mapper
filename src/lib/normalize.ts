@@ -36,7 +36,7 @@ export type RegionLevel = 'district' | 'province'
 export type PopulationBasis = 'census' | 'estimate' | 'estimate-adjusted' | 'share-interpolated' | 'interpolated' | 'nearest'
 
 /** Stored bases. */
-export type StoredPopulationBasis = Extract<PopulationBasis, 'census' | 'estimate' | 'estimate-adjusted' | 'share-interpolated'>
+type StoredPopulationBasis = Extract<PopulationBasis, 'census' | 'estimate' | 'estimate-adjusted' | 'share-interpolated'>
 
 /** Weakest last: what a legend caption names when bases are mixed. */
 export const POPULATION_BASIS_ORDER: readonly PopulationBasis[] = ['census', 'estimate', 'estimate-adjusted', 'share-interpolated', 'interpolated', 'nearest']
@@ -73,7 +73,7 @@ const POPULATION: Record<RegionLevel, PopulationTable> = denominators.population
 const AREA: Record<RegionLevel, AreaTable> = denominators.area as unknown as Record<RegionLevel, AreaTable>
 
 /** Outside the known years, the nearest year is used only within this many years. */
-export const NEAREST_YEAR_LIMIT = 10
+const NEAREST_YEAR_LIMIT = 10
 
 function canonicalRegion(region: string, level: RegionLevel): string | null {
   return level === 'district' ? resolveDistrict(region) : resolveProvince(region)
@@ -192,7 +192,7 @@ interface RuleContext {
   unit: string
 }
 
-export interface NormalizationRule {
+interface NormalizationRule {
   id: string
   test: (c: RuleContext) => boolean
   /** Valid options, recommended first. Empty: already a rate, or no meaningful denominator (symbols). */
@@ -215,7 +215,7 @@ const FLOW_RE = /\b(arrivals?|visitors?|tourists?|guest nights?|passengers?)\b/
  * unit. Policy: default to a rate wherever a sensible denominator exists,
  * because raw totals just redraw the population map.
  */
-export const NORMALIZATION_RULES: readonly NormalizationRule[] = [
+const NORMALIZATION_RULES: readonly NormalizationRule[] = [
   {
     id: 'already-a-rate',
     test: (c) => !c.measure.additive && c.measure.kind !== 'count',
@@ -339,7 +339,7 @@ function ruleContext(measure: MeasureSpec, entry: EntryLike | null | undefined, 
 }
 
 /** The rule that decides a dataset's normalisation (for explaining the choice). */
-export function normalizationRuleFor(measure: MeasureSpec, entry: EntryLike | null | undefined, metric?: string | null): NormalizationRule {
+function normalizationRuleFor(measure: MeasureSpec, entry: EntryLike | null | undefined, metric?: string | null): NormalizationRule {
   const c = ruleContext(measure, entry, metric)
   return NORMALIZATION_RULES.find((r) => r.test(c))!
 }
@@ -625,7 +625,7 @@ function denominatorFor(region: string, level: RegionLevel, year: number, option
   return { kind: 'population', value: p.value, year: p.basisYear, basis: p.basis, ...(p.bracket ? { bracket: p.bracket } : {}) }
 }
 
-export interface NormalizedValue {
+interface NormalizedValue {
   /** Derived value in `derivedMeasure` units, or null when there is no denominator (no data, never 0). */
   value: number | null
   denominator: DenominatorInfo | null
@@ -635,7 +635,7 @@ export interface NormalizedValue {
  * One derived value. `value` is in the measure's stored units (as published,
  * before `scale`). `'none'` returns the value unchanged.
  */
-export function normalizeValue(
+function normalizeValue(
   value: number | null | undefined,
   region: string,
   level: RegionLevel,

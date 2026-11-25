@@ -6,6 +6,8 @@ import type { Feature, FeatureCollection, Geometry, LineString, MultiPolygon, Po
 import type { PathOptions } from 'leaflet'
 import type { MeasureSpec } from '@/types'
 import { formatValue } from '@/lib/formatDataValue'
+import { plantCategory, REFERENCE_LAYER_STYLE } from '@/lib/mapLayerPalette'
+import { themeTokens } from '@/lib/themeTokens'
 
 const MEGAWATTS: MeasureSpec = { kind: 'quantity', unit: 'MW', scale: 1, additive: true }
 /** Largest plant circle (px); circle area is proportional to capacity up to it (R8.1). */
@@ -36,18 +38,6 @@ interface MapDataLayersProps {
   showGrid: boolean
   showBasins: boolean
   isDark: boolean
-}
-
-/** Plant marker colors by segment — bright so dots pop over the choropleth. */
-const PLANT_COLORS: Record<string, string> = {
-  hydro: '#4ea3d1',
-  solar: '#f2c14e',
-  wind: '#6fcf97',
-  biomass: '#c98a5e',
-  dendro: '#a88b4a',
-  coal: '#8a8f98',
-  oil: '#b06a8f',
-  other: '#9aa18d',
 }
 
 function useGeoLayer<T>(url: string, enabled: boolean): FeatureCollection<Geometry, T> | null {
@@ -82,10 +72,12 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
   const plants = useGeoLayer<PlantProps>(`${PUBLIC_BASE_PATH}/data/sri-lanka-power-plants.geojson`, showPlants)
   const basins = useGeoLayer<BasinProps>(`${PUBLIC_BASE_PATH}/data/sri-lanka-basins.geojson`, showBasins)
 
-  const riverColor = isDark ? '#5fa8d3' : '#2e6f9e'
-  const gridColor = isDark ? '#cf9b46' : '#9a6a24'
-  const plantStroke = isDark ? '#0f1311' : '#fdfbf6'
-  const basinColor = isDark ? '#6fc2b4' : '#2c7a6e'
+  const layer = isDark ? REFERENCE_LAYER_STYLE.dark : REFERENCE_LAYER_STYLE.light
+  const riverColor = layer.river
+  const gridColor = layer.grid
+  const basinColor = layer.basin
+  // A light rim in both themes keeps every plant class clear of the fill beneath.
+  const plantStroke = isDark ? themeTokens(true).ink : themeTokens(false).surface
   // One size scale for all plants: area proportional to capacity against the
   // largest plant, so a 900 MW plant is not drawn the size of a 75 MW one.
   const maxCapacity = useMemo(() => {
@@ -154,7 +146,8 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
         const seg = f.properties.segment ?? 'hydro'
         const cap = f.properties.capMw
         const approx = f.properties.approx === true
-        const color = PLANT_COLORS[seg] ?? '#9aa18d'
+        const category = plantCategory(seg)
+        const color = category.color
         const r = maxCapacity > 0 && typeof cap === 'number' && cap > 0
           ? Math.max(PLANT_R_MIN, PLANT_R_MAX * Math.sqrt(cap / maxCapacity))
           : PLANT_R_MIN
@@ -164,26 +157,26 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
             center={[lat, lon]}
             radius={approx ? Math.max(3, r * 0.8) : r}
             pane="markerPane"
-            /* Approximate (town-level) plants render hollow + faint so they read
-               as estimates, not surveyed points. Precise plants stay solid. */
+            /* Approximate (town-level) plants are hollow and dashed so they read as estimates. */
             pathOptions={approx
               ? { color, weight: 1.4, fillColor: color, fillOpacity: 0.12, dashArray: '2 2' }
               : { color: plantStroke, weight: 1, fillColor: color, fillOpacity: 0.92 }}
           >
             <Tooltip direction="top" offset={[0, -2]} opacity={1} className="custom-leaflet-tooltip">
               <div className="px-3 py-2">
-                <div className="mono text-[11px] uppercase tracking-[0.1em]" style={{ color }}>
-                  {seg}
+                <div className="flex items-center gap-1.5 text-s text-ink-2">
+                  <span aria-hidden className="h-2.5 w-2.5 rounded-full border border-ink" style={{ background: color }} />
+                  <span className="capitalize">{seg === category.id ? category.label : seg}</span>
                 </div>
-                <div className="mt-0.5 text-[13px] font-semibold text-[var(--ink)]">{f.properties.name}</div>
+                <div className="mt-0.5 text-m font-semibold text-ink">{f.properties.name}</div>
                 {cap != null && (
-                  <div className="num mt-0.5 text-[12px] text-[var(--ink)]">{formatValue(cap, MEGAWATTS, 'tooltip')}</div>
+                  <div className="num mt-0.5 text-s text-ink">{formatValue(cap, MEGAWATTS, 'tooltip')}</div>
                 )}
                 {f.properties.firm && (
-                  <div className="mt-0.5 max-w-[200px] truncate text-[11px] text-[var(--ink-3)]">{f.properties.firm}</div>
+                  <div className="mt-0.5 max-w-[200px] truncate text-s text-ink-3">{f.properties.firm}</div>
                 )}
                 {approx && (
-                  <div className="mt-1 text-[11px] italic text-[var(--ink-3)]">
+                  <div className="mt-1 text-s text-ink-3">
                     Approximate location (town level{f.properties.confidence ? `, ${f.properties.confidence} confidence` : ''})
                   </div>
                 )}

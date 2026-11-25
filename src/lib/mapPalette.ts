@@ -1,17 +1,21 @@
 /**
- * Class colours for the choropleth (digest R6, R7).
+ * Class colours for the choropleth (digest R6, R7; D24–D28). Every colour is a
+ * published ColorBrewer stop; nothing is interpolated or hand-mixed.
  *
- * - Sequential: k colours sampled in OKLab from the active gradient preset.
- *   The presets are authored dim → luminous for the dark desk; in the light
- *   register the ramp is reversed so "more" is always the end with the most
- *   contrast against the background. The dimmest end is skipped a little so
- *   the lowest class never sinks into the map background.
- * - Diverging (only with a declared midpoint): teal below, amber above,
- *   meeting at a warm neutral. Teal ↔ amber separates on the blue–yellow axis,
- *   so it survives deuteranopia and protanopia (never red ↔ green).
+ * - Sequential: for k classes, the scheme's published (k+1)-class set without
+ *   its palest stop, so the lowest class stays clear of the map ground and the
+ *   no-data hatch. Light theme: light to dark. Dark theme: the same stops dark
+ *   to light, so "more" is still the end with the most contrast (R6.1).
+ * - Diverging (only with a declared midpoint): ColorBrewer BrBG, teal below and
+ *   brown above, the published neutral in the middle. Unequal arms take the
+ *   symmetric set for the longer arm, so the same shade means the same distance
+ *   from the midpoint on either side. It separates on the blue–yellow axis, so
+ *   it survives deuteranopia and protanopia (never red ↔ green).
  * - No data is never a palette colour (hatched neutral; see NO_DATA_STYLE).
  */
 import type { ClassSide } from './classify'
+import { THEME_TOKENS } from './themeTokens'
+import type { SequentialScheme } from './uiThemePresets'
 
 interface Lab { L: number; a: number; b: number }
 
@@ -21,7 +25,6 @@ function hexToRgb(hex: string): [number, number, number] {
 }
 
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
-const toGamma = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)
 
 export function hexToOklab(hex: string): Lab {
   const [r, g, b] = hexToRgb(hex).map(toLinear)
@@ -35,18 +38,6 @@ export function hexToOklab(hex: string): Lab {
   }
 }
 
-function oklabToHex({ L, a, b }: Lab): string {
-  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
-  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
-  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
-  const rgb = [
-    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-  ]
-  return `#${rgb.map((c) => Math.round(Math.max(0, Math.min(1, toGamma(c))) * 255).toString(16).padStart(2, '0')).join('')}`
-}
-
 /** OKLab distance between two colours (≈ 0.02 is a just-noticeable difference). */
 export function oklabDistance(x: string, y: string): number {
   const p = hexToOklab(x)
@@ -54,90 +45,78 @@ export function oklabDistance(x: string, y: string): number {
   return Math.hypot(p.L - q.L, p.a - q.a, p.b - q.b)
 }
 
-/** Colour at position t ∈ [0, 1] along a multi-stop ramp, interpolated in OKLab. */
-export function sampleRamp(stops: readonly string[], t: number): string {
-  if (stops.length === 0) return '#808080'
-  if (stops.length === 1) return stops[0]
-  const x = Math.max(0, Math.min(1, t)) * (stops.length - 1)
-  const i = Math.min(stops.length - 2, Math.floor(x))
-  const f = x - i
-  const p = hexToOklab(stops[i])
-  const q = hexToOklab(stops[i + 1])
-  return oklabToHex({ L: p.L + (q.L - p.L) * f, a: p.a + (q.a - p.a) * f, b: p.b + (q.b - p.b) * f })
+/** k sequential class colours, lowest first, from published stops. */
+function sequentialClassColors(scheme: SequentialScheme, k: number, dark: boolean): string[] {
+  if (k <= 1) return [scheme.classes[3][1]]
+  const published = scheme.classes[k + 1]
+  const stops = published ? published.slice(1) : [...scheme.classes[Math.min(k, 9)]]
+  return dark ? [...stops].reverse() : [...stops]
 }
 
-/** Where the lowest class sits on the ramp: off the dimmest stop, so it stays clear of the background. */
-const SEQUENTIAL_START = 0.14
-
-/**
- * k sequential class colours, lowest first. `ramp` is a gradient preset as
- * authored (dim → luminous); `dark` keeps it, light reverses it.
- */
-export function sequentialClassColors(ramp: readonly string[], k: number, dark: boolean): string[] {
-  const stops = dark ? [...ramp] : [...ramp].reverse()
-  if (k <= 1) return [sampleRamp(stops, 0.7)]
-  return Array.from({ length: k }, (_, i) => sampleRamp(stops, SEQUENTIAL_START + ((1 - SEQUENTIAL_START) * i) / (k - 1)))
+/** ColorBrewer BrBG by class count (3–11), brown to teal, as published. */
+export const BRBG: Record<number, readonly string[]> = {
+  3: ['#d8b365', '#f5f5f5', '#5ab4ac'],
+  4: ['#a6611a', '#dfc27d', '#80cdc1', '#018571'],
+  5: ['#a6611a', '#dfc27d', '#f5f5f5', '#80cdc1', '#018571'],
+  6: ['#8c510a', '#d8b365', '#f6e8c3', '#c7eae5', '#5ab4ac', '#01665e'],
+  7: ['#8c510a', '#d8b365', '#f6e8c3', '#f5f5f5', '#c7eae5', '#5ab4ac', '#01665e'],
+  8: ['#8c510a', '#bf812d', '#dfc27d', '#f6e8c3', '#c7eae5', '#80cdc1', '#35978f', '#01665e'],
+  9: ['#8c510a', '#bf812d', '#dfc27d', '#f6e8c3', '#f5f5f5', '#c7eae5', '#80cdc1', '#35978f', '#01665e'],
+  10: ['#543005', '#8c510a', '#bf812d', '#dfc27d', '#f6e8c3', '#c7eae5', '#80cdc1', '#35978f', '#01665e', '#003c30'],
+  11: ['#543005', '#8c510a', '#bf812d', '#dfc27d', '#f6e8c3', '#f5f5f5', '#c7eae5', '#80cdc1', '#35978f', '#01665e', '#003c30'],
 }
 
-/** The diverging pair: [below end, neutral, above end] per register. */
-export const DIVERGING = {
-  dark: { below: '#7ccfc6', neutral: '#3e3f37', above: '#f0b25e' },
-  light: { below: '#1d5f5c', neutral: '#e6dfcf', above: '#9c5418' },
-} as const
+export const DIVERGING_NEUTRAL = '#f5f5f5'
 
-/**
- * Diverging class colours from the classes' sides of the midpoint. Steps
- * outward are equal on both arms (the longer arm sets the step), so the same
- * shade means the same distance from the midpoint on either side.
- */
-export function divergingClassColors(sides: readonly ClassSide[], dark: boolean): string[] {
-  const p = dark ? DIVERGING.dark : DIVERGING.light
+/** Diverging class colours from the classes' sides of the midpoint (teal below, brown above). */
+function divergingClassColors(sides: readonly ClassSide[]): string[] {
   const below = sides.filter((s) => s === 'below').length
   const above = sides.filter((s) => s === 'above').length
-  const arm = Math.max(below, above, 1)
-  const hasNeutral = sides.includes('neutral')
-  // First step out from the midpoint: tinted, never the bare neutral (that is the neutral class).
-  const start = hasNeutral ? 1 / (arm + 1) : 0.28
-  const at = (j: number) => (arm === 1 ? 1 : start + ((1 - start) * (j - 1)) / (arm - 1))
+  const arm = Math.min(5, Math.max(below, above, 1))
+  const n = 2 * arm + (sides.includes('neutral') ? 1 : 0)
+  // Teal first: below the midpoint is the teal arm.
+  const full = n >= 3 ? [...BRBG[n]].reverse() : [BRBG[3][2], BRBG[3][0]]
   return sides.map((side, i) => {
-    if (side === 'neutral') return p.neutral
+    if (side === 'neutral') return DIVERGING_NEUTRAL
     if (side === 'below') {
       const j = below - i // classes run low → high; the one next to the midpoint is j = 1
-      return sampleRamp([p.neutral, p.below], at(j))
+      return full[arm - j]
     }
     const j = i - (sides.length - above) + 1
-    return sampleRamp([p.neutral, p.above], at(j))
+    return full[full.length - arm + j - 1]
   })
 }
 
 /** Class colours for a classification: diverging when it has sides, else sequential. */
 export function classColors(
   c: { k: number; sides?: readonly ClassSide[] },
-  ramp: readonly string[],
+  scheme: SequentialScheme,
   dark: boolean,
 ): string[] {
-  return c.sides && c.sides.length === c.k ? divergingClassColors(c.sides, dark) : sequentialClassColors(ramp, c.k, dark)
+  return c.sides && c.sides.length === c.k ? divergingClassColors(c.sides) : sequentialClassColors(scheme, c.k, dark)
 }
 
-/** No-data fill + hatch + stroke (mirrors --no-data / --no-data-stroke). Never a palette colour. */
+const T = THEME_TOKENS
+
+/** No-data fill + hatch + stroke. Never a palette colour. */
 export const NO_DATA_STYLE = {
-  dark: { fill: '#1b211d', hatch: '#3a423b', stroke: '#4a534a' },
-  light: { fill: '#ece5d8', hatch: '#c9bfab', stroke: '#b9ae98' },
+  dark: { fill: T.dark.noData, hatch: T.dark.noDataHatch, stroke: T.dark.noDataStroke },
+  light: { fill: T.light.noData, hatch: T.light.noDataHatch, stroke: T.light.noDataStroke },
 } as const
 
 /** Neutral base polygons under proportional symbols (R1.2). */
 export const NEUTRAL_BASE = {
-  dark: { fill: '#232a25', stroke: '#56605a' },
-  light: { fill: '#e9e3d6', stroke: '#a89d88' },
+  dark: { fill: T.dark.baseFill, stroke: T.dark.baseStroke },
+  light: { fill: T.light.baseFill, stroke: T.light.baseStroke },
 } as const
 
 /** Proportional symbol fill + outline (R8.4). */
 export const SYMBOL_STYLE = {
-  dark: { fill: '#e0a35d', stroke: '#f4d196', opacity: 0.62 },
-  light: { fill: '#b45830', stroke: '#6a3f23', opacity: 0.6 },
+  dark: { fill: '#f768a1', stroke: '#fcc5c0', opacity: 0.62 },
+  light: { fill: '#c51b8a', stroke: '#7a0177', opacity: 0.55 },
   /** Totals overlaid on a rate choropleth: neutral so they do not read as another class. */
-  overlayDark: { fill: '#d8d2c4', stroke: '#0f1311', opacity: 0.5 },
-  overlayLight: { fill: '#3a352d', stroke: '#fdfbf6', opacity: 0.42 },
+  overlayDark: { fill: T.dark.ink, stroke: T.dark.ground, opacity: 0.5 },
+  overlayLight: { fill: T.light.ink, stroke: T.light.surface, opacity: 0.42 },
 } as const
 
 /** CSS background for a hatched no-data swatch (legend). */

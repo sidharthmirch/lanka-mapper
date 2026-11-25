@@ -45,9 +45,7 @@ test('small map viewport keeps controls from colliding', async ({ page }) => {
     }
 
     const scalePanel = panelForText('Scale')
-    const playerPanel = Array.from(document.querySelectorAll('#main-content [class*="rounded-lg"]')).find(
-      (el) => el.querySelector('[aria-label="Play map time animation"]'),
-    )
+    const playerPanel = document.querySelector('#main-content [data-testid="map-time-toolbar"]')
     const regionsPanel = panelForText('Top Regions')
     const regionRows = regionsPanel
       ? Array.from(regionsPanel.querySelectorAll('button')).filter((button) => !button.textContent?.includes('Top Regions'))

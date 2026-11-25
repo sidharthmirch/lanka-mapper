@@ -6,6 +6,7 @@ import { formatValue, measureUnitLabel } from '@/lib/formatDataValue'
 import { classLabels, symbolLegendValues, symbolRadius, type Classification } from '@/lib/classify'
 import { legendFormatter } from '@/lib/displayedValues'
 import { noDataSwatchCss, SYMBOL_STYLE } from '@/lib/mapPalette'
+import { PLANT_CATEGORIES } from '@/lib/mapLayerPalette'
 import type { DisplayMode } from '@/lib/normalize'
 import SuspectMark from '@/components/ui/SuspectMark'
 
@@ -42,6 +43,9 @@ interface MapColorLegendProps {
   /** Phones: a compact strip, expandable to full rows (R10.5). */
   compact: boolean
 }
+
+const CARD = 'rounded border border-rule bg-surface shadow-float'
+const NO_DATA_BORDER = { borderColor: 'var(--no-data-stroke)' }
 
 function NestedCircles({ rawMax, rMax, measure, isDark, overlay }: {
   rawMax: number
@@ -82,8 +86,8 @@ function NestedCircles({ rawMax, rMax, measure, isDark, overlay }: {
         return (
           <g key={v}>
             <circle cx={top + 1} cy={cy} r={r} fill={style.fill} fillOpacity={style.opacity} stroke={style.stroke} strokeWidth={1.25} />
-            <polyline points={`${top + 1},${cy - r} ${labelX - 9},${cy - r} ${labelX - 3},${ly}`} fill="none" stroke="var(--border-2)" strokeWidth={1} />
-            <text x={labelX} y={ly} dominantBaseline="middle" className="num" fontSize={11.5} fill="var(--ink)">
+            <polyline points={`${top + 1},${cy - r} ${labelX - 9},${cy - r} ${labelX - 3},${ly}`} fill="none" stroke="var(--rule-strong)" strokeWidth={1} />
+            <text x={labelX} y={ly} dominantBaseline="middle" className="num" fontSize={12} fill="var(--ink)">
               {formatValue(v, measure, 'legend')}
             </text>
           </g>
@@ -95,8 +99,9 @@ function NestedCircles({ rawMax, rMax, measure, isDark, overlay }: {
 
 /**
  * Classed map key (R4, R7.2, R8.6). Rows run highest first: swatch, the class
- * range, and how many regions sit in that class this year. Classes empty this
- * year still show, dimmed. Symbols get nested circles at their rendered size.
+ * range, and how many regions sit in that class this year on a count plate.
+ * Classes empty this year still show, dimmed. Symbols get nested circles at
+ * their rendered size.
  */
 export default function MapColorLegend({
   display,
@@ -125,86 +130,76 @@ export default function MapColorLegend({
   const noun = level === 'province' ? 'provinces' : 'districts'
   const hatch = noDataSwatchCss(isDark)
   const labels = classification ? classLabels(classification, legendFormatter(classification, measure, domain)) : []
-  const maxCount = Math.max(1, ...counts, noDataCount)
   const format = classification ? legendFormatter(classification, measure, domain) : null
 
   const header = (
     <div className="mb-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-      <span className="term-label">Scale</span>
-      {caption ? <span className="unit leading-snug">{caption}</span> : null}
+      <span className="font-semi text-m font-bold text-ink">Scale</span>
+      {caption ? <span className="text-s text-ink-2">{caption}</span> : null}
     </div>
   )
 
-  const captions = (
-    <>
-      {(denominatorCaption || note || suspectCaption) && (
-        <div className="mt-1.5 space-y-0.5 text-[11px] leading-snug text-[var(--ink-3)]">
-          {denominatorCaption && <p>{denominatorCaption}</p>}
-          {note && <p>{note}</p>}
-          {suspectCaption && (
-            <p data-testid="legend-suspect" className="flex items-start gap-1">
-              <SuspectMark text={suspectCaption} size={12} decorative />
-              <span>{suspectCaption}</span>
-            </p>
-          )}
-        </div>
+  const captions = (denominatorCaption || note || suspectCaption) && (
+    <div className="mt-1.5 space-y-0.5 text-s text-ink-2">
+      {denominatorCaption && <p>{denominatorCaption}</p>}
+      {note && <p>{note}</p>}
+      {suspectCaption && (
+        <p data-testid="legend-suspect" className="flex items-start gap-1">
+          <SuspectMark text={suspectCaption} size={12} decorative />
+          <span>{suspectCaption}</span>
+        </p>
       )}
-    </>
+    </div>
   )
 
-  const countCell = (count: number) => (
-    <span className="flex items-center justify-end gap-1.5">
-      <span aria-hidden className="h-[5px] rounded-sm bg-[var(--ink-3)]" style={{ width: `${Math.round((count / maxCount) * 24)}px`, opacity: count ? 0.55 : 0 }} />
-      <span className="num w-[2ch] text-right text-[11px] text-[var(--ink-2)]">{count}</span>
-    </span>
+  const countPlate = (count: number) => (
+    <span className={`plate ${count ? '' : 'opacity-50'}`}>{count}</span>
   )
 
   const rows = classification && (
-    <div role="table" aria-label={`Colour classes, ${noun} per class`} className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-0.5">
+    <div role="table" aria-label={`Colour classes, ${noun} per class`} className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-1">
       <div role="row" className="contents">
         <span role="columnheader" className="sr-only">Colour</span>
         <span role="columnheader" className="sr-only">Range</span>
         {/* sr-only headers are out of flow, so pin the visible one to the count column. */}
-        <span role="columnheader" className="col-start-3 text-right text-[10.5px] text-[var(--ink-3)]">{noun}</span>
+        <span role="columnheader" className="col-start-3 text-right text-s capitalize text-ink-3">{noun}</span>
       </div>
       {labels.map((label, i) => ({ label, i })).reverse().map(({ label, i }) => {
         const count = counts[i] ?? 0
         return (
           <div role="row" key={i} className="contents">
-            <span role="cell" aria-hidden className="h-3 w-4 rounded-[2px] border border-[var(--border)]" style={{ background: colors[i], opacity: count ? 1 : 0.45 }} />
-            <span role="cell" className={`num whitespace-nowrap text-[12px] leading-snug ${count ? 'text-[var(--ink)]' : 'text-[var(--ink-3)]'}`}>{label.text}</span>
-            <span role="cell">{countCell(count)}</span>
+            <span role="cell" aria-hidden className="h-3.5 w-5 rounded border border-rule" style={{ background: colors[i], opacity: count ? 1 : 0.45 }} />
+            <span role="cell" className={`num text-m ${count ? 'text-ink' : 'text-ink-3'}`}>{label.text}</span>
+            <span role="cell" className="text-right">{countPlate(count)}</span>
           </div>
         )
       })}
       {noDataCount > 0 && (
         <div role="row" className="contents">
-          <span role="cell" aria-hidden className="h-3 w-4 rounded-[2px] border" style={{ background: hatch, borderColor: 'var(--no-data-stroke)' }} />
-          <span role="cell" className="text-[12px] leading-snug text-[var(--ink-2)]">No data</span>
-          <span role="cell">{countCell(noDataCount)}</span>
+          <span role="cell" aria-hidden className="h-3.5 w-5 rounded border" style={{ background: hatch, ...NO_DATA_BORDER }} />
+          <span role="cell" className="text-m text-ink-2">No data</span>
+          <span role="cell" className="text-right">{countPlate(noDataCount)}</span>
         </div>
       )}
     </div>
   )
 
   const totals = showTotals && rawMax > 0 && (
-    <div className="mt-2 border-t border-[var(--border)] pt-1.5">
+    <div className="mt-2 border-t border-rule pt-1.5">
       <div className="mb-1 flex flex-wrap items-baseline gap-x-2">
-        <span className="text-[11px] font-semibold text-[var(--ink-2)]">Circles</span>
+        <span className="label">Circles</span>
         <span className="unit">{measureUnitLabel(rawMeasure, 'legend') || 'total'}, total</span>
       </div>
       <NestedCircles rawMax={rawMax} rMax={rMax} measure={rawMeasure} isDark={isDark} overlay />
     </div>
   )
 
-  const card = 'rounded-md border border-rule/80 bg-surface/95 shadow-[var(--shadow-md)] backdrop-blur-sm'
-
   if (symbols) {
     return (
-      <div data-map-overlay-role="legend" className={`pointer-events-none ${card} px-3 py-2.5`} style={{ minWidth: compact ? 0 : 168, maxWidth: 260 }}>
+      <div data-map-overlay-role="legend" className={`pointer-events-none ${CARD} px-2.5 py-2`} style={{ minWidth: compact ? 0 : 168, maxWidth: 260 }}>
         {header}
         <NestedCircles rawMax={rawMax} rMax={rMax} measure={rawMeasure} isDark={isDark} overlay={false} />
-        <p className="mt-1.5 text-[11px] leading-snug text-[var(--ink-3)]">Circle area shows each {level}’s total</p>
+        <p className="mt-1.5 text-s text-ink-2">Circle area shows each {level}’s total</p>
         {captions}
       </div>
     )
@@ -222,15 +217,15 @@ export default function MapColorLegend({
         onClick={() => setExpanded(true)}
         aria-expanded={false}
         aria-label={`Scale ${caption}: ${lowest} to ${highest}. Show classes`}
-        className={`pointer-events-auto ${card} flex items-center gap-1.5 px-2 py-1.5 text-left transition-colors hover:border-[var(--accent)] focus-visible:border-[var(--accent)]`}
+        className={`pointer-events-auto ${CARD} flex min-h-[36px] items-center gap-1.5 px-2 py-1.5 text-left hover:border-ink active:bg-fill`}
       >
-        <span className="num text-[11px] text-[var(--ink-2)]">{lowest}</span>
-        <span aria-hidden className="flex overflow-hidden rounded-[2px] border border-[var(--border)]">
-          {colors.map((c, i) => <span key={i} className="h-2.5 w-3" style={{ background: c }} />)}
+        <span className="num text-s text-ink-2">{lowest}</span>
+        <span aria-hidden className="flex overflow-hidden rounded border border-rule">
+          {colors.map((c, i) => <span key={i} className="h-3 w-3.5" style={{ background: c }} />)}
         </span>
-        <span className="num text-[11px] text-[var(--ink-2)]">{highest}</span>
+        <span className="num text-s text-ink-2">{highest}</span>
         {noDataCount > 0 && (
-          <span aria-hidden className="ml-0.5 h-2.5 w-3 rounded-[2px] border" style={{ background: hatch, borderColor: 'var(--no-data-stroke)' }} />
+          <span aria-hidden className="ml-0.5 h-3 w-3.5 rounded border" style={{ background: hatch, ...NO_DATA_BORDER }} />
         )}
       </button>
     )
@@ -239,7 +234,7 @@ export default function MapColorLegend({
   return (
     <div
       data-map-overlay-role="legend"
-      className={`${compact ? 'pointer-events-auto' : 'pointer-events-none'} ${card} px-3 py-2.5`}
+      className={`${compact ? 'pointer-events-auto' : 'pointer-events-none'} ${CARD} px-2.5 py-2`}
       style={{ minWidth: 188, maxWidth: 280 }}
     >
       {compact ? (
@@ -247,15 +242,33 @@ export default function MapColorLegend({
           type="button"
           onClick={() => setExpanded(false)}
           aria-expanded
-          className="mb-0.5 flex w-full items-baseline gap-2 rounded-[5px] text-left focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent)]"
+          className="mb-0.5 flex w-full items-baseline gap-2 rounded text-left hover:bg-fill"
         >
           {header}
-          <span className="ml-auto text-[11px] text-[var(--ink-3)]">Hide</span>
+          <span className="ml-auto text-s font-semibold text-link">Hide</span>
         </button>
       ) : header}
       {rows}
       {captions}
       {totals}
+    </div>
+  )
+}
+
+/** Key for the power-plant layer: one swatch per category, and how approximate sites are drawn. */
+export function PlantLegend() {
+  return (
+    <div data-testid="plant-legend" data-map-overlay-role="legend" className={`pointer-events-none ${CARD} px-2.5 py-2`} style={{ minWidth: 168, maxWidth: 260 }}>
+      <div className="mb-1 font-semi text-m font-bold text-ink">Power plants</div>
+      <ul className="grid grid-cols-2 gap-x-3 gap-y-0.5">
+        {PLANT_CATEGORIES.map((c) => (
+          <li key={c.id} className="flex items-center gap-1.5 text-s text-ink">
+            <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-ink" style={{ background: c.color }} />
+            {c.label}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 text-s text-ink-2">Circle area shows capacity. Dashed outline: approximate site.</p>
     </div>
   )
 }

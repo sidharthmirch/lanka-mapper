@@ -93,13 +93,13 @@ export default function DatasetSummary({
   return (
     <section aria-label="Dataset" className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="term-label">Dataset</h3>
+        <h3 className="label">Dataset</h3>
         {onRandomPick && (
           <button
             type="button"
             onClick={onRandomPick}
             disabled={randomDisabled}
-            className="min-h-[28px] rounded-md px-1.5 text-[12px] font-semibold text-[var(--ink-2)] underline decoration-[var(--border-2)] underline-offset-[3px] hover:text-[var(--accent)] hover:decoration-[var(--accent)] disabled:opacity-50"
+            className="min-h-[28px] rounded px-1.5 text-s font-semibold text-link underline underline-offset-[3px] hover:bg-fill active:bg-rule disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline"
           >
             Random dataset
           </button>
@@ -114,35 +114,35 @@ export default function DatasetSummary({
           value={active?.id ?? ''}
           onChange={(event) => onDatasetChange(event.target.value)}
           inputProps={{ 'aria-label': pickerLabel }}
-          // One line for the chosen value; the menu shows full detail. A
-          // multi-line value collided with the floating label.
+          // One line for the chosen value: a multi-line value collides with the floating label.
           renderValue={(id) => {
             const d = manifest.find((entry) => entry.id === id)
-            return <span className="block truncate text-[13px] font-semibold">{d?.name ?? ''}</span>
+            return <span className="block truncate text-m font-semibold" title={d?.name}>{d?.name ?? ''}</span>
           }}
           MenuProps={{ slotProps: { paper: { sx: { maxHeight: 420 } } } }}
-          sx={{ borderRadius: '8px', '& .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--border)' } }}
+          sx={{ borderRadius: '3px', '& .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--rule-strong)' } }}
         >
           {options.map((d) => (
-            <MenuItem key={d.id} value={d.id} className="mx-1 my-0.5 rounded-md">
+            <MenuItem key={d.id} value={d.id} className="mx-1 my-0.5 rounded">
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%', minWidth: 0 }}>
                 <Box sx={{ minWidth: 0, flex: 1 }}>
                   <Typography variant="body2" className="truncate font-semibold">{d.name}</Typography>
-                  <Typography variant="caption" className="block truncate text-[var(--ink-3)]">
+                  <Typography variant="caption" className="block truncate text-ink-3">
                     {sourceShortLabel(d.source)} · {yearsLabel(d.years)}
                   </Typography>
                 </Box>
                 <Chip
                   label={d.level === 'district' ? 'District' : d.level === 'province' ? 'Province' : 'National'}
                   size="small"
-                  sx={{ height: 20, fontSize: 11, borderRadius: '6px', flexShrink: 0 }}
+                  variant="outlined"
+                  sx={{ height: 20, fontSize: 12, fontWeight: 600, borderRadius: '3px', borderColor: 'var(--rule-strong)', color: 'var(--ink-2)', flexShrink: 0 }}
                 />
               </Box>
             </MenuItem>
           ))}
         </Select>
       </FormControl>
-      <p className="text-[12px] text-[var(--ink-3)]">
+      <p className="text-s text-ink-3">
         {compatibleCount > MAX_OPTIONS ? `First ${MAX_OPTIONS} of ${compatibleCount}. ` : `${compatibleCount} available here. `}
         Search above finds any dataset.
       </p>
@@ -155,10 +155,10 @@ export default function DatasetSummary({
             label="Metric"
             value={metric ?? ''}
             onChange={(event) => onMetricChange(event.target.value)}
-            sx={{ borderRadius: '8px', '& .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--border)' } }}
+            sx={{ borderRadius: '3px', '& .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--rule-strong)' } }}
           >
             {metrics.map((m) => (
-              <MenuItem key={m} value={m} className="mx-1 my-0.5 rounded-md">
+              <MenuItem key={m} value={m} className="mx-1 my-0.5 rounded">
                 <Typography variant="body2" className="font-semibold">{m}</Typography>
               </MenuItem>
             ))}
@@ -167,26 +167,26 @@ export default function DatasetSummary({
       )}
 
       {active && (
-        <div className="space-y-1.5 text-[12.5px] leading-snug">
+        <div className="space-y-1.5 text-s">
           {active.description && (
-            <p className="line-clamp-3 text-[var(--ink)]" title={active.description}>{active.description}</p>
+            <p className="line-clamp-3 text-ink" title={active.description}>{active.description}</p>
           )}
-          <p className="text-[var(--ink-2)]">
+          <p className="text-ink-2">
             {agency}
             {' · '}{yearsLabel(active.years)}
             {' · '}{active.level === 'national' ? 'national' : `by ${active.level}`}
             {unit ? <> · <span className="num">{unit}</span> ({KIND_LABEL[measure.kind]})</> : ` · ${KIND_LABEL[measure.kind]}`}
           </p>
           {(latest || fetched) && (
-            <p className="text-[var(--ink-3)]">
-              {latest ? <>Latest observation <span className="date">{latest}</span></> : null}
+            <p className="text-ink-3">
+              {latest ? <>Latest observation <span className="num">{latest}</span></> : null}
               {latest && fetched ? ' · ' : null}
-              {fetched ? <>fetched <span className="date">{formatDataTime(fetched, false)}</span></> : null}
+              {fetched ? <>fetched <span className="num">{formatDataTime(fetched, false)}</span></> : null}
             </p>
           )}
           {diagnostics && (diagnostics.totals.length > 0 || diagnostics.dropped.length > 0) && (
             <p
-              className="text-[var(--ink-3)]"
+              className="text-ink-3"
               title={[...diagnostics.totals.map((t) => `total: ${t}`), ...diagnostics.dropped.map((d) => `unrecognised: ${d}`)].join('; ')}
             >
               {[
@@ -196,7 +196,7 @@ export default function DatasetSummary({
             </p>
           )}
           {(withheldCount > 0 || flaggedCount > 0) && (
-            <p data-testid="summary-quality" className="text-[var(--ink-3)]">
+            <p data-testid="summary-quality" className="text-ink-3">
               Reviewed upstream issues: {[
                 withheldCount ? `${withheldCount} withheld as no data` : null,
                 flaggedCount ? `${flaggedCount} marked suspect` : null,
@@ -206,7 +206,7 @@ export default function DatasetSummary({
           <button
             type="button"
             onClick={onViewSource}
-            className="min-h-[28px] text-[12px] font-semibold text-[var(--accent)] underline decoration-[color-mix(in_oklab,var(--accent)_45%,transparent)] underline-offset-[3px] hover:decoration-[var(--accent)]"
+            className="min-h-[28px] text-s font-semibold text-link underline underline-offset-[3px] hover:decoration-2"
           >
             View source and citation
           </button>

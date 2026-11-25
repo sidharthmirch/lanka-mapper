@@ -18,12 +18,14 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import ShuffleIcon from '@mui/icons-material/Shuffle'
+import CloseIcon from '@mui/icons-material/Close'
 import type { AppTab, MapAdminLevel } from '@/types'
 import { useAppStore } from '@/store'
 import { useActiveDataset, useActiveMeasure, useRegionModel, useSelectedRegion } from '@/hooks/useAnalysis'
 import { useDisplayedValues } from '@/hooks/useDisplayedValues'
 import { showAsHelp, valueModeForChoice, type ShowAsChoice } from '@/lib/displayedValues'
-import { REGION_SHADING_GRADIENT_CSS } from '@/lib/uiThemePresets'
+import { GRADIENT_PRESETS, REGION_SHADING_GRADIENT_CSS, swatchStops } from '@/lib/uiThemePresets'
+import { PLANT_CATEGORIES, REFERENCE_LAYER_STYLE } from '@/lib/mapLayerPalette'
 import type { MapViewportPlacement } from '@/lib/mapViewport'
 import PlotSeriesPicker from '@/components/tabs/PlotSeriesPicker'
 import DatasetSummary from '@/components/inspector/DatasetSummary'
@@ -70,7 +72,7 @@ interface SidebarProps {
   openRequestId?: number
 }
 
-/** Match MapTimeToolbar: labels sit below the track. */
+/** Labels sit below the track, as in the map time card. */
 const plotYearRangeSliderSx = {
   mt: 0.5,
   px: { xs: 0.5, sm: 1 },
@@ -79,8 +81,8 @@ const plotYearRangeSliderSx = {
   '& .MuiSlider-root.MuiSlider-marked': { marginBottom: '30px' },
   '& .MuiSlider-mark': { display: 'none' },
   '& .MuiSlider-markLabel': {
-    fontSize: 11,
-    fontFamily: 'var(--font-mono), ui-monospace, monospace',
+    fontSize: 12,
+    fontVariantNumeric: 'tabular-nums lining-nums',
     color: 'var(--ink-2)',
     whiteSpace: 'nowrap',
     lineHeight: 1.35,
@@ -88,8 +90,7 @@ const plotYearRangeSliderSx = {
     transform: 'translateX(-50%)',
     '@media (pointer: coarse)': { top: '52px' },
   },
-  // MUI interleaves mark and label spans, so :first-of-type never matched;
-  // pin the end labels inside the rail by index instead.
+  // MUI interleaves mark and label spans, so the end labels are pinned by index.
   '& .MuiSlider-markLabel[data-index="0"]': { transform: 'translateX(0)' },
 } as const
 
@@ -105,13 +106,13 @@ function LayerRow({ swatch, label, hint, checked, onChange, disabled = false }: 
   return (
     <label
       data-touch-target
-      className={`flex items-center justify-between gap-2 rounded-md px-2 py-1 transition-colors ${disabled ? 'cursor-default' : 'cursor-pointer hover:bg-[var(--surface-2)]'}`}
+      className={`flex items-center justify-between gap-2 rounded px-2 py-1 ${disabled ? 'cursor-default' : 'cursor-pointer hover:bg-fill'}`}
     >
       <span className={`flex min-w-0 items-center gap-2 ${disabled ? 'opacity-60' : ''}`}>
         <span aria-hidden className="flex w-4 shrink-0 justify-center">{swatch}</span>
         <span className="min-w-0">
-          <span className="block text-[12.5px] font-semibold text-[var(--ink)]">{label}</span>
-          {hint && <span className="block text-[11px] leading-snug text-[var(--ink-3)]">{hint}</span>}
+          <span className="block text-m font-semibold text-ink">{label}</span>
+          {hint && <span className="block text-s text-ink-3">{hint}</span>}
         </span>
       </span>
       <Switch size="small" checked={checked && !disabled} disabled={disabled} onChange={(_, value) => onChange(value)} inputProps={{ 'aria-label': label }} />
@@ -119,14 +120,18 @@ function LayerRow({ swatch, label, hint, checked, onChange, disabled = false }: 
   )
 }
 
-/** Segment states shared by the inspector's radio groups: hover, keyboard focus, selected, disabled. */
+/** Segment states shared by the inspector's choice groups: the selected option sits on a plate. */
 function segmentSx(checked: boolean) {
   return {
-    color: checked ? 'var(--on-accent)' : 'var(--ink-2)',
-    backgroundColor: checked ? 'var(--accent)' : 'var(--surface-2)',
+    color: checked ? 'var(--plate-ink)' : 'var(--ink-2)',
+    backgroundColor: checked ? 'var(--plate)' : 'var(--fill)',
+    border: '1px solid',
+    borderColor: checked ? 'var(--plate-edge)' : 'transparent',
+    fontWeight: checked ? 700 : 600,
     transition: 'background-color 150ms ease, color 150ms ease',
-    '&:hover': { backgroundColor: checked ? 'var(--accent)' : 'var(--surface-3)', color: checked ? 'var(--on-accent)' : 'var(--ink)' },
-    '&.Mui-focusVisible': { outline: '2px solid var(--accent)', outlineOffset: '1px' },
+    '&:hover': { backgroundColor: checked ? 'var(--plate)' : 'var(--rule)', color: checked ? 'var(--plate-ink)' : 'var(--ink)' },
+    '&:active': { backgroundColor: checked ? 'var(--plate)' : 'var(--rule-strong)' },
+    '&.Mui-focusVisible': { outline: '2px solid var(--focus)', outlineOffset: '1px' },
     '&.Mui-disabled': { opacity: 0.45 },
   } as const
 }
@@ -153,8 +158,8 @@ function ShowAsControl({ choices, selected, help, disabled, onChoose }: {
     ? [{ id: isRate ? selected : (rates.some((r) => r.id === lastRate) ? lastRate : rates[0].id), label: 'Rate' }, { id: 'total', label: 'Total' }]
     : choices
   return (
-    <section aria-labelledby="show-as-heading" className="border-t border-rule/70 pt-2">
-      <h3 id="show-as-heading" className="term-label mb-1.5">Show as</h3>
+    <section aria-labelledby="show-as-heading" className="border-t border-rule pt-2">
+      <h3 id="show-as-heading" className="label mb-1.5">Show as</h3>
       <Box
         role="radiogroup"
         aria-labelledby="show-as-heading"
@@ -170,7 +175,7 @@ function ShowAsControl({ choices, selected, help, disabled, onChoose }: {
               aria-checked={checked}
               disabled={disabled}
               onClick={() => onChoose(choice.id)}
-              className="min-h-8 rounded-md px-1.5 py-1 text-[12px] font-semibold leading-tight"
+              className="min-h-8 rounded px-1.5 py-1 text-s leading-tight"
               sx={segmentSx(checked)}
             >
               {choice.label}
@@ -186,13 +191,13 @@ function ShowAsControl({ choices, selected, help, disabled, onChoose }: {
             value={selected}
             disabled={disabled}
             onChange={(e) => onChoose(e.target.value as ShowAsChoice['id'])}
-            className="mt-1 h-8 w-full rounded-md border border-[var(--border-2)] bg-[var(--surface)] px-2 text-[12.5px] font-semibold text-[var(--ink)] transition-colors hover:border-[var(--accent)] focus-visible:border-[var(--accent)] focus-visible:outline-none disabled:opacity-45"
+            className="mt-1 h-8 w-full rounded border border-rule-strong bg-surface px-2 text-m font-semibold text-ink hover:border-ink disabled:opacity-45"
           >
             {rates.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
           </select>
         </>
       )}
-      <p className="mt-1 text-[12px] leading-snug text-[var(--ink-3)]">{help}</p>
+      <p className="mt-1 text-s text-ink-3">{help}</p>
     </section>
   )
 }
@@ -205,14 +210,14 @@ function Disclosure({ title, meta, open, onToggle, children }: {
   children: ReactNode
 }) {
   return (
-    <div className="border-t border-rule/70 pt-2">
+    <div className="border-t border-rule pt-2">
       <ButtonBase
         onClick={onToggle}
         aria-expanded={open}
-        className="min-h-[32px] rounded-md px-1 text-left hover:bg-[var(--surface-2)]"
+        className="min-h-[32px] rounded px-1 text-left hover:bg-fill active:bg-rule"
         sx={{ color: 'var(--ink)', display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'center' }}
       >
-        <span className="term-label">{title}</span>
+        <span className="label">{title}</span>
         <span className="flex items-center gap-1.5">
           {meta}
           <ExpandMoreIcon sx={{ fontSize: 18, color: 'var(--ink-3)', transition: 'transform 0.2s ease', transform: open ? 'rotate(180deg)' : 'none' }} />
@@ -226,10 +231,9 @@ function Disclosure({ title, meta, open, onToggle, children }: {
 }
 
 /**
- * The inspector answers "what am I looking at, and what does it say?":
- * compatible-dataset switching and provenance, the selected region's profile
- * (or the year's snapshot), then view controls for the active tab. Appearance
- * and catalog health live in the header.
+ * The inspector: compatible-dataset switching and provenance, the selected
+ * region's profile (or the year's snapshot), then view controls for the active
+ * tab. Theme and catalog health live on the rail.
  */
 export default function Sidebar({
   open,
@@ -295,6 +299,8 @@ export default function Sidebar({
     toggleComparisonRegion,
     clearComparisonRegions,
     setValueMode,
+    gradientPresetId,
+    setGradientPresetId,
   } = useAppStore(useShallow((s) => ({
     manifest: s.datasetManifest,
     year: s.currentYear,
@@ -308,7 +314,10 @@ export default function Sidebar({
     toggleComparisonRegion: s.toggleComparisonRegion,
     clearComparisonRegions: s.clearComparisonRegions,
     setValueMode: s.setValueMode,
+    gradientPresetId: s.gradientPresetId,
+    setGradientPresetId: s.setGradientPresetId,
   })))
+  const refLayers = darkMode ? REFERENCE_LAYER_STYLE.dark : REFERENCE_LAYER_STYLE.light
 
   const selectedChoice: ShowAsChoice['id'] = displayed.option?.id ?? 'total'
   const showAsText = displayed.decision ? showAsHelp(displayed.resolved, displayed.decision.reason) : ''
@@ -352,9 +361,8 @@ export default function Sidebar({
   const enabledLayerCount = [showChoropleth, showCentroids && !markers.disabled, showRivers, showBasins, showPlants, showGrid, showCebLive].filter(Boolean).length
   const showRandom = currentTab !== 'sources' && Boolean(onRandomPick)
 
-  // Focus moves into the sheet only when a person opened it. The first-load
-  // collapse on phones used to bounce focus onto the rail, which showed its
-  // tooltip and a stuck focus ripple without anyone touching anything.
+  // Focus moves into the sheet only when a person opened it, so the first-load
+  // collapse on phones does not put focus (and a tooltip) on the rail.
   const userOpenedRef = useRef(false)
   useEffect(() => {
     if (openRequestId > 0) userOpenedRef.current = true
@@ -396,8 +404,8 @@ export default function Sidebar({
 
   const analysis = loading && !model ? (
     <Box className="space-y-2">
-      <Skeleton variant="rectangular" height={44} className="rounded-md" />
-      <Skeleton variant="rectangular" height={132} className="rounded-md" />
+      <Skeleton variant="rectangular" height={44} className="rounded" />
+      <Skeleton variant="rectangular" height={132} className="rounded" />
     </Box>
   ) : selected ? (
     <RegionProfile
@@ -420,12 +428,12 @@ export default function Sidebar({
   ) : model ? (
     <>
       <SnapshotStats model={model} measure={measure} playbackActive={mapPlaybackActive} frameMs={mapPlaybackFrameMs} onSelect={selectRegion} />
-      <p className="text-[12px] leading-snug text-[var(--ink-3)]">
+      <p className="text-s text-ink-3">
         Select a {model.level} on the map, in the table or in the plot legend to see its profile.
       </p>
     </>
   ) : active ? (
-    <p className="rounded-md border border-dashed border-[var(--border-2)] px-3 py-3 text-[12.5px] leading-snug text-[var(--ink-2)]">
+    <p className="rounded border border-dashed border-rule-strong px-3 py-3 text-m text-ink-2">
       {active.level === 'national'
         ? 'This is a national series with no regional breakdown. The Plots and Table tabs show it in full.'
         : 'No regional values for this year.'}
@@ -440,7 +448,7 @@ export default function Sidebar({
           data-testid="inspector-backdrop"
           aria-label="Dismiss dataset inspector"
           onClick={onClose}
-          className="fixed inset-0 z-[var(--layer-sheet-backdrop)] cursor-default bg-[rgba(15,19,17,0.46)] backdrop-blur-[1px] md:hidden"
+          className="fixed inset-0 z-[var(--layer-sheet-backdrop)] cursor-default bg-ink/40 md:hidden"
         />
       )}
       <motion.div
@@ -460,8 +468,7 @@ export default function Sidebar({
             onClose()
           }
         }}
-        className={`fixed z-[var(--layer-inspector)] flex flex-col overflow-hidden rounded-md border border-[var(--border)] bg-surface/95 shadow-[var(--shadow-sm)] backdrop-blur-sm md:relative md:h-full md:shrink-0 ${open ? 'inset-x-0 bottom-0 top-auto max-h-[min(78dvh,44rem)] min-w-0 rounded-b-none pb-[env(safe-area-inset-bottom)] md:inset-auto md:max-h-none md:w-[300px] md:rounded-md md:pb-0 lg:w-[330px] xl:w-[360px]' : 'right-2 top-[var(--command-rail-top)] h-auto max-h-[calc(100dvh-var(--command-rail-top)-1rem)] w-[52px] md:inset-auto md:h-full md:w-[52px]'}`}
-        style={{ color: 'var(--ink)' }}
+        className={`fixed z-[var(--layer-inspector)] flex flex-col overflow-hidden rounded border border-rule bg-surface text-ink md:relative md:h-full md:shrink-0 md:shadow-none ${open ? 'inset-x-0 bottom-0 top-auto max-h-[min(78dvh,44rem)] min-w-0 rounded-b-none pb-[env(safe-area-inset-bottom)] shadow-float md:inset-auto md:max-h-none md:w-[300px] md:rounded md:pb-0 lg:w-[330px] xl:w-[360px]' : 'right-2 top-[var(--command-rail-top)] h-auto max-h-[calc(100dvh-var(--command-rail-top)-1rem)] w-[52px] shadow-float md:inset-auto md:h-full md:w-[52px]'}`}
       >
         {!open ? (
           <Box className="flex h-full min-h-0 flex-col items-center gap-2 px-1 py-2.5">
@@ -473,7 +480,7 @@ export default function Sidebar({
                 }}
                 size="small"
                 aria-label="Expand sidebar"
-                className="bg-[var(--surface-2)] hover:bg-[var(--surface-3)]"
+                className="bg-fill hover:bg-rule active:bg-rule-strong"
                 sx={{ width: { xs: 44, sm: 36 }, height: { xs: 44, sm: 36 } }}
               >
                 <ChevronLeftIcon fontSize="small" />
@@ -487,7 +494,7 @@ export default function Sidebar({
                     onClick={onRandomPick}
                     disabled={randomDisabled}
                     aria-label="Random dataset"
-                    className="bg-[var(--surface-2)] hover:bg-[var(--surface-3)]"
+                    className="bg-fill hover:bg-rule active:bg-rule-strong"
                     sx={{ width: { xs: 44, sm: 36 }, height: { xs: 44, sm: 36 } }}
                   >
                     <ShuffleIcon fontSize="small" />
@@ -510,14 +517,14 @@ export default function Sidebar({
           </Box>
         ) : (
           <>
-            <Box className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-2.5">
-              <h2 className="font-serif-identity text-[13px] font-semibold text-[var(--ink)]">Inspector</h2>
-              <IconButton data-sidebar-close onClick={onClose} size="small" aria-label="Collapse sidebar" className="shrink-0 bg-[var(--surface-2)] hover:bg-[var(--surface-3)]">
+            <Box className="flex items-center justify-between gap-2 border-b border-rule px-3 py-2">
+              <h2 className="font-semi text-l font-bold text-ink">Inspector</h2>
+              <IconButton data-sidebar-close onClick={onClose} size="small" aria-label="Collapse sidebar" className="shrink-0 bg-fill hover:bg-rule active:bg-rule-strong">
                 <ChevronRightIcon />
               </IconButton>
             </Box>
 
-            <Box className="flex-1 space-y-4 overflow-y-auto px-4 pb-5 pt-3">
+            <Box className="flex-1 space-y-4 overflow-y-auto px-3 pb-4 pt-3">
               <DatasetSummary
                 manifest={manifest}
                 active={active}
@@ -538,17 +545,17 @@ export default function Sidebar({
               {comparison.length > 0 && (
                 <section aria-labelledby="pinned-heading" className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <h3 id="pinned-heading" className="term-label">Pinned for comparison</h3>
-                    <button type="button" onClick={clearComparisonRegions} className="min-h-[28px] text-[12px] text-[var(--ink-2)] underline underline-offset-[3px] hover:text-[var(--ink)]">
+                    <h3 id="pinned-heading" className="label">Pinned for comparison</h3>
+                    <button type="button" onClick={clearComparisonRegions} className="min-h-[28px] text-s text-link underline hover:text-ink">
                       Clear
                     </button>
                   </div>
                   <ul className="flex flex-wrap gap-1.5">
                     {comparison.map((name) => (
-                      <li key={name} className="flex items-center gap-1 rounded-[5px] border border-dashed border-[var(--accent)] py-0.5 pl-2 pr-0.5 text-[12px] font-semibold">
-                        <button type="button" onClick={() => selectRegion(name)} className="hover:text-[var(--accent)]">{name}</button>
-                        <button type="button" aria-label={`Unpin ${name}`} onClick={() => toggleComparisonRegion(name)} className="flex h-5 w-5 items-center justify-center rounded-[4px] text-[var(--ink-3)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]">
-                          <span aria-hidden>×</span>
+                      <li key={name} className="flex items-center gap-1 rounded border border-dashed border-ink py-0.5 pl-2 pr-0.5 text-s font-semibold">
+                        <button type="button" onClick={() => selectRegion(name)} className="hover:underline">{name}</button>
+                        <button type="button" aria-label={`Unpin ${name}`} onClick={() => toggleComparisonRegion(name)} className="flex h-5 w-5 items-center justify-center rounded text-ink-3 hover:bg-fill hover:text-ink active:bg-rule">
+                          <CloseIcon aria-hidden sx={{ fontSize: 14 }} />
                         </button>
                       </li>
                     ))}
@@ -557,10 +564,10 @@ export default function Sidebar({
               )}
 
               {currentTab === 'plots' && sortedYears.length > 1 && (
-                <section aria-labelledby="plot-range-heading" className="rounded-md border border-[var(--border)] px-3 pb-3 pt-2.5">
+                <section aria-labelledby="plot-range-heading" className="border-t border-rule pt-2">
                   <div className="mb-1 flex items-center justify-between gap-2">
-                    <h3 id="plot-range-heading" className="term-label">Plot years</h3>
-                    <span className="num text-[12.5px] font-semibold text-[var(--accent)]">{plotRangeValue[0]}–{plotRangeValue[1]}</span>
+                    <h3 id="plot-range-heading" className="label">Plot years</h3>
+                    <span className="num text-m font-bold text-ink">{plotRangeValue[0]}–{plotRangeValue[1]}</span>
                   </div>
                   <Slider
                     value={plotRangeValue}
@@ -595,8 +602,8 @@ export default function Sidebar({
 
               {currentTab === 'map' && (
                 <>
-                  <section aria-labelledby="framing-heading" className="border-t border-rule/70 pt-2">
-                    <h3 id="framing-heading" className="term-label mb-1.5">Map framing</h3>
+                  <section aria-labelledby="framing-heading" className="border-t border-rule pt-2">
+                    <h3 id="framing-heading" className="label mb-1.5">Map framing</h3>
                     <Box role="radiogroup" aria-label="Map framing" className="grid grid-cols-4 gap-1">
                       {(['auto', 'left', 'center', 'right'] as const).map((placement) => {
                         const checked = mapViewportPlacement === placement
@@ -606,11 +613,8 @@ export default function Sidebar({
                             role="radio"
                             aria-checked={checked}
                             onClick={() => onMapViewportPlacementChange(placement)}
-                            className="min-h-8 rounded-md px-1 text-[12px] font-semibold capitalize"
-                            sx={{
-                              color: checked ? 'var(--on-accent)' : 'var(--ink-2)',
-                              backgroundColor: checked ? 'var(--accent)' : 'var(--surface-2)',
-                            }}
+                            className="min-h-8 rounded px-1 text-s capitalize"
+                            sx={segmentSx(checked)}
                           >
                             {placement}
                           </ButtonBase>
@@ -631,14 +635,14 @@ export default function Sidebar({
 
                   <Disclosure
                     title="Layers"
-                    meta={<span className="num text-[11px] text-[var(--ink-3)]">{enabledLayerCount} on</span>}
+                    meta={<span className="num text-s text-ink-3">{enabledLayerCount} on</span>}
                     open={layersOpen}
                     onToggle={() => setLayersOpen((v) => !v)}
                   >
                     {availableAdminLevels.length > 1 && (
                       <div className="mb-2 px-1">
-                        <span className="mb-1 block text-[12px] font-semibold text-[var(--ink-2)]" id="heat-level-label">Shade by</span>
-                        <div role="group" aria-labelledby="heat-level-label" className="flex gap-1 rounded-md border border-[var(--border)] p-0.5">
+                        <span className="label mb-1 block" id="heat-level-label">Shade by</span>
+                        <div role="group" aria-labelledby="heat-level-label" className="flex gap-1">
                           {availableAdminLevels.map((level) => {
                             const pressed = renderLevel === level
                             return (
@@ -646,31 +650,52 @@ export default function Sidebar({
                                 key={level}
                                 onClick={() => onAdminLevelChange(level)}
                                 aria-pressed={pressed}
-                                className="min-h-7 flex-1 rounded-[5px] px-1 text-[12px] font-semibold capitalize"
-                                sx={{ color: pressed ? 'var(--on-accent)' : 'var(--ink-2)', backgroundColor: pressed ? 'var(--accent)' : 'transparent' }}
+                                className="min-h-7 flex-1 rounded px-1 text-s capitalize"
+                                sx={segmentSx(pressed)}
                               >
                                 {level === 'city' ? 'Cities' : `${level}s`}
                               </ButtonBase>
                             )
                           })}
                         </div>
-                        <p className="mt-1 text-[11px] leading-snug text-[var(--ink-3)]">Finer areas inherit their parent region’s value.</p>
+                        <p className="mt-1 text-s text-ink-3">Finer areas inherit their parent region’s value.</p>
                       </div>
                     )}
-                    <LayerRow swatch={<span className="h-3 w-4 rounded-[3px] border border-[var(--border-2)]" style={{ background: REGION_SHADING_GRADIENT_CSS }} />} label="Region shading" hint="Colours regions by the selected year’s value" checked={showChoropleth} onChange={onToggleChoropleth} />
+                    <LayerRow swatch={<span className="h-3 w-4 rounded border border-rule-strong" style={{ background: REGION_SHADING_GRADIENT_CSS }} />} label="Region shading" hint="Colours regions by the selected year’s value" checked={showChoropleth} onChange={onToggleChoropleth} />
+                    <div className="mb-1 px-2 pl-8">
+                      <span className="label mb-1 block" id="ramp-label">Colour scheme (ColorBrewer)</span>
+                      <div role="radiogroup" aria-labelledby="ramp-label" className="flex gap-1">
+                        {GRADIENT_PRESETS.map((preset) => {
+                          const checked = gradientPresetId === preset.id
+                          return (
+                            <ButtonBase
+                              key={preset.id}
+                              role="radio"
+                              aria-checked={checked}
+                              onClick={() => setGradientPresetId(preset.id)}
+                              className="min-h-7 flex-1 gap-1.5 rounded px-1.5 text-s"
+                              sx={segmentSx(checked)}
+                            >
+                              <span aria-hidden className="h-2.5 w-6 rounded border border-rule-strong" style={{ background: `linear-gradient(90deg, ${(darkMode ? [...swatchStops(preset)].reverse() : swatchStops(preset)).join(', ')})` }} />
+                              {preset.label}
+                            </ButtonBase>
+                          )
+                        })}
+                      </div>
+                    </div>
                     <LayerRow
-                      swatch={<span className="h-2.5 w-2.5 rounded-full border border-[var(--border-2)] bg-[var(--ink-3)]" />}
+                      swatch={<span className="h-2.5 w-2.5 rounded-full border border-rule-strong bg-ink-3" />}
                       label={markers.label}
                       hint={markers.disabled ? markers.hint : `${markers.hint}, one per ${levelNoun}`}
                       checked={showCentroids}
                       disabled={markers.disabled}
                       onChange={onToggleCentroids}
                     />
-                    <LayerRow swatch={<span className="h-[3px] w-4 rounded-full" style={{ background: darkMode ? '#5fa8d3' : '#2e6f9e' }} />} label="Rivers" checked={showRivers} onChange={onToggleRivers} />
-                    <LayerRow swatch={<span className="h-3 w-4 rounded-[3px] border border-dashed" style={{ borderColor: darkMode ? '#6fc2b4' : '#2c7a6e' }} />} label="River basins" hint="HydroBASINS watersheds; not clickable" checked={showBasins} onChange={onToggleBasins} />
-                    <LayerRow swatch={<span className="flex gap-0.5"><span className="h-1.5 w-1.5 rounded-full bg-[#4ea3d1]" /><span className="h-1.5 w-1.5 rounded-full bg-[#f2c14e]" /></span>} label="Power plants" hint="CSE-listed hydro, solar and wind, sized by capacity" checked={showPlants} onChange={onTogglePlants} />
-                    <LayerRow swatch={<span className="h-0 w-4 border-t-2 border-dashed" style={{ borderColor: darkMode ? '#cf9b46' : '#9a6a24' }} />} label="CEB grid" hint="Transmission lines from OpenStreetMap" checked={showGrid} onChange={onToggleGrid} />
-                    <LayerRow swatch={<span className="flex h-2.5 w-4 overflow-hidden rounded-[2px]"><span className="w-1/2 bg-[#8a8f98]" /><span className="w-1/4 bg-[#4ea3d1]" /><span className="w-1/4 bg-[#6fcf97]" /></span>} label="CEB generation mix" hint="National snapshot; shows its reading time" checked={showCebLive} onChange={onToggleCebLive} />
+                    <LayerRow swatch={<span className="h-[3px] w-4 rounded-full" style={{ background: refLayers.river }} />} label="Rivers" checked={showRivers} onChange={onToggleRivers} />
+                    <LayerRow swatch={<span className="h-3 w-4 rounded border border-dashed" style={{ borderColor: refLayers.basin }} />} label="River basins" hint="HydroBASINS watersheds; not clickable" checked={showBasins} onChange={onToggleBasins} />
+                    <LayerRow swatch={<span className="flex gap-0.5">{PLANT_CATEGORIES.slice(0, 3).map((c) => <span key={c.id} className="h-1.5 w-1.5 rounded-full" style={{ background: c.color }} />)}</span>} label="Power plants" hint="CSE-listed plants by type, sized by capacity" checked={showPlants} onChange={onTogglePlants} />
+                    <LayerRow swatch={<span className="h-0 w-4 border-t-2 border-dashed" style={{ borderColor: refLayers.grid }} />} label="CEB grid" hint="Transmission lines from OpenStreetMap" checked={showGrid} onChange={onToggleGrid} />
+                    <LayerRow swatch={<span className="flex h-2.5 w-4 overflow-hidden rounded border border-rule-strong"><span className="w-1/2 bg-ink-3" /><span className="w-1/2 bg-ink-2" /></span>} label="CEB generation mix" hint="National snapshot; shows its reading time" checked={showCebLive} onChange={onToggleCebLive} />
                   </Disclosure>
                 </>
               )}

@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Box, Link, Typography } from '@mui/material'
 import OpenInNewIcon from '@mui/icons-material/OpenInNew'
 
 const NADA_BASE = 'https://nada.statistics.gov.lk/index.php'
@@ -33,10 +32,9 @@ function yearSpan(s: NadaStudy): string {
 
 /**
  * Department of Census & Statistics National Data Archive (NADA). These are
- * survey / census studies (DDI microdata + reports), not the district/year
- * timeseries the map renders — so we list them live (the NADA API is CORS-open)
- * and link each to its NADA study page where the data lives. Multi-agency:
- * DCS hosts surveys from Customs, Labour, Police, Registrar General, etc.
+ * survey and census studies (DDI microdata and reports), not district or year
+ * series the map can draw, so each links to its NADA study page. DCS also
+ * hosts surveys from Customs, Labour, Police, the Registrar General and others.
  */
 export default function NadaArchive() {
   const [studies, setStudies] = useState<NadaStudy[] | null>(null)
@@ -48,8 +46,7 @@ export default function NadaArchive() {
     const setRows = (rows: NadaStudy[]) => {
       if (!cancelled) setStudies(rows)
     }
-    // Primary: the baked db we serve (built server-side). Fallback: live NADA
-    // (its API is CORS-open) if the snapshot is missing.
+    // The snapshot we serve first; the live NADA API (CORS-open) if it is missing.
     void fetch(`${PUBLIC_BASE_PATH}/data/nada-catalog.json`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('no baked'))))
       .then((d) => setRows(d?.studies ?? []))
@@ -76,92 +73,90 @@ export default function NadaArchive() {
     return sorted.filter((s) => `${s.title} ${s.authoring_entity ?? ''} ${s.idno}`.toLowerCase().includes(q))
   }, [sorted, query])
 
+  const portalLink = (label: string) => (
+    <a href={NADA_PORTAL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 font-semibold text-link underline hover:decoration-2">
+      {label}
+      <OpenInNewIcon sx={{ fontSize: 14 }} aria-hidden />
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  )
+
   const header = (
-    <Box className="flex items-baseline justify-between gap-3">
-      <span className="term-label">National Data Archive · DCS</span>
-      <Link href={NADA_PORTAL} target="_blank" rel="noopener noreferrer" underline="hover" sx={{ color: 'var(--accent)', fontSize: '11px', fontWeight: 600 }}>
-        Open NADA ↗
-      </Link>
-    </Box>
+    <div className="flex items-baseline justify-between gap-3">
+      <h3 className="font-semi text-l font-bold text-ink">National Data Archive (DCS)</h3>
+      <span className="text-s">{portalLink('Open NADA')}</span>
+    </div>
   )
 
   if (failed) {
     return (
-      <Box className="mt-9">
+      <section className="mt-8">
         {header}
-        <Box className="mt-3 rounded-md border border-[var(--border)] bg-[var(--surface)] p-4">
-          <Typography variant="body2" className="text-[12.5px] text-[var(--ink-2)]">
-            The Department of Census &amp; Statistics archive (surveys &amp; censuses) couldn&apos;t be reached just now.
-            Browse it directly on{' '}
-            <Link href={NADA_PORTAL} target="_blank" rel="noopener noreferrer" underline="hover" sx={{ color: 'var(--accent)', fontWeight: 600 }}>
-              nada.statistics.gov.lk ↗
-            </Link>.
-          </Typography>
-        </Box>
-      </Box>
+        <p className="mt-2 rounded border border-rule bg-surface p-3 text-s text-ink-2">
+          The Department of Census &amp; Statistics archive could not be reached. Browse it directly on{' '}
+          {portalLink('nada.statistics.gov.lk')}.
+        </p>
+      </section>
     )
   }
 
   return (
-    <Box className="mt-9">
+    <section className="mt-8">
       {header}
-      <Typography variant="body2" className="mt-2 max-w-[64ch] text-[12.5px] leading-relaxed text-[var(--ink-2)]">
-        Survey and census studies from the DCS National Data Archive — multi-agency (Census &amp; Statistics, Customs,
-        Labour, Police, Registrar General, and more). These are microdata / report studies; each opens on NADA where the
-        data and documentation live.
-      </Typography>
+      <p className="mt-1 max-w-[70ch] text-s text-ink-2">
+        Survey and census studies from the DCS National Data Archive, from several agencies (Census &amp; Statistics,
+        Customs, Labour, Police, Registrar General and more). These are microdata and report studies; each opens on
+        NADA, where the data and documentation live.
+      </p>
 
-      <Box className="mt-3 overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-2)]">
-        <Box className="flex items-center justify-between gap-2 border-b border-[var(--border)] p-2">
+      <div className="mt-2 overflow-hidden rounded border border-rule bg-surface">
+        <div className="flex items-center justify-between gap-2 border-b border-rule bg-fill p-2">
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter studies — title, agency, ID…"
+            placeholder="Filter by title, agency or ID"
             aria-label="Filter NADA studies"
-            className="min-w-0 flex-1 rounded-[5px] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-[13px] text-[var(--ink)] outline-none placeholder:text-[var(--ink-3)] focus:border-[var(--accent)]"
+            className="min-w-0 flex-1 rounded border border-rule-strong bg-surface px-2.5 py-1.5 text-m text-ink placeholder:text-ink-3 hover:border-ink focus-visible:border-focus focus-visible:outline-offset-0"
           />
-          <span className="mono shrink-0 px-1 text-[11px] text-[var(--ink-3)]">
-            {studies == null ? '…' : `${filtered.length}/${studies.length}`}
+          <span className="num shrink-0 px-1 text-s text-ink-3">
+            {studies == null ? '' : `${filtered.length} of ${studies.length}`}
           </span>
-        </Box>
+        </div>
 
         {studies == null ? (
-          <Box className="px-3 py-8 text-center">
-            <span className="mono text-[11px] uppercase tracking-[0.14em] text-[var(--ink-3)]">Loading archive…</span>
-          </Box>
+          <p role="status" className="px-3 py-6 text-center text-s text-ink-3">Loading the archive…</p>
         ) : filtered.length === 0 ? (
-          <Box className="px-3 py-8 text-center text-[12px] text-[var(--ink-3)]">No studies match “{query}”.</Box>
+          <p className="px-3 py-6 text-center text-s text-ink-3">No studies match “{query}”. Clear the filter to see all {studies.length}.</p>
         ) : (
-          <ul className="max-h-[360px] divide-y divide-rule/60 overflow-y-auto overscroll-contain">
+          <ul className="max-h-[360px] divide-y divide-rule overflow-y-auto overscroll-contain">
             {filtered.map((s) => (
               <li key={s.id}>
-                <Link
+                <a
                   href={studyUrl(s)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  underline="none"
-                  className="group flex items-start gap-2 px-3 py-2 transition-colors hover:bg-[var(--surface)]"
-                  sx={{ color: 'var(--ink)' }}
+                  className="group flex items-start gap-2 px-3 py-1.5 text-ink no-underline hover:bg-fill active:bg-rule"
                 >
-                  <Box className="min-w-0 flex-1">
-                    <span className="block truncate text-[12.5px] font-semibold group-hover:text-[var(--accent)]">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-s font-semibold group-hover:text-link group-hover:underline" title={s.title}>
                       {s.title}
                     </span>
                     {s.authoring_entity && (
-                      <span className="mono block truncate text-[11px] text-[var(--ink-3)]">{s.authoring_entity}</span>
+                      <span className="block truncate text-s text-ink-3">{s.authoring_entity}</span>
                     )}
-                  </Box>
+                  </span>
                   {yearSpan(s) && (
-                    <span className="mono shrink-0 pt-0.5 text-[11px] tabular-nums text-[var(--ink-3)]">{yearSpan(s)}</span>
+                    <span className="num shrink-0 text-s text-ink-2">{yearSpan(s)}</span>
                   )}
-                  <OpenInNewIcon sx={{ fontSize: 12, mt: '3px', flexShrink: 0, color: 'var(--ink-3)' }} className="transition-colors group-hover:!text-[var(--accent)]" />
-                </Link>
+                  <OpenInNewIcon sx={{ fontSize: 14, mt: '2px', flexShrink: 0 }} className="text-ink-3 group-hover:text-link" aria-hidden />
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
               </li>
             ))}
           </ul>
         )}
-      </Box>
-    </Box>
+      </div>
+    </section>
   )
 }

@@ -66,15 +66,15 @@ export interface QualityCandidate {
 }
 
 /** A spike must be this many times its neighbours on both sides. */
-export const SPIKE_RATIO = 5
+const SPIKE_RATIO = 5
 /** …and its log jump at least this many times the dataset's median log year-to-year change. */
-export const SPIKE_NOISE_MULTIPLE = 3
+const SPIKE_NOISE_MULTIPLE = 3
 /** A spike within 15% of a power of ten (≥ 10×) reads as a misplaced decimal: suggest withholding. */
-export const DECIMAL_SLIP_TOLERANCE = 0.15
+const DECIMAL_SLIP_TOLERANCE = 0.15
 /** Share of shared non-zero region-years that must match for a partial duplicate. */
-export const DUPLICATE_SHARE = 0.6
+const DUPLICATE_SHARE = 0.6
 /** …and at least this many matching non-zero cells. */
-export const DUPLICATE_MIN_CELLS = 20
+const DUPLICATE_MIN_CELLS = 20
 
 // ---------------------------------------------------------------------------
 // helpers
@@ -116,7 +116,7 @@ function yearSpan(a: number, b: number): string {
 }
 
 /** Median |log| change between consecutive positive observations, pooled over every series. */
-export function typicalLogChange(series: RegionSeries): number {
+function typicalLogChange(series: RegionSeries): number {
   const changes: number[] = []
   for (const values of Object.values(series)) {
     const pts = sortedPoints(values)

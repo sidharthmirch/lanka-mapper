@@ -1,7 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Box, Link, Typography } from '@mui/material'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import OpenInNewIcon from '@mui/icons-material/OpenInNew'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import {
@@ -66,14 +65,14 @@ const UPSTREAM_SOURCES: UpstreamSource[] = ([
   },
   {
     name: 'Department of Motor Traffic, Sri Lanka',
-    description: 'Vehicle registrations and motor traffic–related administrative data.',
+    description: 'Vehicle registrations and motor traffic administrative data.',
     provider: 'lds',
     url: 'https://dmt.gov.lk/',
     sourceIds: ['dmtlk', 'dmt'],
     keywords: ['motor traffic', 'vehicle'],
   },
   {
-    name: 'Government Gazette — Sri Lanka',
+    name: 'Government Gazette, Sri Lanka',
     description: 'Official government documents, acts, and legal notices.',
     provider: 'ldflk',
     url: 'https://documents.gov.lk/',
@@ -94,9 +93,9 @@ const UPSTREAM_SOURCES: UpstreamSource[] = ([
     keywords: ['ministry', 'mission', 'foreign affairs', 'cadre', 'legal division', 'staff of', 'president ', 'prime minister', 'news from other'],
   },
   {
-    name: 'Sri Lanka Open Data — data.gov.lk',
+    name: 'Sri Lanka Open Data (data.gov.lk)',
     description:
-      'National open-data portal (and CBSL ESS tables) — district & provincial census, labour, poverty, crime, and economic series curated into this catalog.',
+      'National open-data portal (and CBSL ESS tables): district and provincial census, labour, poverty, crime and economic series curated into this catalog.',
     provider: 'gov',
     url: 'https://data.gov.lk/',
     matchLocal: true,
@@ -119,7 +118,7 @@ const UPSTREAM_SOURCES: UpstreamSource[] = ([
   },
   {
     name: 'World Bank',
-    description: 'Development indicators and World Bank–published series.',
+    description: 'Development indicators and series published by the World Bank.',
     provider: 'lds',
     url: 'https://www.worldbank.org/en/country/srilanka',
     sourceIds: ['world_bank', 'worldbank', 'wb'],
@@ -153,39 +152,55 @@ function yearLabel(years: number[]): string {
   return `${years[0]}–${years[years.length - 1]}`
 }
 
-const portalLinkSx = {
-  fontWeight: 600,
-  fontSize: '12.5px',
-  color: 'var(--accent)',
-  textDecorationColor: 'color-mix(in oklab, var(--accent) 45%, transparent)',
-  '&:hover': { color: 'var(--accent-light)' },
-} as const
-
-function PortalCard({
-  title,
-  blurb,
-  links,
-}: {
-  title: string
-  blurb: string
+interface Catalogue {
+  name: string
+  provides: string
+  licence: { label: string; href?: string }
   links: Array<{ label: string; href: string }>
-}) {
+}
+
+const CATALOGUES: Catalogue[] = [
+  {
+    name: 'Lanka Data Foundation (LDFLK)',
+    provides: 'Open datasets and documentation from the Lanka Data Foundation catalog.',
+    licence: { label: 'Apache-2.0', href: 'https://github.com/LDFLK/datasets/blob/main/LICENSE' },
+    links: [
+      { label: 'Browse datasets', href: LDFLK_PORTAL },
+      { label: 'Contribute on GitHub', href: LDFLK_REPO },
+    ],
+  },
+  {
+    name: 'Lanka Data Search (LDS)',
+    provides: "Search and discovery over nuuuwan's consolidated Lankan data timeseries.",
+    licence: { label: 'See the repository', href: LDS_REPO },
+    links: [
+      { label: 'Open Lanka Data Search', href: LDS_PORTAL },
+      { label: 'nuuuwan/lanka_data_timeseries', href: LDS_REPO },
+      { label: 'Pipeline paper, arXiv:2510.04124', href: LDS_PAPER },
+    ],
+  },
+  {
+    name: 'Sri Lanka Open Data (data.gov.lk) and CBSL',
+    provides: 'District and provincial census, labour, poverty and crime tables curated from the national open-data portal and CBSL. (sldpi.lk is not a live host; data.gov.lk is the national portal.)',
+    licence: { label: 'Not specified by the publisher; cited as the source' },
+    links: [
+      { label: 'Browse data.gov.lk', href: GOV_PORTAL },
+      { label: 'CBSL statistics', href: CBSL_STATS },
+    ],
+  },
+]
+
+function ExternalLink({ href, children, className = '' }: { href: string; children: ReactNode; className?: string }) {
   return (
-    <Box className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] p-4">
-      <span className="term-label">{title}</span>
-      <Typography variant="body2" className="mt-2 text-[13px] leading-relaxed text-[var(--ink-2)]">
-        {blurb}
-      </Typography>
-      <Box className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
-        {links.map((l) => (
-          <Link key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" underline="hover" sx={portalLinkSx}>
-            {l.label}
-          </Link>
-        ))}
-      </Box>
-    </Box>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={`font-semibold text-link underline hover:decoration-2 ${className}`}>
+      {children}
+      <OpenInNewIcon sx={{ fontSize: 14, ml: '2px', verticalAlign: '-2px' }} aria-hidden />
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
   )
 }
+
+const BUTTON = 'min-h-[30px] rounded border border-rule-strong bg-surface px-2.5 text-s font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule'
 
 interface SourcesContentProps {
   datasetManifest: DatasetManifestEntry[]
@@ -205,7 +220,7 @@ const KIND_LABEL: Record<MeasureSpec['kind'], string> = {
 }
 
 /** Provenance for the dataset on screen: who publishes it, what it measures, how fresh it is. */
-function ActiveDatasetCard({ dataset, measure, agencyName, onOpenTab }: {
+function ActiveDatasetSource({ dataset, measure, agencyName, onOpenTab }: {
   dataset: DatasetManifestEntry
   measure: MeasureSpec
   agencyName: string | null
@@ -218,7 +233,7 @@ function ActiveDatasetCard({ dataset, measure, agencyName, onOpenTab }: {
   const facts: Array<[string, string]> = [
     ['Published by', dataset.secondarySource || agencyName || sourceFullLabel(dataset.source)],
     ['Catalog', sourceFullLabel(dataset.source)],
-    ['Coverage', sorted.length > 1 ? `${sorted.length} years, ${sorted[0]}–${sorted[sorted.length - 1]}` : `${sorted[0] ?? '—'}`],
+    ['Coverage', sorted.length > 1 ? `${sorted.length} years, ${sorted[0]}–${sorted[sorted.length - 1]}` : `${sorted[0] ?? 'no years'}`],
     ['Geography', dataset.level === 'national' ? 'National' : `By ${dataset.level}`],
     ['Measures', `${KIND_LABEL[measure.kind]}${unit ? `, ${unit}` : ''}${measure.additive ? '' : '; regions are not summed'}`],
   ]
@@ -228,61 +243,60 @@ function ActiveDatasetCard({ dataset, measure, agencyName, onOpenTab }: {
   const displayChanges = (dataset.presentationChanges ?? []).filter((c) => c.field !== 'value')
 
   return (
-    <section aria-labelledby="active-source-heading" data-testid="active-source" className="mt-4 rounded-md border border-[var(--accent)] bg-[var(--surface)] p-4">
+    <section aria-labelledby="active-source-heading" data-testid="active-source" className="rounded border border-rule bg-surface p-3 sm:p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[12px] text-[var(--ink-3)]">On screen now</p>
-          <h2 id="active-source-heading" className="text-[16px] font-semibold leading-snug text-[var(--ink)]">{dataset.name}</h2>
+          <h2 id="active-source-heading" className="font-semi text-l font-bold text-ink">{dataset.name}</h2>
           {dataset.originalName && dataset.originalName !== dataset.name && (
-            <p className="text-[12px] text-[var(--ink-3)]">Catalog title: {dataset.originalName}</p>
+            <p className="text-s text-ink-3">Catalog title: {dataset.originalName}</p>
           )}
         </div>
         <nav aria-label="Open this dataset" className="flex flex-wrap gap-1.5">
-          {dataset.hasGeo && <button type="button" onClick={() => onOpenTab('map')} className="min-h-[30px] rounded-md border border-[var(--border-2)] px-2.5 text-[12px] font-semibold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--ink)]">Show on map</button>}
-          {dataset.hasTime && <button type="button" onClick={() => onOpenTab('plots')} className="min-h-[30px] rounded-md border border-[var(--border-2)] px-2.5 text-[12px] font-semibold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--ink)]">Plot</button>}
-          <button type="button" onClick={() => onOpenTab('table')} className="min-h-[30px] rounded-md border border-[var(--border-2)] px-2.5 text-[12px] font-semibold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--ink)]">Table</button>
+          {dataset.hasGeo && <button type="button" onClick={() => onOpenTab('map')} className={BUTTON}>Show on map</button>}
+          {dataset.hasTime && <button type="button" onClick={() => onOpenTab('plots')} className={BUTTON}>Plot</button>}
+          <button type="button" onClick={() => onOpenTab('table')} className={BUTTON}>Table</button>
         </nav>
       </div>
       {dataset.description && (
-        <p className="mt-2 max-w-[72ch] text-[13px] leading-relaxed text-[var(--ink-2)]">{dataset.description}</p>
+        <p className="mt-2 max-w-[72ch] text-m text-ink-2">{dataset.description}</p>
       )}
-      <dl className="mt-3 grid gap-x-6 gap-y-1.5 text-[12.5px] sm:grid-cols-2">
+      <dl className="mt-3 grid gap-x-6 gap-y-1 text-s sm:grid-cols-2">
         {facts.map(([label, value]) => (
-          <div key={label} className="flex gap-2">
-            <dt className="w-32 shrink-0 text-[var(--ink-3)]">{label}</dt>
-            <dd className="min-w-0 text-[var(--ink)]">{value}</dd>
+          <div key={label} className="flex gap-2 border-b border-rule pb-1">
+            <dt className="w-32 shrink-0 text-ink-2">{label}</dt>
+            <dd className="min-w-0 text-ink">{value}</dd>
           </div>
         ))}
       </dl>
       {dataset.citation && (
-        <p className="mt-3 text-[12.5px] text-[var(--ink-2)]">
+        <p className="mt-3 text-s text-ink-2">
           Cite as{' '}
-          <Link href={dataset.citationUrl} target="_blank" rel="noopener noreferrer" underline="hover" sx={portalLinkSx}>
-            {dataset.citation}
-          </Link>
+          {dataset.citationUrl
+            ? <ExternalLink href={dataset.citationUrl}>{dataset.citation}</ExternalLink>
+            : <span className="text-ink">{dataset.citation}</span>}
         </p>
       )}
       {qualityChanges.length > 0 && (
-        <div data-testid="data-quality-findings" className="mt-3 border-t border-[var(--border)] pt-2">
-          <p className="text-[12px] font-semibold text-[var(--ink-2)]">Reviewed upstream data issues (source files unchanged)</p>
-          <ul className="mt-1 space-y-0.5 text-[12px] text-[var(--ink-2)]">
+        <div data-testid="data-quality-findings" className="mt-3 border-t border-rule pt-2">
+          <h3 className="label">Reviewed upstream data issues (source files unchanged)</h3>
+          <ul className="mt-1 space-y-0.5 text-s text-ink-2">
             {qualityChanges.map((change) => (
               <li key={`${change.from}-${change.to}`}>
-                <span className="mono">{change.from}</span> → <span className="font-medium text-[var(--ink)]">{change.to}</span>
-                <span className="text-[var(--ink-3)]"> · {change.reason}</span>
+                <span className="num">{change.from}</span> → <span className="font-semibold text-ink">{change.to}</span>
+                <span className="text-ink-3"> · {change.reason}</span>
               </li>
             ))}
           </ul>
         </div>
       )}
       {displayChanges.length > 0 && (
-        <div className="mt-3 border-t border-[var(--border)] pt-2">
-          <p className="text-[12px] font-semibold text-[var(--ink-2)]">Display adjustments (source values unchanged)</p>
-          <ul className="mt-1 space-y-0.5 text-[12px] text-[var(--ink-2)]">
+        <div className="mt-3 border-t border-rule pt-2">
+          <h3 className="label">Display adjustments (source values unchanged)</h3>
+          <ul className="mt-1 space-y-0.5 text-s text-ink-2">
             {displayChanges.map((change) => (
               <li key={`${change.field}-${change.from}-${change.to}`}>
-                <span className="capitalize">{change.field}</span>: <span className="mono">{change.from || '(blank)'}</span> → <span className="font-medium text-[var(--ink)]">{change.to || '(none)'}</span>
-                <span className="text-[var(--ink-3)]"> · {change.reason}</span>
+                <span className="capitalize">{change.field}</span>: <span>{change.from || '(blank)'}</span> → <span className="font-semibold text-ink">{change.to || '(none)'}</span>
+                <span className="text-ink-3"> · {change.reason}</span>
               </li>
             ))}
           </ul>
@@ -302,18 +316,18 @@ function PurgedDatasets({ manifestSize }: { manifestSize: number }) {
   const purged = useMemo(() => getPurgedDatasets(), [manifestSize]) // eslint-disable-line react-hooks/exhaustive-deps
   if (purged.length === 0) return null
   return (
-    <section aria-labelledby="purged-heading" data-testid="purged-datasets" className="mt-8 rounded-md border border-[var(--border)] bg-[var(--surface)] p-4">
-      <h2 id="purged-heading" className="text-[13px] font-semibold text-[var(--ink)]">Removed from the catalog</h2>
-      <p className="mt-1 max-w-[72ch] text-[12px] leading-relaxed text-[var(--ink-3)]">
+    <section aria-labelledby="purged-heading" data-testid="purged-datasets" className="mt-8">
+      <h2 id="purged-heading" className="font-semi text-l font-bold text-ink">Removed from the catalog</h2>
+      <p className="mt-1 max-w-[72ch] text-s text-ink-2">
         These upstream datasets have nothing usable in them, so they are not offered for mapping or plotting.
       </p>
-      <ul className="mt-2 space-y-1 text-[12px] text-[var(--ink-2)]">
+      <ul className="mt-2 divide-y divide-rule border-y border-rule text-s text-ink-2">
         {purged.map((p) => (
-          <li key={`${p.datasetId}-${p.metric ?? ''}`}>
-            <span className="font-medium text-[var(--ink)]">{p.name}</span>
+          <li key={`${p.datasetId}-${p.metric ?? ''}`} className="py-1.5">
+            <span className="font-semibold text-ink">{p.name}</span>
             {p.metric ? <span>, {p.metric}</span> : null}
-            <span className="text-[var(--ink-3)]"> · {p.evidence}</span>
-            <span className="mono block text-[11px] text-[var(--ink-3)]">{p.datasetId}</span>
+            <span> · {p.evidence}</span>
+            <span className="block text-ink-3">{p.datasetId}</span>
           </li>
         ))}
       </ul>
@@ -346,198 +360,191 @@ export default function SourcesContent({ datasetManifest, activeDataset, measure
   }, [datasetManifest])
 
   return (
-    <Box ref={topRef} className="h-full min-h-0 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6" sx={{ color: 'var(--ink)' }}>
-      {activeDataset && (
-        <ActiveDatasetCard dataset={activeDataset} measure={measure} agencyName={activeAgency?.name ?? null} onOpenTab={onOpenTab} />
-      )}
-      <h2 className="term-label mt-8">Data sources</h2>
-      <Typography variant="body2" className="mt-2 max-w-[64ch] text-[var(--text-body)] leading-relaxed text-[var(--ink-2)]">
-        This terminal joins an open catalog from the{' '}
-        <strong className="text-[var(--ink)]">Lanka Data Foundation (LDFLK)</strong> with live series from{' '}
-        <strong className="text-[var(--ink)]">Lanka Data Search (LDS)</strong>, built on nuuuwan&apos;s timeseries
-        work, plus a <strong className="text-[var(--ink)]">curated layer</strong> of district &amp; provincial tables
-        from <strong className="text-[var(--ink)]">data.gov.lk</strong> and the Central Bank. Expand any agency to see
-        the catalog datasets it feeds — click one to open it.
-      </Typography>
+    <div ref={topRef} className="h-full min-h-0 overflow-y-auto overscroll-contain px-3 py-4 text-ink sm:px-6">
+      <div className="mx-auto max-w-[72rem]">
+        {activeDataset && (
+          <ActiveDatasetSource dataset={activeDataset} measure={measure} agencyName={activeAgency?.name ?? null} onOpenTab={onOpenTab} />
+        )}
 
-      <Box className="mt-6 grid gap-4 lg:grid-cols-3">
-        <PortalCard
-          title="Lanka Data Foundation · LDFLK"
-          blurb="Open datasets and documentation from the Lanka Data Foundation catalog."
-          links={[
-            { label: 'Browse datasets ↗', href: LDFLK_PORTAL },
-            { label: 'Contribute on GitHub ↗', href: LDFLK_REPO },
-          ]}
-        />
-        <PortalCard
-          title="Lanka Data Search · LDS"
-          blurb="Search and discovery over nuuuwan's consolidated Lankan data timeseries."
-          links={[
-            { label: 'Open Lanka Data Search ↗', href: LDS_PORTAL },
-            { label: 'nuuuwan / lanka_data_timeseries ↗', href: LDS_REPO },
-            { label: 'Pipeline paper · arXiv:2510.04124 ↗', href: LDS_PAPER },
-          ]}
-        />
-        <PortalCard
-          title="Sri Lanka Open Data · GOV.LK"
-          blurb="District & provincial census, labour, poverty, and crime tables curated from the national open-data portal and CBSL. (sldpi.lk is not a live host; data.gov.lk is the national portal.)"
-          links={[
-            { label: 'Browse data.gov.lk ↗', href: GOV_PORTAL },
-            { label: 'CBSL statistics ↗', href: CBSL_STATS },
-          ]}
-        />
-      </Box>
+        <section aria-labelledby="catalogues-heading" className="mt-8">
+          <h2 id="catalogues-heading" className="font-semi text-l font-bold text-ink">Data sources</h2>
+          <p className="mt-1 max-w-[72ch] text-m text-ink-2">
+            Lanka Mapper joins an open catalog from the{' '}
+            <strong className="font-semibold text-ink">Lanka Data Foundation (LDFLK)</strong> with live series from{' '}
+            <strong className="font-semibold text-ink">Lanka Data Search (LDS)</strong>, built on nuuuwan&apos;s timeseries
+            work, plus a <strong className="font-semibold text-ink">curated layer</strong> of district and provincial tables
+            from <strong className="font-semibold text-ink">data.gov.lk</strong> and the Central Bank.
+          </p>
+          <div className="mt-3 overflow-x-auto rounded border border-rule bg-surface">
+            <table data-testid="catalogue-table" className="w-full min-w-[40rem] border-collapse text-left text-s">
+              <thead>
+                <tr className="border-b border-ink bg-fill">
+                  <th scope="col" className="label px-3 py-1.5">Source</th>
+                  <th scope="col" className="label px-3 py-1.5">What it provides</th>
+                  <th scope="col" className="label px-3 py-1.5">Licence</th>
+                  <th scope="col" className="label px-3 py-1.5">Links</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-rule align-top">
+                {CATALOGUES.map((c) => (
+                  <tr key={c.name}>
+                    <th scope="row" className="w-[13rem] px-3 py-2 font-semibold text-ink">{c.name}</th>
+                    <td className="px-3 py-2 text-ink-2">{c.provides}</td>
+                    <td className="w-[11rem] px-3 py-2 text-ink-2">
+                      {c.licence.href ? <ExternalLink href={c.licence.href}>{c.licence.label}</ExternalLink> : c.licence.label}
+                    </td>
+                    <td className="w-[15rem] px-3 py-2">
+                      <ul className="space-y-0.5">
+                        {c.links.map((l) => <li key={l.href}><ExternalLink href={l.href}>{l.label}</ExternalLink></li>)}
+                      </ul>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
-      <Box className="mt-6 rounded-md border border-[var(--border)] bg-[var(--surface-2)] p-4">
-        <Box className="flex items-baseline justify-between gap-3">
-          <span className="term-label">PRESENTATION ADJUSTMENTS</span>
-          <span className="mono text-[11px] text-[var(--ink-3)]">display only</span>
-        </Box>
-        <Typography variant="body2" className="mt-2 max-w-[76ch] text-[12.5px] leading-relaxed text-[var(--ink-2)]">
-          To make maps, charts, and tables readable, this app applies the documented corrections below only when
-          encountered, and only at presentation time. Source values are not rewritten; catalog-title and unit
-          changes are listed beneath each affected dataset when you expand its source.
-        </Typography>
-        <ul className="mt-3 grid gap-x-5 gap-y-1.5 text-[11.5px] text-[var(--ink-2)] sm:grid-cols-2 xl:grid-cols-3">
-          {PRESENTATION_TEXT_RULES.map((rule) => (
-            <li key={rule.from} className="flex min-w-0 items-baseline gap-1.5">
-              <span className="mono shrink-0 text-[var(--ink-3)]">{rule.from}</span>
-              <span aria-hidden="true" className="text-[var(--ink-3)]">→</span>
-              <span className="font-medium text-[var(--ink)]">{rule.to}</span>
-            </li>
-          ))}
-        </ul>
-      </Box>
+        <section aria-labelledby="adjustments-heading" className="mt-8">
+          <h2 id="adjustments-heading" className="font-semi text-l font-bold text-ink">Presentation adjustments</h2>
+          <p className="mt-1 max-w-[72ch] text-s text-ink-2">
+            To keep maps, charts and tables readable, the corrections below are applied at presentation time, only where
+            they occur. Source values are not rewritten; catalog-title and unit changes are listed beneath each affected
+            dataset when you expand its source.
+          </p>
+          <ul className="mt-2 grid gap-x-5 gap-y-1 border-y border-rule py-2 text-s text-ink-2 sm:grid-cols-2 xl:grid-cols-3">
+            {PRESENTATION_TEXT_RULES.map((rule) => (
+              <li key={rule.from} className="flex min-w-0 items-baseline gap-1.5">
+                <span className="shrink-0 text-ink-3">{rule.from}</span>
+                <span aria-hidden="true" className="text-ink-3">→</span>
+                <span className="font-semibold text-ink">{rule.to}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <Box className="mt-9 flex items-baseline justify-between gap-3">
-        <span className="term-label">UPSTREAM AGENCIES &amp; INSTITUTIONS</span>
-        <span className="mono text-[11px] text-[var(--ink-3)]">{UPSTREAM_SOURCES.length} sources</span>
-      </Box>
+        <section aria-labelledby="agencies-heading" className="mt-8">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="agencies-heading" className="font-semi text-l font-bold text-ink">Upstream agencies and institutions</h2>
+            <span className="num text-s text-ink-3">{UPSTREAM_SOURCES.length} sources</span>
+          </div>
+          <p className="mt-1 max-w-[72ch] text-s text-ink-2">
+            Expand an agency to list the catalog datasets it feeds, and select one to open it. Attribution is inferred
+            from each catalog&apos;s source tags and dataset names.
+          </p>
 
-      <Box className="mt-3 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-        {UPSTREAM_SOURCES.map((row) => {
-          const connected = connectedByAgency.get(row.name) ?? []
-          const isOpen = expanded === row.name
-          return (
-            <Box
-              key={row.name}
-              className="flex flex-col rounded-md border border-[var(--border)] bg-[var(--surface)] p-3 transition-colors hover:border-[var(--border-2)]"
-            >
-              <Box className="flex items-start justify-between gap-2">
-                <Link
-                  href={row.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  underline="none"
-                  className="group min-w-0"
-                  aria-label={`${row.name} — official site (opens in new tab)`}
-                  sx={{ color: 'var(--ink)', '&:hover': { color: 'var(--accent)' } }}
-                >
-                  <span className="inline-flex items-start gap-1 text-[13px] font-semibold leading-snug">
-                    {row.name}
-                    <OpenInNewIcon
-                      sx={{ fontSize: 13, mt: '2px', flexShrink: 0, color: 'var(--ink-3)' }}
-                      className="transition-colors group-hover:!text-[var(--accent)]"
-                    />
-                  </span>
-                </Link>
-                <CatalogProviderPills provider={row.provider} />
-              </Box>
-              <Typography variant="body2" className="mt-2 text-[12.5px] leading-relaxed text-[var(--ink-2)]">
-                {row.description}
-              </Typography>
-
-              <Box className="mt-2.5 flex items-center justify-between gap-2">
-                <span className="mono truncate text-[11px] text-[var(--ink-3)]">{hostLabel(row.url)}</span>
-                {connected.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => setExpanded(isOpen ? null : row.name)}
-                    aria-expanded={isOpen}
-                    className="flex shrink-0 items-center gap-1 rounded-[5px] border border-[var(--border-2)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--ink-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
-                  >
-                    <span className="mono tabular-nums">{connected.length}</span>
-                    <span>{connected.length === 1 ? 'dataset' : 'datasets'}</span>
-                    <ExpandMoreIcon sx={{ fontSize: 14, transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
-                  </button>
-                ) : (
-                  <span className="mono shrink-0 text-[11px] text-[var(--ink-3)]">no catalog datasets</span>
-                )}
-              </Box>
-
-              {isOpen && connected.length > 0 && (() => {
-                // Group an agency's datasets under their parent category; ungrouped → "Other" (last).
-                const groups = new Map<string, typeof connected>()
-                for (const d of connected) {
-                  const key = d.category ?? 'Other'
-                  const list = groups.get(key)
-                  if (list) list.push(d)
-                  else groups.set(key, [d])
-                }
-                const ordered = Array.from(groups.entries()).sort((a, b) => (
-                  a[0] === 'Other' ? 1 : b[0] === 'Other' ? -1 : a[0].localeCompare(b[0])
-                ))
-                const showHeadings = ordered.length > 1 || ordered[0]?.[0] !== 'Other'
-                return (
-                  <div className="mt-2 max-h-[260px] space-y-2 overflow-y-auto overscroll-contain border-t border-[var(--border)] pt-2">
-                    {ordered.map(([cat, items]) => (
-                      <div key={cat}>
-                        {showHeadings && (
-                          <div className="term-label mb-0.5 flex items-center gap-1.5 px-1.5">
-                            <span>{cat}</span>
-                            <span className="mono text-[11px] tabular-nums text-[var(--ink-3)]">{items.length}</span>
-                          </div>
-                        )}
-                        <ul className="space-y-0.5">
-                          {items.map((d) => (
-                            <li key={d.id}>
-                              <button
-                                type="button"
-                                onClick={() => onSelectDataset(d)}
-                                aria-current={d.id === activeDataset?.id ? 'true' : undefined}
-                                className={`group flex w-full items-center gap-2 rounded-[5px] px-1.5 py-1 text-left transition-colors hover:bg-[var(--surface-2)] ${d.id === activeDataset?.id ? 'bg-[var(--accent-soft)]' : ''}`}
-                              >
-                                <span className="min-w-0 flex-1">
-                                  <span className="block truncate text-[12px] text-[var(--ink)] group-hover:text-[var(--accent)]">{d.name}</span>
-                                  {d.originalName && d.originalName !== d.name && (
-                                    <span className="block truncate text-[11px] text-[var(--ink-3)]" title={d.originalName}>{d.originalName}</span>
-                                  )}
-                                  {d.presentationChanges && d.presentationChanges.length > 0 && (
-                                    <span className="mt-1 block rounded-[4px] border border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-1 text-[11px] leading-relaxed text-[var(--ink-3)]">
-                                      {d.presentationChanges.map((change) => (
-                                        <span key={`${change.field}-${change.from}-${change.to}`} className="block">
-                                          <span className="uppercase tracking-[0.05em]">{change.field}</span>: {change.from} → {change.to}
-                                        </span>
-                                      ))}
-                                    </span>
-                                  )}
-                                </span>
-                                <span className="mono shrink-0 text-[11px] uppercase tracking-[0.06em] text-[var(--ink-3)]">{d.level}</span>
-                                {d.years.length > 0 && (
-                                  <span className="mono shrink-0 text-[11px] tabular-nums text-[var(--ink-3)]">{yearLabel(d.years)}</span>
-                                )}
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
+          <ul className="mt-2 divide-y divide-rule border-y border-rule">
+            {UPSTREAM_SOURCES.map((row) => {
+              const connected = connectedByAgency.get(row.name) ?? []
+              const isOpen = expanded === row.name
+              const panelId = `agency-${row.name.replace(/\W+/g, '-').toLowerCase()}`
+              return (
+                <li key={row.name} className="py-2">
+                  <div className="grid gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_auto] sm:items-baseline">
+                    <div className="min-w-0">
+                      <ExternalLink href={row.url} className="text-m">{row.name}</ExternalLink>
+                      <span className="block truncate text-s text-ink-3">{hostLabel(row.url)}</span>
+                    </div>
+                    <p className="text-s text-ink-2">{row.description}</p>
+                    <div className="flex items-center gap-2 sm:justify-end">
+                      <CatalogProviderPills provider={row.provider} />
+                      {connected.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setExpanded(isOpen ? null : row.name)}
+                          aria-expanded={isOpen}
+                          aria-controls={panelId}
+                          className="flex min-h-[28px] shrink-0 items-center gap-1 rounded border border-rule-strong bg-surface px-2 text-s font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule aria-expanded:border-ink"
+                        >
+                          <span className="num">{connected.length}</span>
+                          <span>{connected.length === 1 ? 'dataset' : 'datasets'}</span>
+                          <ExpandMoreIcon sx={{ fontSize: 16, transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 150ms ease' }} />
+                        </button>
+                      ) : (
+                        <span className="shrink-0 text-s text-ink-3">No catalog datasets</span>
+                      )}
+                    </div>
                   </div>
-                )
-              })()}
-            </Box>
-          )
-        })}
-      </Box>
 
-      <PurgedDatasets manifestSize={datasetManifest.length} />
+                  {isOpen && connected.length > 0 && (() => {
+                    // Group an agency's datasets under their parent category; ungrouped ones go last under "Other".
+                    const groups = new Map<string, typeof connected>()
+                    for (const d of connected) {
+                      const key = d.category ?? 'Other'
+                      const list = groups.get(key)
+                      if (list) list.push(d)
+                      else groups.set(key, [d])
+                    }
+                    const ordered = Array.from(groups.entries()).sort((a, b) => (
+                      a[0] === 'Other' ? 1 : b[0] === 'Other' ? -1 : a[0].localeCompare(b[0])
+                    ))
+                    const showHeadings = ordered.length > 1 || ordered[0]?.[0] !== 'Other'
+                    return (
+                      <div id={panelId} className="mt-2 max-h-[300px] space-y-2 overflow-y-auto overscroll-contain rounded border border-rule bg-surface p-1.5">
+                        {ordered.map(([cat, items]) => (
+                          <div key={cat}>
+                            {showHeadings && (
+                              <h3 className="label mb-0.5 flex items-baseline gap-1.5 px-1.5">
+                                <span>{cat}</span>
+                                <span className="num font-normal text-ink-3">{items.length}</span>
+                              </h3>
+                            )}
+                            <ul className="space-y-0.5">
+                              {items.map((d) => {
+                                const current = d.id === activeDataset?.id
+                                return (
+                                  <li key={d.id}>
+                                    <button
+                                      type="button"
+                                      onClick={() => onSelectDataset(d)}
+                                      aria-current={current ? 'true' : undefined}
+                                      className={`group flex w-full items-center gap-2 rounded px-1.5 py-1 text-left hover:bg-fill active:bg-rule ${current ? 'bg-fill' : ''}`}
+                                    >
+                                      <span className="min-w-0 flex-1">
+                                        <span className={`block truncate text-s text-ink group-hover:underline ${current ? 'font-semibold' : ''}`} title={d.name}>
+                                          {d.name}{current ? <span className="font-normal text-ink-3"> (on screen)</span> : null}
+                                        </span>
+                                        {d.originalName && d.originalName !== d.name && (
+                                          <span className="block truncate text-s text-ink-3" title={d.originalName}>{d.originalName}</span>
+                                        )}
+                                        {d.presentationChanges && d.presentationChanges.length > 0 && (
+                                          <span className="mt-1 block rounded border border-rule bg-fill px-1.5 py-1 text-s text-ink-2">
+                                            {d.presentationChanges.map((change) => (
+                                              <span key={`${change.field}-${change.from}-${change.to}`} className="block">
+                                                <span className="capitalize">{change.field}</span>: {change.from} → {change.to}
+                                              </span>
+                                            ))}
+                                          </span>
+                                        )}
+                                      </span>
+                                      <span className="shrink-0 text-s capitalize text-ink-3">{d.level}</span>
+                                      {d.years.length > 0 && (
+                                        <span className="num shrink-0 text-s text-ink-3">{yearLabel(d.years)}</span>
+                                      )}
+                                    </button>
+                                  </li>
+                                )
+                              })}
+                            </ul>
+                          </div>
+                        ))}
+                      </div>
+                    )
+                  })()}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
 
-      <NadaArchive />
+        <PurgedDatasets manifestSize={datasetManifest.length} />
 
-      <Typography variant="caption" className="mt-8 block text-[11px] leading-relaxed text-[var(--ink-3)]">
-        Links open official agency sites in a new tab. Dataset attribution is inferred from each catalog&apos;s
-        source tags and dataset names; click a listed dataset to open it on the map, plots, or table.
-      </Typography>
-    </Box>
+        <NadaArchive />
+
+        <p className="mt-8 text-s text-ink-3">
+          Agency and catalog links open the publisher&apos;s site in a new tab.
+        </p>
+      </div>
+    </div>
   )
 }

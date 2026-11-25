@@ -8,7 +8,7 @@ import { centerOfMass } from '@turf/turf'
 import type { MapAdminLevel, MapData, MeasureSpec } from '@/types'
 import { applyGeoJsonStyle } from '@/lib/geoJsonStyleSync'
 import { formatRank, formatShare, formatValue } from '@/lib/formatDataValue'
-import { DEFAULT_ACCENT_ID, getAccentPreset } from '@/lib/uiThemePresets'
+import { MAP_SELECTION, themeTokens } from '@/lib/themeTokens'
 import { DISTRICT_TO_PROVINCE } from '@/lib/regionNames'
 import type { RegionModel } from '@/lib/regionModel'
 import { classIndexFor, symbolRadius, type Classification } from '@/lib/classify'
@@ -22,6 +22,7 @@ import {
   calculateMapSafeInsets,
   type MapSafeViewport,
   type MapViewportPlacement,
+  type OverlayRect,
 } from '@/lib/mapViewport'
 import MapDataLayers from './MapDataLayers'
 import FilterCenterFocusIcon from '@mui/icons-material/FilterCenterFocus'
@@ -73,12 +74,10 @@ interface SriLankaMapProps {
   rMax: number
   /** Reports the map zoom so the symbol legend can draw at the true size. */
   onZoomChange?: (zoom: number) => void
-  /** Regions pinned for comparison: dashed accent outline. */
+  /** Regions pinned for comparison: dashed ink outline. */
   comparisonRegions: string[]
   /** Shell layout (sidebar) — toggling must trigger Leaflet size invalidation. */
   sidebarOpen: boolean
-  /** Theme accent (Leaflet stroke/fill cannot use CSS variables reliably). */
-  accentColor?: string
   /**
    * Map playback is driving `data` via per-frame interpolation. When true,
    * hover tooltips round the numeric value before formatting so the readout
@@ -118,7 +117,7 @@ const DEFAULT_ZOOM = 8
  * slid the island back under the rankings panel.
  */
 const SRI_LANKA_BOUNDS: L.LatLngBoundsExpression = [[0.5, 71.5], [15.5, 90]]
-const SRI_LANKA_FIT_BOUNDS: L.LatLngBoundsExpression = [[5.88, 79.52], [9.98, 82.02]]
+const SRI_LANKA_FIT_BOUNDS: L.LatLngTuple[] = [[5.88, 79.52], [9.98, 82.02]]
 const PUBLIC_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 
 /** Class colour of a value; classes snap (no tween between classes, R5.5). */
@@ -286,46 +285,21 @@ function MapLayoutInvalidate({ layoutEpoch }: { layoutEpoch: string }) {
   return null
 }
 
-const OVERLAY_GAP = 12
-const MAP_EDGE_PX = 20
+/** Overlays the island is fitted around; the selection readout and live panel float in the same layer. */
+const FRAMING_OVERLAYS = ['rankings', 'legend', 'selection', 'live-panel', 'timeline'] as const
+const FRAMING_SELECTOR = FRAMING_OVERLAYS.map((role) => `[data-map-overlay-role="${role}"]`).join(', ')
 
-/**
- * Measure the overlays as rendered so the fitted island clears them exactly:
- * the rankings panel on the left, the selection readout on the right, the
- * legend above (only on narrow canvases, where it would reach the coast) and
- * the timeline card below.
- */
-function topInset(rects: Array<DOMRect | null>, box: DOMRect): { top?: number } {
-  const bottoms = rects.filter((r): r is DOMRect => r !== null).map((r) => r.bottom - box.top - MAP_EDGE_PX + 4)
-  return bottoms.length ? { top: Math.max(0, ...bottoms) } : {}
-}
-
-function measureOverlays(container: HTMLElement): MapSafeViewport['measured'] {
+/** Every framing overlay as rendered, in map-container pixels. */
+function measureOverlays(container: HTMLElement): OverlayRect[] | undefined {
   const canvas = container.closest<HTMLElement>('#main-content')
   if (!canvas) return undefined
   const box = container.getBoundingClientRect()
-  const rectOf = (role: string) => {
-    const el = canvas.querySelector<HTMLElement>(`[data-map-overlay-role="${role}"]`)
-    if (!el) return null
-    const r = el.getBoundingClientRect()
-    return r.width > 0 && r.height > 0 ? r : null
-  }
-  const rankings = rectOf('rankings')
-  const selection = rectOf('selection')
-  const legend = rectOf('legend')
-  const timeline = rectOf('timeline')
-  return {
-    ...(rankings ? { rankings: Math.max(0, rankings.right - box.left - MAP_EDGE_PX + OVERLAY_GAP) } : {}),
-    right: selection ? Math.max(0, box.right - selection.left - MAP_EDGE_PX + OVERLAY_GAP) : 0,
-    // Above the island: the legend on narrow canvases, and on handsets the
-    // rankings card (there it sits over the north, not beside the island).
-    // The phone selection readout docks inside the timeline band below.
-    // "Handset" follows the window, as the overlays' own breakpoints do; the
-    // map itself is narrower than 768px on a tablet with the inspector open.
-    // (The phone legend docks at the bottom, above the timeline, so only a top legend counts.)
-    ...topInset([legend && box.width < 900 && legend.top - box.top < box.height / 2 ? legend : null,rankings && window.innerWidth < 768 ? rankings : null], box),
-    ...(timeline ? { timeline: Math.max(0, box.bottom - timeline.top - MAP_EDGE_PX + OVERLAY_GAP) } : {}),
-  }
+  return Array.from(canvas.querySelectorAll<HTMLElement>(FRAMING_SELECTOR))
+    // A nested overlay (the phone readout inside the timeline band) is covered by its parent.
+    .filter((el) => !el.parentElement?.closest(FRAMING_SELECTOR))
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0)
+    .map((r) => ({ left: r.left - box.left, top: r.top - box.top, right: r.right - box.left, bottom: r.bottom - box.top }))
 }
 
 /**
@@ -353,6 +327,9 @@ function SriLankaViewport({
     // Layout mode follows the window (the overlays' breakpoints), not the
     // map's own width, which is narrow at tablet sizes with the inspector open.
     const windowWidth = typeof window === 'undefined' ? size.x : window.innerWidth
+    const fitBounds = L.latLngBounds(SRI_LANKA_FIT_BOUNDS)
+    const sw = map.project(fitBounds.getSouthWest(), 8)
+    const ne = map.project(fitBounds.getNorthEast(), 8)
     const viewport: MapSafeViewport = {
       width: size.x,
       height: size.y,
@@ -362,7 +339,8 @@ function SriLankaViewport({
       selectionVisible,
       timelineVisible: true,
       railVisible,
-      measured: measureOverlays(map.getContainer()),
+      obstacles: measureOverlays(map.getContainer()),
+      aspect: (sw.y - ne.y) / (ne.x - sw.x),
     }
     const insets = calculateMapSafeInsets(placement, viewport)
     const canvasFraction = (size.x + insets.left - insets.right) / (size.x * 2)
@@ -394,12 +372,36 @@ function SriLankaViewport({
       frame = requestAnimationFrame(fit)
     })
     observer.observe(map.getContainer())
-    // Refit when an overlay changes size (rankings collapse, timeline wraps).
+    // Refit when an overlay changes size (rankings collapse, legend rows, timeline wraps) and when
+    // one mounts later (the legend arrives with the data), so the frame always matches what is drawn.
     const canvas = map.getContainer().closest('#main-content')
-    canvas?.querySelectorAll('[data-map-overlay-role="rankings"], [data-map-overlay-role="timeline"], [data-map-overlay-role="selection"]')
-      .forEach((el) => observer.observe(el))
+    let observed = new Set<Element>()
+    /** True when an overlay mounted or unmounted since the last look. */
+    const watchOverlays = (): boolean => {
+      const current = new Set<Element>(canvas ? Array.from(canvas.querySelectorAll(FRAMING_SELECTOR)) : [])
+      let changed = current.size !== observed.size
+      current.forEach((el) => {
+        if (observed.has(el)) return
+        changed = true
+        observer.observe(el)
+      })
+      observed.forEach((el) => {
+        if (!current.has(el)) observer.unobserve(el)
+      })
+      observed = current
+      return changed
+    }
+    watchOverlays()
+    // Leaflet and the hover tooltip mutate this subtree constantly; only a change in the overlay set refits.
+    const mutations = new MutationObserver(() => {
+      if (!watchOverlays()) return
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(fit)
+    })
+    if (canvas) mutations.observe(canvas, { childList: true, subtree: true })
     return () => {
       cancelAnimationFrame(frame)
+      mutations.disconnect()
       observer.disconnect()
     }
   }, [fit, map])
@@ -480,7 +482,6 @@ export default function SriLankaMap({
   onZoomChange,
   comparisonRegions,
   sidebarOpen,
-  accentColor: accentColorProp,
   mapPlaybackActive = false,
   viewportPlacement,
   rankingsVisible,
@@ -488,9 +489,9 @@ export default function SriLankaMap({
   selectionVisible,
   describedBy,
 }: SriLankaMapProps) {
-  const accentColor = accentColorProp ?? getAccentPreset(DEFAULT_ACCENT_ID).main
-  /** Hover outline: neutral ink, so the accent keeps meaning "selected" (D31, D33). */
-  const hoverInk = isDarkMode ? '#ece6db' : '#22201c'
+  const tokens = themeTokens(isDarkMode)
+  /** Hover outline: neutral ink, so the plate yellow keeps meaning "selected" (D31, D33). */
+  const hoverInk = tokens.ink
   const isSymbols = display === 'symbols'
   /** Total circles over a rate choropleth (rate = colour, total = size), additive sources only. */
   const showTotalCircles = showCentroids && display === 'normalized-choropleth' && rawMeasure.additive
@@ -581,12 +582,11 @@ export default function SriLankaMap({
    * The choropleth GeoJSON layer is intentionally NOT remounted on every
    * playback frame (key only changes on shape-affecting state — see
    * `geoJsonKey` below). That means `onEachFeature` captures its closure
-   * exactly once per mount, so hover handlers must read fresh data /
-   * color scale / accent through refs rather than captured variables.
+   * exactly once per mount, so hover handlers must read fresh data and
+   * colour scale through refs rather than captured variables.
    */
   const districtDataMapRef = useRef(new Map<string, number>())
   const provinceDataMapRef = useRef(new Map<string, number>())
-  const accentColorRef = useRef(accentColor)
   const hoverInkRef = useRef(hoverInk)
   hoverInkRef.current = hoverInk
   const showTooltipsRef = useRef(showTooltips)
@@ -615,8 +615,8 @@ export default function SriLankaMap({
     return () => { cancelled = true }
   }, [needProvinceShapes, provinceGeojson])
 
-  // District outlines: when painting districts or for district-level circles.
-  const needDistrictShapes = renderLevel === 'district' || (showCircles && !isProvinceData)
+  // District outlines: when painting districts, for district-level circles, or to outline a selection at city level.
+  const needDistrictShapes = renderLevel === 'district' || (showCircles && !isProvinceData) || (renderLevel === 'city' && Boolean(selectedDistrict))
   useEffect(() => {
     if (!needDistrictShapes || districtGeojson) return
     let cancelled = false
@@ -645,6 +645,18 @@ export default function SriLankaMap({
     : renderLevel === 'district'
       ? districtGeojson
       : cityGeojson
+
+  // The selected region's outline is its own layer: a dark companion stroke under the plate-yellow
+  // line, so it reads on every class colour without touching the fill (R9.5). At city level the
+  // district boundary is outlined, not every city inside it.
+  const selectedOutline = useMemo(() => {
+    const name = (renderLevel === 'province' ? selectedProvince : selectedDistrict)?.toLowerCase()
+    const source = renderLevel === 'province' ? provinceGeojson : districtGeojson
+    if (!name || !source) return null
+    const features = source.features.filter((f) => (f.properties?.name ?? '').toLowerCase() === name)
+    if (features.length === 0) return null
+    return { key: `${renderLevel}-${name}`, geojson: { type: 'FeatureCollection' as const, features } }
+  }, [renderLevel, selectedProvince, selectedDistrict, provinceGeojson, districtGeojson])
 
   const districtDataMap = useMemo(() => {
     const map = new Map<string, number>()
@@ -692,9 +704,6 @@ export default function SriLankaMap({
   useEffect(() => {
     provinceDataMapRef.current = provinceDataMap
   }, [provinceDataMap])
-  useEffect(() => {
-    accentColorRef.current = accentColor
-  }, [accentColor])
   useEffect(() => {
     showTooltipsRef.current = showTooltips
   }, [showTooltips])
@@ -752,12 +761,13 @@ export default function SriLankaMap({
   }, [showCircles, centroids, isProvinceData, provinceRowMap, rowsByName, isSymbols, rawMax, rMax])
 
   const polygonStyle = useMemo(() => {
-    // Mirrors --no-data / --no-data-stroke; Leaflet's canvas cannot read CSS vars.
+    // Leaflet's canvas renderer cannot read CSS vars, so styles come from the token table.
     const noData = isDarkMode ? NO_DATA_STYLE.dark : NO_DATA_STYLE.light
     const noDataStroke = noData.stroke
     const hatched = noDataFill(isDarkMode)
     const neutral = isDarkMode ? NEUTRAL_BASE.dark : NEUTRAL_BASE.light
-    const sepStroke = isDarkMode ? '#0f1311' : '#fdfbf6'
+    const sepStroke = themeTokens(isDarkMode).boundary
+    const compareInk = themeTokens(isDarkMode).ink
     const compared = new Set(comparisonRegions.map((r) => r.toLowerCase()))
     const hasLayer = districtDataMap.size > 0
     const valueFor = (props: RegionProperties): number | undefined => {
@@ -783,13 +793,11 @@ export default function SriLankaMap({
       const value = valueFor(props)
       const isSelected = isSelectedFor(props)
       const isCompared = !isSelected && compared.has(regionKeyFor(props))
-      // Selection reads by stroke weight as well as colour; comparison is dashed.
-      // Outline only: a fill change could read as another class (R9.5).
-      const emphasis: PathOptions = isSelected
-        ? { color: accentColor, weight: 3, dashArray: undefined, opacity: 1 }
-        : isCompared
-          ? { color: accentColor, weight: 2, dashArray: '5 4', opacity: 0.95 }
-          : {}
+      // The selected outline is drawn by the selection layer above; comparison is a dashed ink
+      // outline. Outline only: a fill change could read as another class (R9.5).
+      const emphasis: PathOptions = isCompared
+        ? { color: compareInk, weight: 2, dashArray: '5 4', opacity: 0.95 }
+        : {}
 
       if (!showChoropleth) {
         return {
@@ -835,7 +843,7 @@ export default function SriLankaMap({
         ...emphasis,
       }
     }
-  }, [accentColor, classification, classColors, isSymbols, districtDataMap, provinceDataMap, renderLevel, isDarkMode, selectedDistrict, selectedProvince, showChoropleth, comparisonRegions])
+  }, [classification, classColors, isSymbols, districtDataMap, provinceDataMap, renderLevel, isDarkMode, selectedDistrict, selectedProvince, showChoropleth, comparisonRegions])
 
   const clearTooltip = () => {
     centroidHoverRef.current = null
@@ -960,7 +968,7 @@ export default function SriLankaMap({
     if (!layer) return
     const styleFn = polygonStyle as unknown as StyleFunction
     applyGeoJsonStyle(layer, styleFn)
-  }, [polygonStyle, data, accentColor, selectedDistrict, selectedProvince, comparisonRegions])
+  }, [polygonStyle, data, selectedDistrict, selectedProvince, comparisonRegions])
 
   // Echo a region hovered in another view (rankings, table, plot): outline only,
   // never a fill change (D64, R9.5). Provincial data outlines the province's districts.
@@ -1027,7 +1035,7 @@ export default function SriLankaMap({
         wheelDebounceTime={30}
         ref={setMapInstance}
         style={{ height: '100%', width: '100%' }}
-        className="sri-lanka-map rounded-lg"
+        className="sri-lanka-map"
       >
         <ZoomControl position="bottomright" />
         <MapZoomReporter onZoomChange={onZoomChange} />
@@ -1048,6 +1056,13 @@ export default function SriLankaMap({
             onEachFeature={onEachRegionFeature as (f: Feature<Geometry, Record<string, unknown>>, l: Layer) => void}
             ref={(ref) => { geoJsonRef.current = ref }}
           />
+        )}
+
+        {selectedOutline && (
+          <>
+            <GeoJSON key={`sel-under-${selectedOutline.key}-${geoJsonKey}`} data={selectedOutline.geojson} interactive={false} style={() => ({ color: MAP_SELECTION.companion, weight: MAP_SELECTION.companionWeight, fill: false, opacity: 1 })} />
+            <GeoJSON key={`sel-over-${selectedOutline.key}-${geoJsonKey}`} data={selectedOutline.geojson} interactive={false} style={() => ({ color: MAP_SELECTION.outline, weight: MAP_SELECTION.outlineWeight, fill: false, opacity: 1 })} />
+          </>
         )}
 
         <MapEdgeReset
@@ -1075,14 +1090,14 @@ export default function SriLankaMap({
 
           return (
             <CircleMarker
-              key={`point-${regionName}`}
+              key={`point-${regionName}-${isSelected ? 'sel' : ''}`}
               center={centroid}
               /** Above overlayPane GeoJSON so province `bringToFront()` does not block centroid hit-testing. */
               pane="markerPane"
               radius={radius}
               pathOptions={{
-                color: isSelected ? accentColor : hoveredElsewhere === regionName.toLowerCase() ? hoverInk : style.stroke,
-                weight: isSelected || hoveredElsewhere === regionName.toLowerCase() ? 2.5 : 1.25,
+                color: isSelected ? MAP_SELECTION.outline : hoveredElsewhere === regionName.toLowerCase() ? hoverInk : style.stroke,
+                weight: isSelected ? MAP_SELECTION.outlineWeight : hoveredElsewhere === regionName.toLowerCase() ? 2.5 : 1.25,
                 fillColor: style.fill,
                 fillOpacity: style.opacity,
               }}
@@ -1126,9 +1141,9 @@ export default function SriLankaMap({
       {renderLevel === 'city' && cityGeojsonLoading && !cityGeojson && (
         <div
           role="status"
-          className="pointer-events-none absolute inset-0 z-[var(--layer-map-overlay)] flex items-center justify-center bg-canvas/30 backdrop-blur-[1px]"
+          className="pointer-events-none absolute inset-0 z-[var(--layer-map-overlay)] flex items-center justify-center"
         >
-          <span className="rounded-md border border-[var(--border)] bg-surface/95 px-3 py-2 text-[11px] font-semibold text-[var(--ink-2)] shadow-[var(--shadow-md)]">
+          <span className="rounded border border-rule bg-surface px-3 py-2 text-s font-semibold text-ink-2 shadow-float">
             Loading city boundaries…
           </span>
         </div>
@@ -1141,7 +1156,7 @@ export default function SriLankaMap({
           aria-label="Reset map framing"
           title="Reset map framing"
           data-map-overlay-role="recenter"
-          className="absolute bottom-[calc(var(--map-timeline-clearance)+0.75rem)] right-[calc(var(--map-rail-clearance)+0.75rem)] z-[var(--layer-map-control)] flex h-9 w-9 items-center justify-center rounded-md border border-[var(--border-2)] bg-[var(--surface)] text-[var(--ink-2)] shadow-[var(--shadow-md)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+          className="absolute bottom-[calc(var(--map-timeline-clearance)+0.75rem)] right-[calc(var(--map-rail-clearance)+0.75rem)] z-[var(--layer-map-control)] flex h-9 w-9 items-center justify-center rounded border border-rule-strong bg-surface text-ink shadow-float hover:border-ink hover:bg-fill active:bg-rule"
         >
           <FilterCenterFocusIcon sx={{ fontSize: 18 }} />
         </button>
@@ -1151,31 +1166,31 @@ export default function SriLankaMap({
         <div
           data-testid="map-tooltip"
           role="tooltip"
-          className="pointer-events-none absolute z-[var(--layer-map-tooltip)] max-w-[min(320px,calc(100vw-32px))] overflow-hidden rounded-lg border border-[var(--border-2)] bg-[var(--surface)] px-3 py-2 text-[var(--ink)] shadow-[var(--shadow-md)]"
+          className="pointer-events-none absolute z-[var(--layer-map-tooltip)] max-w-[min(320px,calc(100vw-32px))] overflow-hidden rounded border border-ink bg-surface px-2.5 py-2 text-ink shadow-float"
           style={{ left: hoverTooltip.x + TOOLTIP_CURSOR_OFFSET.x, top: hoverTooltip.y + TOOLTIP_CURSOR_OFFSET.y }}
         >
           <div className="flex items-baseline gap-1.5 leading-tight">
-            <span className="truncate text-[14px] font-semibold">
+            <span className="truncate text-m font-semibold">
               {hoverTooltip.centroid
                 ? hoverTooltip.districtName
                 : hoverTooltip.cityName ?? (isProvinceData || renderLevel === 'province' ? hoverTooltip.provinceName : hoverTooltip.districtName) ?? hoverTooltip.provinceName}
             </span>
-            {hoverTooltip.subtitle && <span className="truncate text-[11.5px] text-[var(--ink-3)]">{hoverTooltip.subtitle}</span>}
+            {hoverTooltip.subtitle && <span className="truncate text-s text-ink-3">{hoverTooltip.subtitle}</span>}
           </div>
           {hoverTooltip.value ? (
             <>
-              <div className="num mt-1 text-[15px] font-bold text-[var(--accent)]">{hoverTooltip.value}</div>
-              {hoverTooltip.detail && <div className="num mt-0.5 text-[11.5px] text-[var(--ink-2)]">{hoverTooltip.detail}</div>}
-              {hoverTooltip.context && <div className="num mt-0.5 text-[11.5px] text-[var(--ink-2)]">{hoverTooltip.context}</div>}
+              <div className="num mt-1 text-l font-bold text-ink">{hoverTooltip.value}</div>
+              {hoverTooltip.detail && <div className="num mt-0.5 text-s text-ink-2">{hoverTooltip.detail}</div>}
+              {hoverTooltip.context && <div className="num mt-0.5 text-s text-ink-2">{hoverTooltip.context}</div>}
               {hoverTooltip.suspect && (
-                <div data-testid="map-tooltip-suspect" className="mt-1 flex items-start gap-1 text-[11.5px] leading-snug text-[var(--ink-2)]">
+                <div data-testid="map-tooltip-suspect" className="mt-1 flex items-start gap-1 text-s text-ink-2">
                   <SuspectMark text={hoverTooltip.suspect} size={12} decorative />
                   <span>{hoverTooltip.suspect}</span>
                 </div>
               )}
             </>
           ) : (
-            <div className="mt-1 text-[12px] text-[var(--ink-3)]">{hoverTooltip.empty}</div>
+            <div className="mt-1 text-s text-ink-2">{hoverTooltip.empty}</div>
           )}
         </div>
       )}

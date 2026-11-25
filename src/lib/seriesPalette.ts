@@ -1,28 +1,28 @@
 /**
  * Categorical colours for plot series (D24, D26–D29, D31).
  *
- * The Okabe–Ito colour-blind-safe set (Okabe & Ito 2008), without its
- * vermillion (it reads as the app's terracotta selection accent) and black
- * (the ink colour). Dark theme: the published values. Light theme: the same
- * hues darkened in linear RGB until each has at least 3:1 contrast with the
- * cream surface (D29), with staggered lightness so pairs stay apart under
- * colour-vision deficiency. Same index = same hue in both themes.
+ * The Okabe–Ito colour-blind-safe set (Okabe & Ito 2008), without its yellow
+ * and deep blue (the shell's plate and rail colours, which mean "current" and
+ * "navigation") and black (the ink colour). Dark theme: the published values.
+ * Light theme: the same hues darkened in linear RGB until each has at least
+ * 3:1 contrast with the surface (D29), with staggered lightness so pairs stay
+ * apart under colour-vision deficiency. Same index = same hue in both themes.
  * `seriesPalette.test.ts` checks every pair (CIEDE2000) for normal vision and
  * under deuteranope, protanope and tritanope simulation, plus distance from
- * the accent, the muted grey and the year marker. Lines are never told apart
- * by hue alone: names sit in the chips, tooltips and end labels (D27).
+ * the shell colours, the muted grey and the year marker. Lines are never told
+ * apart by hue alone: names sit in the chips, tooltips and end labels (D27).
  *
- * Six hues is the cap: more categorical colours stop being distinguishable
+ * Five hues is the cap: more categorical colours stop being distinguishable
  * (D4), so the plot draws at most this many lines.
  */
-export const SERIES_PALETTE_DARK = ['#56b4e9', '#e69f00', '#009e73', '#cc79a7', '#0072b2', '#f0e442'] as const
-export const SERIES_PALETTE_LIGHT = ['#418bb5', '#704b00', '#007c5a', '#a8638a', '#00659f', '#9a9227'] as const
+export const SERIES_PALETTE_DARK = ['#56b4e9', '#e69f00', '#009e73', '#cc79a7', '#d55e00'] as const
+export const SERIES_PALETTE_LIGHT = ['#3a8cb8', '#7a5200', '#007c5a', '#a8638a', '#d55e00'] as const
 
 /** De-emphasised lines (not selected while a selection exists) are grey, not a faded hue (D31, D58). */
-export const SERIES_MUTED = { dark: '#5d6660', light: '#b3ab9c' } as const
+export const SERIES_MUTED = { dark: '#56637a', light: '#b3bcc7' } as const
 
-/** The current-year marker: neutral ink, never a series hue or the selection accent (D31). */
-export const SERIES_REFERENCE = { dark: '#c9c3b6', light: '#4a453c' } as const
+/** The current-year marker: neutral ink, never a series hue or the plate colour (D31). */
+export const SERIES_REFERENCE = { dark: '#c2cbd8', light: '#3a4555' } as const
 
 export function seriesPalette(isDark: boolean): readonly string[] {
   return isDark ? SERIES_PALETTE_DARK : SERIES_PALETTE_LIGHT

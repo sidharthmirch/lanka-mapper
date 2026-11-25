@@ -62,7 +62,6 @@ export const useHoverStore = create<HoverStore>((set, get) => ({
 /** Stable action helpers for event handlers. */
 export const hoverEnter = (region: string, source: HoverSource) => useHoverStore.getState().dispatch({ type: 'enter', region, source })
 export const hoverLeave = (region: string, source: HoverSource) => useHoverStore.getState().dispatch({ type: 'leave', region, source })
-export const hoverClear = () => useHoverStore.getState().dispatch({ type: 'clear' })
 
 /** The hovered region name (lowercased) or null; components re-render only when it changes. */
 export function useHoveredRegion(): string | null {

@@ -16,9 +16,9 @@
  *                       split what the known ones leave of the parent.
  */
 
-export type StoredBasis = 'census' | 'estimate' | 'estimate-adjusted' | 'share-interpolated'
+type StoredBasis = 'census' | 'estimate' | 'estimate-adjusted' | 'share-interpolated'
 
-export interface StoredPopulation {
+interface StoredPopulation {
   /** Persons. */
   value: number
   basis: StoredBasis
@@ -32,7 +32,7 @@ export interface StoredPopulation {
   bracket?: [number, number]
 }
 
-export type YearValues = Record<number, number>
+type YearValues = Record<number, number>
 export type RegionSeries = Record<number, StoredPopulation>
 
 /** A run of postcensal estimates (persons) made from one census. */
@@ -242,18 +242,4 @@ export function buildPopulationSeries(input: PopulationInputs): PopulationOutput
     province: Object.fromEntries(provinces.map((p) => [p, sortSeries(province[p])])),
     national: sortSeries(national),
   }
-}
-
-/** Share of region-years by basis ('missing' = no stored figure), for reports. */
-export function basisShares(series: Record<string, RegionSeries>, years: readonly number[]): Record<string, number> {
-  const counts: Record<string, number> = {}
-  let n = 0
-  for (const s of Object.values(series)) {
-    for (const y of years) {
-      const key = s[y]?.basis ?? 'missing'
-      counts[key] = (counts[key] ?? 0) + 1
-      n += 1
-    }
-  }
-  return Object.fromEntries(Object.entries(counts).sort().map(([k, v]) => [k, n ? v / n : 0]))
 }

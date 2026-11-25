@@ -64,7 +64,8 @@ function RankingRow({
   // One scale for every year (D57); a value at the baseline draws no bar (D39).
   const mark = rankingMark(animated, scale)
   const baseline = scale.baseline !== null && scale.encoding !== 'bar' ? rankingMark(scale.baseline, { ...scale, encoding: 'dot' }).left : null
-  const fill = selected ? 'var(--accent)' : 'linear-gradient(90deg, var(--gradient-2), var(--gradient-4) 60%, var(--gradient-5))'
+  // Bars encode length only, so they stay neutral; the selected bar is the darkest ink (D31).
+  const fill = selected ? 'var(--ink)' : 'var(--ink-3)'
 
   return (
     <button
@@ -77,36 +78,36 @@ function RankingRow({
       onMouseLeave={() => hoverLeave(row.name, 'rankings')}
       onFocus={() => hoverEnter(row.name, 'rankings')}
       onBlur={() => hoverLeave(row.name, 'rankings')}
-      className={`group w-full rounded-md border px-2 py-1.5 text-left transition-colors focus-visible:border-[var(--accent)] ${
+      className={`group w-full rounded border px-1.5 py-1 text-left active:bg-rule ${
         selected
-          ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+          ? 'border-ink bg-surface'
           : hovered
-            ? 'border-[var(--ink-3)] bg-[var(--surface-2)]'
-            : 'border-transparent hover:border-[var(--border-2)] hover:bg-[var(--surface-2)]'
+            ? 'border-ink bg-fill'
+            : 'border-transparent hover:border-rule-strong hover:bg-fill'
       }`}
     >
-      <div className="mb-1 flex items-baseline gap-2 text-[12.5px]">
-        <span className="num w-6 shrink-0 text-right text-[11px] text-[var(--ink-3)]">{row.rank}</span>
-        <span className={`min-w-0 flex-1 truncate text-[var(--ink)] ${selected ? 'font-bold' : 'font-semibold'}`} title={row.name}>
+      <div className="mb-1 flex items-center gap-2 text-m">
+        <span className={`plate shrink-0 ${selected ? 'plate-current' : 'plate-ink'}`}>{row.rank}</span>
+        <span className={`min-w-0 flex-1 truncate text-ink ${selected ? 'font-bold' : 'font-semibold'}`} title={row.name}>
           {row.name}
         </span>
         {quality?.action === 'flag' && <SuspectMark text={quality.text} size={12} />}
-        <span className={`num shrink-0 ${selected ? 'font-semibold text-[var(--accent)]' : 'text-[var(--ink-2)]'}`}>
+        <span className={`num shrink-0 ${selected ? 'font-bold text-ink' : 'text-ink-2'}`}>
           {formatValue(animated, measure, 'table', { domain })}
         </span>
       </div>
-      <div aria-hidden className="relative ml-8 h-[5px] rounded-sm bg-[var(--surface-3)]">
-        {baseline !== null && <span className="absolute -top-[2px] h-[9px] w-px bg-[var(--ink-3)]" style={{ left: `${baseline}%` }} />}
+      <div aria-hidden className="relative ml-8 h-[4px] bg-fill">
+        {baseline !== null && <span className="absolute -top-[2px] h-[8px] w-px bg-ink-2" style={{ left: `${baseline}%` }} />}
         {scale.encoding === 'dot' ? (
           <span
             data-bar
             className="absolute top-1/2 h-[7px] w-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full"
-            style={{ left: `${mark.left}%`, background: selected ? 'var(--accent)' : 'var(--gradient-4)' }}
+            style={{ left: `${mark.left}%`, background: fill }}
           />
         ) : (
           <span
             data-bar
-            className="absolute inset-y-0 rounded-sm"
+            className="absolute inset-y-0"
             style={{ left: `${mark.left}%`, width: `${mark.width}%`, background: fill }}
           />
         )}
@@ -230,26 +231,25 @@ export default function RankingsChart({
     <Box
       ref={rootRef}
       data-testid="rankings-panel"
-      className="flex max-h-[calc(100dvh-var(--command-rail-top)-var(--map-timeline-clearance)-4.5rem)] flex-col overflow-hidden rounded-md border border-rule/90 bg-surface/95 p-2 shadow-[var(--shadow-md)] backdrop-blur-sm"
-      sx={{ color: 'var(--on-surface)' }}
+      className="flex max-h-[calc(100dvh-var(--command-rail-top)-var(--map-timeline-clearance)-4.5rem)] flex-col overflow-hidden rounded border border-rule bg-surface p-1.5 text-ink shadow-float"
     >
       <button
         type="button"
-        className="mb-1 flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left hover:bg-[var(--surface-2)]"
+        className="mb-1 flex w-full items-center justify-between gap-2 rounded px-1.5 py-1 text-left hover:bg-fill active:bg-rule"
         onClick={handleToggleCollapsed}
         aria-expanded={!effectiveCollapsed}
       >
         <span className="min-w-0">
           <span className="flex items-baseline gap-2">
-            <span className="term-label">Top Regions</span>
-            <span className="num unit">{model.year}</span>
+            <span className="font-semi text-m font-bold text-ink">Top Regions</span>
+            <span className="num text-s text-ink-2">{model.year}</span>
           </span>
-          <span className="unit line-clamp-2 !whitespace-normal leading-snug" title={shown}>{shown}</span>
+          <span className="block text-s text-ink-3 line-clamp-2" title={shown}>{shown}</span>
         </span>
         {effectiveCollapsed ? (
-          <KeyboardArrowDownIcon fontSize="small" sx={{ color: 'var(--ink-3)' }} />
+          <KeyboardArrowDownIcon fontSize="small" sx={{ color: 'var(--ink-2)' }} />
         ) : (
-          <KeyboardArrowUpIcon fontSize="small" sx={{ color: 'var(--ink-3)' }} />
+          <KeyboardArrowUpIcon fontSize="small" sx={{ color: 'var(--ink-2)' }} />
         )}
       </button>
       <p id={summaryId} data-testid="view-summary" className="sr-only">{summary}</p>
@@ -267,11 +267,11 @@ export default function RankingsChart({
             </div>
           ))}
           {pinned && (
-            <div role="listitem" className="mt-1 border-t border-dashed border-[var(--border-2)] pt-1">
+            <div role="listitem" className="mt-1 border-t border-dashed border-rule-strong pt-1">
               <RankingRow {...rowProps(pinned)} selected />
             </div>
           )}
-          <div className="space-y-0.5 px-2 pb-0.5 pt-1.5 text-[12px] leading-snug text-[var(--ink-3)]">
+          <div className="space-y-0.5 px-1.5 pb-0.5 pt-1.5 text-s text-ink-3">
             {model.count > VISIBLE_ROWS && <p>Top {VISIBLE_ROWS} of {model.count} {levelNoun}. The Table tab lists all.</p>}
             {coverage && <p>{coverage}</p>}
             <p>{scaleCaption(scale, measure, model.domain, multiYear)}</p>
