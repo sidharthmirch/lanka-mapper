@@ -1,0 +1,16 @@
+# lanka-mapper data refresh on a VPS. Install: see scripts/pipeline/README.md.
+# Edit User, LANKA_MAPPER_REPO and the ExecStart path if your checkout lives elsewhere.
+[Unit]
+Description=lanka-mapper data refresh (CEB generation mix)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=lanka
+Environment=LANKA_MAPPER_REPO=/srv/lanka-mapper
+# Uncomment if node is not on the default PATH (e.g. installed with nvm):
+# Environment=LANKA_MAPPER_NODE=/home/lanka/.nvm/versions/node/v24.11.0/bin/node
+ExecStart=/usr/bin/env bash /srv/lanka-mapper/scripts/pipeline/refresh.sh ceb
+TimeoutStartSec=10min
+Nice=10

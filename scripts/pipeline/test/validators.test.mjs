@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { describe, it } from 'node:test'
+import { buildCebSnapshot, slLocalToIso, unknownColumns } from '../lib/ceb.mjs'
+import { CEB_PATH, SNAPSHOT_DIR, STATUS_PATH, readJson } from '../lib/files.mjs'
+import { validateCeb, validateLdflkTree, validateNuuuwanSeries, validateStatus } from '../lib/validators.mjs'
+
+const NOW = new Date('2026-11-25T04:00:00.000Z')
+const row = (time, scale = 1, extra = {}) => ({
+  DateTime: `2026-11-24 ${time}`,
+  BESS: -0.4,
+  'SPP Biomass': 6 * scale,
+  Wind: 7 * scale,
+  'Major Hydro': 1000 * scale,
+  'SPP Minihydro': 200 * scale,
+  Solar: 0.000002,
+  'Thermal-Oil': 96 * scale,
+  Coal: 400 * scale,
+  ...extra,
+})
+
+describe('CEB snapshot builder', () => {
+  it('converts Sri Lanka local time to UTC', () => {
+    assert.equal(slLocalToIso('2026-11-24 23:45:00'), '2026-11-24T18:15:00.000Z')
+    assert.equal(slLocalToIso('nope'), null)
+  })
+
+  it('uses the latest complete interval and skips a trailing partial one', () => {
+    const rows = [row('23:00:00'), row('23:15:00'), row('23:30:00'), row('23:45:00', 0.1)]
+    const snap = buildCebSnapshot(rows, { fetchedAt: NOW.toISOString() })
+    assert.equal(snap.asOf, '2026-11-24 23:30:00')
+    assert.deepEqual(validateCeb(snap, { now: NOW }), [])
+    assert.ok(Math.abs(snap.sources.reduce((s, x) => s + x.pct, 0) - 100) < 1)
+  })
+
+  it('refuses a curve whose fuel column disappeared instead of reading it as 0 MW', () => {
+    const rows = [row('23:45:00')].map(({ Coal, ...rest }) => rest)
+    assert.throws(() => buildCebSnapshot(rows), /missing or non-numeric: Coal/)
+  })
+
+  it('refuses an empty curve and flags unrecognised columns', () => {
+    assert.throws(() => buildCebSnapshot([]), /no rows/)
+    assert.deepEqual(unknownColumns([row('23:45:00', 1, { Nuclear: 5 })]), ['Nuclear'])
+  })
+})
+
+describe('validation gate', () => {
+  const good = buildCebSnapshot([row('23:30:00'), row('23:45:00')], { fetchedAt: NOW.toISOString() })
+
+  it('rejects NaN, implausible totals, broken shares and future timestamps', () => {
+    assert.match(validateCeb({ ...good, totalMW: Number.NaN }, { now: NOW }).join('\n'), /totalMW is not a finite number/)
+    assert.match(validateCeb({ ...good, totalMW: 90 }, { now: NOW }).join('\n'), /outside plausible/)
+    const skewed = { ...good, sources: good.sources.map((s, i) => (i === 0 ? { ...s, pct: s.pct + 20 } : s)) }
+    assert.match(validateCeb(skewed, { now: NOW }).join('\n'), /shares sum to/)
+    assert.match(validateCeb({ ...good, asOf: '2027-01-01 00:00:00' }, { now: NOW }).join('\n'), /in the future/)
+    assert.match(validateCeb({ ...good, sources: [] }, { now: NOW }).join('\n'), /at least 5/)
+  })
+
+  it('rejects empty or shrunken catalogs and truncated trees', () => {
+    assert.match(validateNuuuwanSeries([]).join('\n'), /only 0 series/)
+    const series = Array.from({ length: 600 }, (_, i) => ({ category: 'c', sub_category: `s${i}`, cleaned_data: { 2020: i } }))
+    assert.deepEqual(validateNuuuwanSeries(series), [])
+    assert.match(validateNuuuwanSeries(series, { previousRecords: 1000 }).join('\n'), /suspicious shrink/)
+    const tree = { tree: Array.from({ length: 60 }, (_, i) => ({ path: `data/statistics/2020/d${i}/data.json`, type: 'blob' })) }
+    assert.deepEqual(validateLdflkTree(tree), [])
+    assert.match(validateLdflkTree({ ...tree, truncated: true }).join('\n'), /truncated/)
+    assert.match(validateLdflkTree({ tree: [] }).join('\n'), /only 0 data\.json/)
+  })
+
+  it('accepts the committed pipeline files', () => {
+    const checks = [
+      [CEB_PATH, validateCeb],
+      [STATUS_PATH, validateStatus],
+      [path.join(SNAPSHOT_DIR, 'nuuuwan-all.json'), validateNuuuwanSeries],
+      [path.join(SNAPSHOT_DIR, 'ldflk-tree.json'), validateLdflkTree],
+    ]
+    for (const [file, validate] of checks) {
+      const doc = readJson(file)
+      if (doc) assert.deepEqual(validate(doc), [], file)
+    }
+  })
+
+  it('requires a message on every non-ok job', () => {
+    const jobs = ['ceb-generation', 'catalog-nuuuwan', 'catalog-ldflk'].map((id) => ({ id, label: id, source: 's', cadence: 'daily', status: 'failed', lastSuccessAt: null, lastAttemptAt: null, dataAsOf: null }))
+    assert.match(validateStatus({ generatedAt: NOW.toISOString(), jobs }).join('\n'), /has no message/)
+  })
+})

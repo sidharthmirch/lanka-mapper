@@ -24,6 +24,24 @@ const PUBLIC_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 const LOCAL_MANIFEST_URL = `${PUBLIC_BASE_PATH}/data/local/manifest.json`
 const localDataUrl = (id: string): string => `${PUBLIC_BASE_PATH}/data/local/${encodeURIComponent(id)}.json`
 
+/**
+ * Same-origin catalog snapshots, refreshed and validated daily by
+ * .github/workflows/data-refresh.yml (scripts/pipeline). Preferred over the
+ * live upstreams (no 60 req/h GitHub API limit per visitor); the live URL is
+ * the fallback when a snapshot is missing or unusable.
+ */
+const NUUUWAN_ALL_SNAPSHOT_URL = `${PUBLIC_BASE_PATH}/data/snapshots/nuuuwan-all.json`
+const LDFLK_GIT_TREE_SNAPSHOT_URL = `${PUBLIC_BASE_PATH}/data/snapshots/ldflk-tree.json`
+const getSnapshotOrLive = async <T>(snapshotUrl: string, liveUrl: string, isUsable: (data: T) => boolean): Promise<T> => {
+  try {
+    const { data } = await axios.get<T>(snapshotUrl)
+    if (isUsable(data)) return data
+  } catch {
+    // fall through to the live upstream
+  }
+  return (await axios.get<T>(liveUrl)).data
+}
+
 const cache = new Map<string, { data: unknown; expires: number }>()
 const CACHE_TTL = 5 * 60 * 1000
 const CATALOG_TTL = 20 * 60 * 1000
@@ -495,7 +513,7 @@ async function fetchNuuuwanGroups(options: FetchOptions = {}): Promise<Record<st
 
   const cacheKey = 'nuuuwan-all-json'
   const cached = getCached<NuuuwanRawSeries[]>(cacheKey, forceRefresh)
-  const allSeries = cached ?? (await axios.get<NuuuwanRawSeries[]>(NUUUWAN_ALL_URL)).data
+  const allSeries = cached ?? (await getSnapshotOrLive<NuuuwanRawSeries[]>(NUUUWAN_ALL_SNAPSHOT_URL, NUUUWAN_ALL_URL, (d) => Array.isArray(d) && d.length > 0))
   if (!cached) {
     setCache(cacheKey, allSeries, CATALOG_TTL)
   }
@@ -671,7 +689,7 @@ async function fetchLdfCatalog(options: FetchOptions = {}): Promise<DatasetManif
   const forceRefresh = Boolean(options.forceRefresh)
   const cacheKey = 'ldflk-tree'
   const cached = getCached<LdfTreeResponse>(cacheKey, forceRefresh)
-  const treeResponse = cached ?? (await axios.get<LdfTreeResponse>(LDFLK_GIT_TREE_URL)).data
+  const treeResponse = cached ?? (await getSnapshotOrLive<LdfTreeResponse>(LDFLK_GIT_TREE_SNAPSHOT_URL, LDFLK_GIT_TREE_URL, (d) => Array.isArray(d?.tree) && d.tree.length > 0))
   if (!cached) {
     setCache(cacheKey, treeResponse, CATALOG_TTL)
   }
