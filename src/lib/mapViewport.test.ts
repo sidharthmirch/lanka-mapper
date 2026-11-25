@@ -21,11 +21,13 @@ describe('map viewport placement', () => {
     expect(resolveMapViewportPlacement('auto', desktop)).toBe('right')
     const insets = calculateMapSafeInsets('auto', desktop)
     expect(insets.left).toBeGreaterThan(insets.right)
-    expect(insets.bottom).toBeGreaterThan(100)
   })
 
-  it('recenters Auto when rankings are hidden', () => {
-    const viewport = { ...desktop, rankingsVisible: false }
+  it.each<[string, Partial<MapSafeViewport>]>([
+    ['rankings are hidden', { rankingsVisible: false }],
+    ['on mobile, where overlays stack above the map', { mode: 'mobile', width: 390, height: 844 }],
+  ])('centers Auto when %s', (_, overrides) => {
+    const viewport = { ...desktop, ...overrides }
     expect(resolveMapViewportPlacement('auto', viewport)).toBe('center')
     const insets = calculateMapSafeInsets('auto', viewport)
     expect(insets.left).toBe(insets.right)
@@ -33,19 +35,22 @@ describe('map viewport placement', () => {
 
   it('keeps explicit placements stable regardless of rankings visibility', () => {
     const hidden = { ...desktop, rankingsVisible: false }
-    expect(resolveMapViewportPlacement('left', desktop)).toBe('left')
     expect(resolveMapViewportPlacement('left', hidden)).toBe('left')
-    expect(calculateMapSafeInsets('left', desktop).right).toBeGreaterThan(
-      calculateMapSafeInsets('left', desktop).left,
-    )
-    expect(calculateMapSafeInsets('right', hidden).left).toBeGreaterThan(
-      calculateMapSafeInsets('right', hidden).right,
-    )
+
+    // Placement must outweigh the overlay on the side it moves toward.
+    const left = calculateMapSafeInsets('left', desktop)
+    expect(left.right).toBeGreaterThan(left.left)
+    const right = calculateMapSafeInsets('right', hidden)
+    expect(right.left).toBeGreaterThan(right.right)
   })
 
-  it('reserves the actual right-side selection footprint', () => {
-    const withSelection = calculateMapSafeInsets('right', { ...desktop, selectionVisible: true })
-    const withoutSelection = calculateMapSafeInsets('right', desktop)
-    expect(withSelection.right).toBeGreaterThan(withoutSelection.right)
+  it('reserves room for the timeline card and the right-side selection readout', () => {
+    const base = calculateMapSafeInsets('right', desktop)
+    expect(base.bottom).toBeGreaterThan(
+      calculateMapSafeInsets('right', { ...desktop, timelineVisible: false }).bottom,
+    )
+    expect(calculateMapSafeInsets('right', { ...desktop, selectionVisible: true }).right).toBeGreaterThan(
+      base.right,
+    )
   })
 })
