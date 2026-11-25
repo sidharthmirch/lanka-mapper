@@ -36,6 +36,41 @@ export interface DatasetPresentationChange {
   reason: string
 }
 
+/**
+ * What kind of quantity a dataset measures. Drives formatting precision,
+ * whether regional totals are meaningful, and how sub-annual series roll up
+ * to a year (flows sum, stocks/rates/indices take end-of-period or mean).
+ */
+export type MeasureKind =
+  | 'count' // persons, vehicles, rooms, incidents — additive
+  | 'currency' // Rs., US$ amounts — additive
+  | 'quantity' // physical amounts: tonnes, MW, GWh, km — additive
+  | 'percent' // shares and rates expressed in % — not additive
+  | 'rate' // per-capita, per-1,000, ratios — not additive
+  | 'index' // index points, base-year indices — not additive
+
+/**
+ * Canonical, resolved description of a measure. Produced by the data layer
+ * (dataService + local manifest build); consumed by every view's formatter so
+ * the map, legend, rankings, inspector, plots and table resolve the same
+ * number the same way. All fields describe the values exactly as stored.
+ */
+export interface MeasureSpec {
+  kind: MeasureKind
+  /** Canonical display unit, magnitude stripped: 'persons', '%', 'tonnes', 'MW', 'index'. '' when unitless. */
+  unit: string
+  /** Currency symbol when kind === 'currency': 'Rs' | 'US$'. */
+  currency?: 'Rs' | 'US$'
+  /** Multiplier from a stored value to base units (stored 5.8 with scale 1e9 = 5.8 billion). */
+  scale: 1 | 1e3 | 1e6 | 1e9
+  /** Max fraction digits the upstream source actually publishes (inferred from the data). */
+  sourceDecimals?: number
+  /** Whether summing across regions is meaningful. */
+  additive: boolean
+  /** How a sub-annual series collapses to one value per year. */
+  annualRollup?: 'sum' | 'mean' | 'last'
+}
+
 export interface DatasetManifestEntry {
   id: string
   /** Short, readable display label (prettified from the upstream name). */
@@ -51,6 +86,13 @@ export interface DatasetManifestEntry {
   unit: string
   /** Per-metric unit overrides for mixed-unit datasets (e.g. a Rate in % alongside a Participants count). */
   metricUnits?: Record<string, string>
+  /** Resolved measure for the default metric. Views prefer this over `unit` when present. */
+  measure?: MeasureSpec
+  /** Per-metric resolved measures for mixed-unit datasets. */
+  metricMeasures?: Record<string, MeasureSpec>
+  /** Data freshness: ISO date of the latest observation, and when we last pulled it. */
+  latestObservation?: string
+  fetchedAt?: string
   level: 'district' | 'province' | 'national'
   path: string
   yearPaths?: Record<number, string>
@@ -96,6 +138,31 @@ export interface ProvinceData {
   originalName?: string
   originalProvince?: string
   originalValue?: unknown
+}
+
+/**
+ * Written by the scheduled pipelines to `public/data/pipeline-status.json`;
+ * read by the UI to show honest freshness instead of claiming "live".
+ */
+export interface PipelineJobStatus {
+  id: string // 'ceb-generation' | 'catalog-nuuuwan' | 'catalog-ldflk' | ...
+  label: string
+  source: string
+  cadence: 'hourly' | 'daily' | 'weekly' | 'manual'
+  status: 'ok' | 'stale' | 'failed'
+  /** Last run that produced valid data (ISO). */
+  lastSuccessAt: string | null
+  /** Last run attempted, successful or not (ISO). */
+  lastAttemptAt: string | null
+  /** Timestamp the upstream data itself refers to (ISO), e.g. CEB reading time. */
+  dataAsOf: string | null
+  /** Short human-readable reason when status !== 'ok'. */
+  message?: string
+}
+
+export interface PipelineStatus {
+  generatedAt: string
+  jobs: PipelineJobStatus[]
 }
 
 export type AppTab = 'map' | 'plots' | 'table' | 'sources'
