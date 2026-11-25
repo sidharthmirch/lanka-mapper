@@ -462,11 +462,11 @@ async function checkNuuuwan() {
     if (measureLib) {
       const m = measureLib.resolveMeasure(s.scale, s.sub_category ?? '', Object.values(s.cleaned_data ?? {}), { category: s.category })
       if (!KINDS.has(m.kind) || !SCALES.has(m.scale)) fail(scope, `unresolvable measure for ${s.sub_category}`)
+      // Shape only (siblings/step tests aside): opens with zeros, none after the data starts.
+      const ordered = Object.entries(s.cleaned_data ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, v]) => v)
+      if (ordered[0] === 0 && !measureLib.hasMeaningfulZero(ordered)) placeholderRuns++
       const { kept, dropped } = measureLib.dropLeadingZeroRun(Object.entries(s.cleaned_data ?? {}))
-      if (dropped.length) {
-        placeholderRuns++
-        if (kept.length === 0 || kept[0][1] === 0) fail(scope, `placeholder-zero rule left ${s.sub_category} starting at zero`)
-      }
+      if (dropped.length && (kept.length === 0 || kept[0][1] === 0)) fail(scope, `placeholder-zero rule left ${s.sub_category} starting at zero`)
     }
     if (regions && /[-\s](?:[A-Z]{4,}|North[- ](?:Western|Central)|Western|Central|Southern|Northern|Eastern|Uva|Sabaragamuwa)$/.test(s.sub_category ?? '')) geographic++
   }

@@ -3,6 +3,7 @@ import type { MeasureSpec } from '@/types'
 import {
   canonicalUnitLabel,
   dropLeadingZeroRun,
+  type LeadingZeroOptions,
   inferSourceDecimals,
   isCumulativeWithinYear,
   legacyUnitFromMeasure,
@@ -51,8 +52,13 @@ describe('dropLeadingZeroRun', () => {
     ['a later zero keeps every zero', '2019=0 2020=0 2021=1 2022=0 2023=4', []],
     ['an all-zero series is real', '2019=0 2020=0 2021=0', []],
     ['no leading zero', '2019=5 2020=0 2021=3', []],
-  ])('%s', (_label, raw, dropped) => {
-    const result = dropLeadingZeroRun(series(raw))
+    // A sibling region shows zero is a value of the measure (Kilinochchi has no expressway).
+    ['sibling evidence keeps the run', '2008=0 2010=0 2011=44 2012=44', [], { zeroIsMeaningful: true }],
+    // Ramping up from zero is data, not a placeholder (mobile subscriptions).
+    ['a ramp from zero keeps the run', '1988=0 1989=0 1990=1010 1995=51316 2000=430202', []],
+    ['one non-zero value cannot show a step', '2019=0 2020=0 2021=2.64', []],
+  ] as Array<[string, string, string[], LeadingZeroOptions?]>)('%s', (_label, raw, dropped, options) => {
+    const result = dropLeadingZeroRun(series(raw), options)
     expect(result.dropped).toEqual(dropped)
     expect(result.kept).toHaveLength(series(raw).length - dropped.length)
   })
