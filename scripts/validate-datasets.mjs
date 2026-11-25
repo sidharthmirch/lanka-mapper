@@ -453,6 +453,7 @@ async function checkNuuuwan() {
   let badKeys = 0
   let badValues = 0
   let geographic = 0
+  let placeholderRuns = 0
   for (const s of all) {
     for (const [k, v] of Object.entries(s.cleaned_data ?? {})) {
       if (!/^\d{4}(?:-\d{2})?$/.test(k)) badKeys++
@@ -461,12 +462,20 @@ async function checkNuuuwan() {
     if (measureLib) {
       const m = measureLib.resolveMeasure(s.scale, s.sub_category ?? '', Object.values(s.cleaned_data ?? {}), { category: s.category })
       if (!KINDS.has(m.kind) || !SCALES.has(m.scale)) fail(scope, `unresolvable measure for ${s.sub_category}`)
+      const { kept, dropped } = measureLib.dropLeadingZeroRun(Object.entries(s.cleaned_data ?? {}))
+      if (dropped.length) {
+        placeholderRuns++
+        if (kept.length === 0 || kept[0][1] === 0) fail(scope, `placeholder-zero rule left ${s.sub_category} starting at zero`)
+      }
     }
     if (regions && /[-\s](?:[A-Z]{4,}|North[- ](?:Western|Central)|Western|Central|Southern|Northern|Eastern|Uva|Sabaragamuwa)$/.test(s.sub_category ?? '')) geographic++
   }
   if (badKeys) fail(scope, `${badKeys} period keys are neither YYYY nor YYYY-MM`)
   if (badValues) fail(scope, `${badValues} values are not finite numbers`)
   if (regions && geographic < 100) warn(scope, `only ${geographic} region-suffixed series; upstream layout may have changed`)
+  // ~120 series zero-fill the years before they start (CBSL education, provincial
+  // councils before 2007, ...). A jump means upstream changed how it fills gaps.
+  if (measureLib && placeholderRuns > 250) warn(scope, `${placeholderRuns} series start with a zero-filled run (about 120 expected); check upstream gap filling`)
   return all.length
 }
 

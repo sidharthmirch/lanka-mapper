@@ -10,6 +10,7 @@ import type {
 } from '@/types'
 import {
   canonicalUnitLabel,
+  dropLeadingZeroRun,
   inferSourceDecimals,
   isCumulativeWithinYear,
   legacyUnitFromMeasure,
@@ -162,15 +163,28 @@ function resolveRegion(label: string, level: GeoLevel): string | null {
 }
 
 /**
- * Labels dropped while turning upstream rows into map regions (totals rows,
- * province subtotals inside district tables, unrecognised names), keyed by
- * dataset path + year. Exposed so the validator and tests can see what was
- * excluded instead of it vanishing silently.
+ * What parsing excluded, so the validator and tests can see it instead of it
+ * vanishing silently:
+ *   - `dropped` / `totals`: row labels left out of map regions (unrecognised
+ *     names, province subtotals in district tables, totals rows), keyed by
+ *     dataset path + year;
+ *   - `placeholderZeros`: period keys of a nuuuwan series' leading
+ *     zero-filled run, keyed `nuuuwan:<source>:<category>:<sub_category>`.
  */
-const parseDiagnostics = new Map<string, { dropped: string[]; totals: string[] }>()
+export interface ParseDiagnostic {
+  dropped: string[]
+  totals: string[]
+  placeholderZeros?: string[]
+}
 
-export function getParseDiagnostics(): Record<string, { dropped: string[]; totals: string[] }> {
-  return Object.fromEntries(Array.from(parseDiagnostics.entries()).map(([k, v]) => [k, { dropped: [...v.dropped], totals: [...v.totals] }]))
+const parseDiagnostics = new Map<string, ParseDiagnostic>()
+
+export function getParseDiagnostics(): Record<string, ParseDiagnostic> {
+  return Object.fromEntries(Array.from(parseDiagnostics.entries()).map(([k, v]) => [k, {
+    dropped: [...v.dropped],
+    totals: [...v.totals],
+    ...(v.placeholderZeros ? { placeholderZeros: [...v.placeholderZeros] } : {}),
+  }]))
 }
 
 function normalizeLocationToken(value: string): string {
@@ -540,24 +554,30 @@ interface AnalysedSeries {
 }
 
 /**
- * Parse one nuuuwan series: numbers via `parseNumericCell`, measure from
- * scale + title + values, then roll sub-annual observations up to one value
- * per year according to the measure (flows sum over complete years, stocks
- * take the year's last value, rates/indices the mean of a complete year).
+ * Parse one nuuuwan series: numbers via `parseNumericCell`, a leading
+ * zero-filled "not yet collected" run dropped (`dropLeadingZeroRun`,
+ * reported in `getParseDiagnostics`), measure from scale + title + values,
+ * then roll sub-annual observations up to one value per year according to
+ * the measure (flows sum over complete years, stocks take the year's last
+ * value, rates/indices the mean of a complete year).
  */
 function analyseNuuuwanSeries(series: NuuuwanRawSeries): AnalysedSeries | null {
-  const entries = Object.entries(series.cleaned_data ?? {})
+  const sourceId = (series.source_id ?? 'nuuuwan').toLowerCase()
+  const category = sanitizeNuuuwanCategory(series.category)
+  const subCategory = (series.sub_category ?? '').trim()
+  const parsed = Object.entries(series.cleaned_data ?? {})
     .map(([key, raw]) => [key, parseNumericCell(raw)] as [string, number | null])
     .filter((entry): entry is [string, number] => entry[1] !== null)
+  const { kept: entries, dropped: placeholderZeros } = dropLeadingZeroRun(parsed)
+  if (placeholderZeros.length > 0) {
+    parseDiagnostics.set(`nuuuwan:${sourceId}:${category}:${subCategory}`, { dropped: [], totals: [], placeholderZeros })
+  }
   if (entries.length === 0) return null
 
   const points = entries
     .map(([key, value]) => [parsePeriodKey(key), value] as [PeriodKey | null, number])
     .filter((point): point is [PeriodKey, number] => point[0] !== null)
   const cumulative = isCumulativeWithinYear(points)
-  const sourceId = (series.source_id ?? 'nuuuwan').toLowerCase()
-  const category = sanitizeNuuuwanCategory(series.category)
-  const subCategory = (series.sub_category ?? '').trim()
   const measure = resolveMeasure(series.scale, subCategory, entries.map(([, v]) => v), { category, sourceId, cumulative })
   const rolled = rollupToAnnual(entries, measure.annualRollup ?? 'last', {
     requireYearEnd: requiresYearEnd(measure, subCategory, cumulative),

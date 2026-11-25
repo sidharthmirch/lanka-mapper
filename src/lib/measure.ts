@@ -62,6 +62,29 @@ export function parseNumericCell(value: unknown): number | null {
 }
 
 /**
+ * Drop a series' leading run of zeros when it is a "not yet collected"
+ * placeholder rather than data. CBSL tables zero-fill the years before a
+ * series starts ("All candidates sat for GCE (A-L)": 2000–2004 = 0, then
+ * 2005 = 203,688). The run counts as a placeholder only when the series has
+ * no zero anywhere after its first non-zero value; zeros inside or after the
+ * data, and all-zero series, stay real. Returns the kept observations in
+ * period order and the period keys that were dropped.
+ */
+export function dropLeadingZeroRun<K extends string | number>(
+  entries: Array<[K, number]>,
+): { kept: Array<[K, number]>; dropped: K[] } {
+  const order = (key: K) => {
+    const p = parsePeriodKey(key)
+    return p ? p.year * 100 + (p.month ?? 0) : Number.POSITIVE_INFINITY
+  }
+  const sorted = [...entries].sort((a, b) => order(a[0]) - order(b[0]))
+  const firstNonZero = sorted.findIndex(([, v]) => v !== 0)
+  if (firstNonZero <= 0) return { kept: sorted, dropped: [] }
+  if (sorted.slice(firstNonZero).some(([, v]) => v === 0)) return { kept: sorted, dropped: [] }
+  return { kept: sorted.slice(firstNonZero), dropped: sorted.slice(0, firstNonZero).map(([k]) => k) }
+}
+
+/**
  * Max fraction digits the source actually publishes, ignoring binary
  * floating-point noise (0.1 + 0.2). Capped at 4: beyond that, digits are
  * model output, not published precision.
