@@ -1,5 +1,5 @@
 import type { MapData } from '@/types'
-import { DISTRICT_COUNT, PROVINCE_COUNT, provinceOfDistrict } from '@/lib/regions'
+import { DISTRICT_COUNT, PROVINCE_COUNT, provinceOfDistrict } from '@/lib/regionNames'
 
 export interface RegionRow {
   name: string

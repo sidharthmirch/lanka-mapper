@@ -10,7 +10,7 @@ import { applyGeoJsonStyle } from '@/lib/geoJsonStyleSync'
 import { formatRank, formatShare, formatValue } from '@/lib/formatDataValue'
 import { DEFAULT_ACCENT_ID, getAccentPreset } from '@/lib/uiThemePresets'
 import { PROVINCE_TO_DISTRICTS } from '@/lib/mapInterpolation'
-import { DISTRICT_TO_PROVINCE } from '@/lib/regions'
+import { DISTRICT_TO_PROVINCE } from '@/lib/regionNames'
 import type { RegionModel } from '@/lib/regionModel'
 import {
   calculateMapSafeInsets,

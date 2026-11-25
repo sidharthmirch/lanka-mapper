@@ -9,6 +9,8 @@
     "start": "python3 -m http.server 3000 --directory out",
     "lint": "next lint",
     "test": "vitest run",
+    "validate": "node scripts/pipeline/validate.mjs && node scripts/validate-datasets.mjs --offline",
+    "validate:upstream": "node scripts/validate-datasets.mjs",
     "build-provinces": "node scripts/build-province-geojson.mjs",
     "verify-provinces": "node scripts/build-province-geojson.mjs && git diff --exit-code -- public/data/sri-lanka-provinces.geojson"
   },

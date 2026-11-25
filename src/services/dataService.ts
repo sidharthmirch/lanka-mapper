@@ -5,9 +5,26 @@ import type {
   ProvinceData,
   DatasetManifestEntry,
   DatasetPresentationChange,
+  MeasureSpec,
+  PipelineStatus,
 } from '@/types'
-import { normalizeUnitLabel } from '@/lib/formatDataValue'
-import { prettifyDatasetName } from '@/lib/datasetNaming'
+import {
+  canonicalUnitLabel,
+  inferSourceDecimals,
+  isCumulativeWithinYear,
+  legacyUnitFromMeasure,
+  measureShortLabel,
+  measureSignature,
+  mergeMeasures,
+  parseNumericCell,
+  parsePeriodKey,
+  requiresYearEnd,
+  resolveMeasure,
+  rollupToAnnual,
+  type PeriodKey,
+} from '@/lib/measure'
+import { isTotalLabel, regionAliasKeys, resolveDistrict, resolveProvince } from '@/lib/regions'
+import { prettifyDatasetName, stripGluedFootnotes } from '@/lib/datasetNaming'
 import { normalizePresentationText } from '@/lib/presentationText'
 
 const BASE_URL = 'https://raw.githubusercontent.com/LDFLK/datasets/main/data/statistics'
@@ -23,6 +40,44 @@ const NUUUWAN_BASE_URL = 'https://raw.githubusercontent.com/nuuuwan/lanka_data_t
 const PUBLIC_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 const LOCAL_MANIFEST_URL = `${PUBLIC_BASE_PATH}/data/local/manifest.json`
 const localDataUrl = (id: string): string => `${PUBLIC_BASE_PATH}/data/local/${encodeURIComponent(id)}.json`
+
+/**
+ * Same-origin catalog snapshots, refreshed and validated daily by
+ * .github/workflows/data-refresh.yml (scripts/pipeline). Preferred over the
+ * live upstreams (no 60 req/h GitHub API limit per visitor); the live URL is
+ * the fallback when a snapshot is missing or unusable.
+ */
+const NUUUWAN_ALL_SNAPSHOT_URL = `${PUBLIC_BASE_PATH}/data/snapshots/nuuuwan-all.json`
+const LDFLK_GIT_TREE_SNAPSHOT_URL = `${PUBLIC_BASE_PATH}/data/snapshots/ldflk-tree.json`
+const PIPELINE_STATUS_URL = `${PUBLIC_BASE_PATH}/data/pipeline-status.json`
+let pipelineStatusRequest: Promise<PipelineStatus | null> | null = null
+const loadPipelineStatus = (): Promise<PipelineStatus | null> =>
+  (pipelineStatusRequest ??= axios.get<PipelineStatus>(PIPELINE_STATUS_URL).then((r) => r.data, () => null))
+
+/**
+ * Snapshot first, live upstream as fallback. `fetchedAt` is when the data was
+ * actually pulled from upstream: the pipeline's last successful run for a
+ * snapshot (not the visitor's page load, which would always look fresh), or
+ * now for a live fetch.
+ */
+const getSnapshotOrLive = async <T>(
+  snapshotUrl: string,
+  liveUrl: string,
+  isUsable: (data: T) => boolean,
+  jobId: string,
+): Promise<{ data: T; fetchedAt: string }> => {
+  try {
+    const { data } = await axios.get<T>(snapshotUrl)
+    if (isUsable(data)) {
+      const job = (await loadPipelineStatus())?.jobs.find((j) => j.id === jobId)
+      if (job?.lastSuccessAt) return { data, fetchedAt: job.lastSuccessAt }
+      return { data, fetchedAt: new Date().toISOString() }
+    }
+  } catch {
+    // fall through to the live upstream
+  }
+  return { data: (await axios.get<T>(liveUrl)).data, fetchedAt: new Date().toISOString() }
+}
 
 const cache = new Map<string, { data: unknown; expires: number }>()
 const CACHE_TTL = 5 * 60 * 1000
@@ -79,76 +134,43 @@ function setCache(key: string, data: unknown, ttl = CACHE_TTL) {
   cache.set(key, { data, expires: Date.now() + ttl })
 }
 
-const DISTRICT_NAME_MAP: Record<string, string> = {
-  amparai: 'Ampara',
-  colombo: 'Colombo',
-  gampaha: 'Gampaha',
-  kalutara: 'Kalutara',
-  kandy: 'Kandy',
-  matale: 'Matale',
-  'nuwara eliya': 'Nuwara Eliya',
-  galle: 'Galle',
-  matara: 'Matara',
-  hambantota: 'Hambantota',
-  jaffna: 'Jaffna',
-  kilinochchi: 'Kilinochchi',
-  mannar: 'Mannar',
-  vavuniya: 'Vavuniya',
-  mullative: 'Mullaitivu',
-  mullativu: 'Mullaitivu',
-  mullaitivu: 'Mullaitivu',
-  batticaloa: 'Batticaloa',
-  ampara: 'Ampara',
-  trincomalee: 'Trincomalee',
-  kurunegala: 'Kurunegala',
-  puttalam: 'Puttalam',
-  puttalum: 'Puttalam',
-  anuradhapura: 'Anuradhapura',
-  polonnaruwa: 'Polonnaruwa',
-  badulla: 'Badulla',
-  monaragala: 'Moneragala',
-  ratnapura: 'Ratnapura',
-  rathnapura: 'Ratnapura',
-  kegalle: 'Kegalle',
-  // data.gov.lk spelling typos seen across local datasets (population/literacy/road-accidents).
-  vavunia: 'Vavuniya',
-  kurunagala: 'Kurunegala',
-  polannaruwa: 'Polonnaruwa',
-  mullativ: 'Mullaitivu',
-  mulllativu: 'Mullaitivu',
-  // Crime dataset labels rows by police division, not district — canonicalize the
-  // multi-division headers so the choropleth join finds the parent district.
-  // (Intentionally NOT mapping "Chilaw": it is a genuine former census district in
-  //  population-by-district-census, distinct from Puttalam, with no modern polygon.)
-  'colombo mt. laviniya, nugegoda': 'Colombo',
-  'kegalle (kegalle, sithawakapura0': 'Kegalle',
-}
+// ---------------------------------------------------------------------------
+// Regions
+// ---------------------------------------------------------------------------
 
+/**
+ * Canonical district name (exactly a `sri-lanka-districts.geojson` feature
+ * name) for an upstream label; unknown labels pass through unchanged so
+ * callers can see and triage the miss.
+ */
 export function normalizeDistrict(name: string): string {
   const displayName = normalizePresentationText(name)
-  const lower = displayName.toLowerCase().replace(/district\s*$/i, '').trim()
-  return DISTRICT_NAME_MAP[lower] || displayName
+  return resolveDistrict(displayName) ?? displayName
 }
 
-const PROVINCE_NAME_MAP: Record<string, string> = {
-  western: 'Western Province',
-  central: 'Central Province',
-  southern: 'Southern Province',
-  northern: 'Northern Province',
-  nothern: 'Northern Province',
-  eastern: 'Eastern Province',
-  'north western': 'North Western Province',
-  'north central': 'North Central Province',
-  'north-western': 'North Western Province',
-  'north-central': 'North Central Province',
-  uva: 'Uva Province',
-  sabaragamuwa: 'Sabaragamuwa Province',
-}
-
+/** Canonical "<X> Province" name (a `sri-lanka-provinces.geojson` feature name); unknown labels pass through. */
 export function normalizeProvince(name: string): string {
   const displayName = normalizePresentationText(name)
-  const lower = displayName.toLowerCase().replace(/province\s*$/i, '').trim()
-  return PROVINCE_NAME_MAP[lower] || displayName
+  return resolveProvince(displayName) ?? displayName
+}
+
+type GeoLevel = 'district' | 'province'
+
+function resolveRegion(label: string, level: GeoLevel): string | null {
+  const display = normalizePresentationText(label)
+  return level === 'district' ? resolveDistrict(display) : resolveProvince(display)
+}
+
+/**
+ * Labels dropped while turning upstream rows into map regions (totals rows,
+ * province subtotals inside district tables, unrecognised names), keyed by
+ * dataset path + year. Exposed so the validator and tests can see what was
+ * excluded instead of it vanishing silently.
+ */
+const parseDiagnostics = new Map<string, { dropped: string[]; totals: string[] }>()
+
+export function getParseDiagnostics(): Record<string, { dropped: string[]; totals: string[] }> {
+  return Object.fromEntries(Array.from(parseDiagnostics.entries()).map(([k, v]) => [k, { dropped: [...v.dropped], totals: [...v.totals] }]))
 }
 
 function normalizeLocationToken(value: string): string {
@@ -162,78 +184,105 @@ function normalizeLocationToken(value: string): string {
     .trim()
 }
 
-const CANONICAL_PROVINCE_ALIASES: Array<{ alias: string; canonical: string }> = [
-  { alias: 'western', canonical: 'Western Province' },
-  { alias: 'central', canonical: 'Central Province' },
-  { alias: 'southern', canonical: 'Southern Province' },
-  { alias: 'northern', canonical: 'Northern Province' },
-  { alias: 'eastern', canonical: 'Eastern Province' },
-  { alias: 'north western', canonical: 'North Western Province' },
-  { alias: 'north-western', canonical: 'North Western Province' },
-  { alias: 'north central', canonical: 'North Central Province' },
-  { alias: 'north-central', canonical: 'North Central Province' },
-  { alias: 'uva', canonical: 'Uva Province' },
-  { alias: 'sabaragamuwa', canonical: 'Sabaragamuwa Province' },
-]
-
-const CANONICAL_DISTRICT_ALIASES: Array<{ alias: string; canonical: string }> = Object.entries(DISTRICT_NAME_MAP)
-  .map(([alias, canonical]) => ({ alias, canonical }))
-
 const LOCATION_ALIASES = [
-  ...CANONICAL_PROVINCE_ALIASES.map((entry) => ({ ...entry, level: 'province' as const })),
-  ...CANONICAL_DISTRICT_ALIASES.map((entry) => ({ ...entry, level: 'district' as const })),
+  ...regionAliasKeys('province').map((entry) => ({ ...entry, level: 'province' as const })),
+  ...regionAliasKeys('district').map((entry) => ({ ...entry, level: 'district' as const })),
 ]
-  .sort((a, b) => b.alias.length - a.alias.length)
+  .map((entry) => ({ ...entry, token: normalizeLocationToken(entry.key) }))
+  .filter((entry) => entry.token.length > 0)
+  .sort((a, b) => b.token.length - a.token.length)
 
 interface ResolvedLocation {
-  level: 'province' | 'district'
+  level: GeoLevel
   canonicalName: string
+  /** Normalized grouping label (part of the stable group key). */
   baseLabel: string
+  /** Original-case title with the region removed, for display. */
+  displayLabel: string
 }
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+/** "Banking Sector- Number of Banks" → "Banking Sector - Number of Banks"; in-word hyphens (Y-o-Y) stay. */
+function tidyDashes(title: string): string {
+  return title.replace(/\s+-\s*|\s*-\s+/g, ' - ').trim()
+}
+
+/** Remove a trailing region (in any upstream spelling/separator) from an original-case title. */
+function stripTrailingRegion(title: string, token: string): string {
+  const words = token.split(' ').map(escapeRegExp).join('[\\s\\-–_]+')
+  const pattern = new RegExp(`[\\s\\-–_(]*\\b${words}(?:\\s+(?:province|district))?[\\s)]*$`, 'i')
+  return title.replace(pattern, '').replace(/[\s\-–_]+$/, '').trim()
+}
+
+/**
+ * Find the region a nuuuwan/CBSL `sub_category` is about. CBSL titles put it
+ * either last ("Paddy Production - Southern", "Number of Banks BATTICOLOA")
+ * or as a middle segment ("Road Kilometerage-Kandy-Class C",
+ * "Electricity Sales-Revenue-Western-Total"). The remaining words become the
+ * group's base label so all regions of one measure land in one dataset.
+ */
 function resolveLocationInSubCategory(subCategory: string): ResolvedLocation | null {
   const normalized = normalizeLocationToken(subCategory)
 
   for (const alias of LOCATION_ALIASES) {
-    const normalizedAlias = normalizeLocationToken(alias.alias)
-    const tailPattern = new RegExp(`(?:^|\\s|-)${escapeRegExp(normalizedAlias)}$`, 'i')
-    if (!tailPattern.test(normalized)) {
-      continue
-    }
-
-    const baseLabel = normalized
-      .replace(tailPattern, '')
-      .replace(/[-\s]+$/g, '')
-      .trim()
-
-    if (!baseLabel) {
-      return null
-    }
-
+    const tailPattern = new RegExp(`(?:^|\\s|-)${escapeRegExp(alias.token)}$`, 'i')
+    if (!tailPattern.test(normalized)) continue
+    const baseLabel = normalized.replace(tailPattern, '').replace(/[-\s]+$/g, '').trim()
+    if (!baseLabel) return null
     return {
       level: alias.level,
-      canonicalName: alias.level === 'province'
-        ? normalizeProvince(alias.canonical)
-        : normalizeDistrict(alias.canonical),
+      canonicalName: alias.canonical,
       baseLabel,
+      displayLabel: tidyDashes(stripTrailingRegion(subCategory, alias.token)) || baseLabel,
     }
   }
 
-  return null
+  // Middle segment: exactly one hyphen-delimited segment (or two adjacent,
+  // for "North-Western") must be a region; the first segment is the title.
+  const segments = subCategory.split('-').map((s) => s.trim()).filter(Boolean)
+  if (segments.length < 3) return null
+  const hits: Array<{ start: number; length: number; level: GeoLevel; canonical: string }> = []
+  let i = 1
+  while (i < segments.length) {
+    let matched = 0
+    for (const length of [2, 1]) {
+      if (i + length > segments.length) continue
+      const candidate = segments.slice(i, i + length).join(' ')
+      const district = resolveDistrict(candidate)
+      const province = district ? null : resolveProvince(candidate)
+      if (district || province) {
+        hits.push({ start: i, length, level: district ? 'district' : 'province', canonical: (district ?? province)! })
+        matched = length
+        break
+      }
+    }
+    i += matched || 1
+  }
+  if (hits.length !== 1) return null
+  const [hit] = hits
+  const rest = [...segments.slice(0, hit.start), ...segments.slice(hit.start + hit.length)]
+  const baseLabel = normalizeLocationToken(rest.join(' '))
+  if (!baseLabel) return null
+  return { level: hit.level, canonicalName: hit.canonical, baseLabel, displayLabel: tidyDashes(rest.join(' - ')) }
 }
 
 function toTitleCase(value: string): string {
+  const LOWER = new Set(['of', 'and', 'by', 'in', 'on', 'for', 'to', 'the', 'a', 'an', 'or', 'as', 'at', 'per', 'vs', 'with', 'from'])
   return value
     .split(/\s+/)
-    .map((part) => {
-      if (!part) return part
-      if (part.length <= 2) return part.toUpperCase()
-      return part[0].toUpperCase() + part.slice(1).toLowerCase()
-    })
+    .map((part, index) => part.split('-').map((piece, pieceIndex) => {
+      if (!piece) return piece
+      const lower = piece.toLowerCase()
+      // A lone capital is a label, not an article ("Class A").
+      if (/^[A-Z]$/.test(piece) && index > 0) return piece
+      if ((index > 0 || pieceIndex > 0) && LOWER.has(lower)) return lower
+      // Keep acronyms the source wrote in capitals (GDP, SLTB, IIP).
+      if (/^[A-Z0-9&]{2,6}$/.test(piece) && !LOWER.has(lower)) return piece
+      return piece[0].toUpperCase() + piece.slice(1).toLowerCase()
+    }).join('-'))
     .join(' ')
 }
 
@@ -251,49 +300,13 @@ function inferLevelFromPath(path: string): 'district' | 'province' | 'national' 
   return 'national'
 }
 
-/**
- * LDFLK datasets are discovered from the git tree (paths only), so the real
- * value column / unit isn't known until a dataset is opened. Infer a sensible,
- * conservative unit from the dataset name so the legend, tooltips, and sidebar
- * show a real unit instead of nothing.
- *
- * We deliberately never guess a *magnitude* (Mn./Bn.) for currency: guessing a
- * scale would risk silently multiplying values during compact display. Currency
- * is labelled "Rs" with no scale, so values render exactly as stored.
- * Unknowns return '' (treated as no-unit), which is cleaner than the old
- * placeholder 'value'.
- */
-function inferLdflkUnit(name: string): string {
-  const n = name.toLowerCase()
-  if (/\b(?:us\$?|usd)\s*(?:million|mn\.?)\b/i.test(name)) return 'US$ Mn'
-  if (/\b(?:rs\.?|lkr|slrs?)\s*(?:million|mn\.?)\b/i.test(name)) return 'Rs. Mn'
-  if (n.includes('%') || /\b(rate|ratio|occupancy|percentage|percent)\b/.test(n)) return '%'
-  if (/\bindex\b/.test(n)) return 'index'
-  if (/\bper capita\b/.test(n)) return 'per capita'
-  if (/\b(rooms?|accommodation|accommodations)\b/.test(n)) return 'rooms'
-  if (/\b(registration|registrations|registered)\b/.test(n)) return 'registrations'
-  if (/\b(population|persons?|people|inhabitants?)\b/.test(n)) return 'persons'
-  if (/\b(students?|enrol|enrolment|enrollment)\b/.test(n)) return 'students'
-  if (/\b(revenue|income|expenditure|gdp|gnp|turnover|salary|salaries|wages?|earnings|loans?|deposits?|rupees?|lkr|rs)\b/.test(n)) return 'Rs'
-  if (/\b(tonnes?|tons?|metric tons?|mt)\b/.test(n)) return 'tonnes'
-  if (/\b(hectares?|ha|acres?)\b/.test(n)) return 'ha'
-  return ''
-}
-
-function isAggregateRow(name: string): boolean {
-  const normalized = name.toLowerCase().trim()
-  return normalized === 'total' || normalized === 'all' || normalized === 'sri lanka'
-}
-
 function normalizeMetricName(metric: string): string {
   return metric
     .toLowerCase()
     .replace(/[%()&]/g, ' ')
     .replace(/housekeeping assistance/g, 'housekeeping assistants')
-    .replace(/housekeeping/g, 'housekeeping')
     .replace(/other female/g, 'others')
     .replace(/other male/g, 'others')
-    .replace(/others/g, 'others')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -328,17 +341,10 @@ function getMetricColumnIndices(columns: string[], valueColumn?: string): number
   if (exactMatch !== -1) return [exactMatch]
 
   const normalizedTarget = normalizeMetricName(valueColumn)
-  const normalizedMatches = columns
-    .map((column, index) => ({ column, index, normalized: normalizeMetricName(column) }))
+  return columns
+    .map((column, index) => ({ index, normalized: normalizeMetricName(column) }))
     .filter(({ normalized }) => normalized === normalizedTarget)
     .map(({ index }) => index)
-
-  return normalizedMatches
-}
-
-function getNumericValue(row: unknown[], columnIndices: number[], fallbackIndex: number): number {
-  const resolvedIndices = columnIndices.length > 0 ? columnIndices : [fallbackIndex]
-  return resolvedIndices.reduce((sum, index) => sum + (Number(row[index]) || 0), 0)
 }
 
 function inferTabularLevel(columns: string[]): 'district' | 'province' | 'national' {
@@ -350,7 +356,30 @@ function inferTabularLevel(columns: string[]): 'district' | 'province' | 'nation
   return 'national'
 }
 
-const FALLBACK_DATASET_MANIFEST: DatasetManifestEntry[] = [
+// ---------------------------------------------------------------------------
+// Measures on manifest entries
+// ---------------------------------------------------------------------------
+
+/** Attach a resolved measure (and a matching legacy `unit`) to an entry that lacks one. */
+function withResolvedMeasure(entry: DatasetManifestEntry, sampleValues: number[] = []): DatasetManifestEntry {
+  if (entry.measure) return entry
+  const measure = resolveMeasure(entry.unit, entry.name, sampleValues, { sourceId: entry.source })
+  return { ...entry, measure, unit: legacyUnitFromMeasure(measure) || canonicalUnitLabel(entry.unit) }
+}
+
+/**
+ * LDFLK measures are resolved from titles at catalog time (the tree lists
+ * paths only); once a table is loaded, record the precision it publishes.
+ * Monotonic: a later year with more decimals widens it, never narrows it.
+ */
+function refineSourceDecimals(entry: DatasetManifestEntry | undefined, values: number[]): void {
+  if (!entry?.measure || values.length === 0) return
+  const decimals = inferSourceDecimals(values)
+  if (entry.measure.sourceDecimals !== undefined && entry.measure.sourceDecimals >= decimals) return
+  entry.measure = { ...entry.measure, sourceDecimals: decimals }
+}
+
+const FALLBACK_DATASET_MANIFEST: DatasetManifestEntry[] = ([
   {
     id: 'accommodations-by-district',
     name: 'Accommodations by District',
@@ -425,7 +454,7 @@ const FALLBACK_DATASET_MANIFEST: DatasetManifestEntry[] = [
     hasGeo: true,
     hasTime: true,
   },
-]
+] as DatasetManifestEntry[]).map((entry) => withResolvedMeasure(entry))
 
 let datasetManifestState: DatasetManifestEntry[] = [...FALLBACK_DATASET_MANIFEST]
 let catalogLastSyncedAt: number | null = null
@@ -453,8 +482,17 @@ interface NuuuwanGroup {
   sourceId: string
   category: string
   baseLabel: string
+  /** Original-case title for display (geographic groups). */
+  displayLabel?: string
   level: 'district' | 'province' | 'national'
+  /** Legacy unit label derived from `measure`. */
   unit: string
+  /** Upstream `scale` string of the group's first member, kept for provenance. */
+  rawScale: string
+  measure: MeasureSpec
+  /** Present when a mixed-unit category was split; disambiguates the title. */
+  measureLabel?: string
+  latestObservation: string | null
   years: number[]
   valuesByLocation: Record<string, Record<number, number>>
 }
@@ -462,12 +500,14 @@ interface NuuuwanGroup {
 interface NuuuwanCatalogCache {
   groupsByKey: Record<string, NuuuwanGroup>
   expiresAt: number
+  fetchedAt: string
 }
 
 let nuuuwanCatalogCache: NuuuwanCatalogCache | null = null
+let ldflkFetchedAt: string | null = null
 
 function sortYearsAscending(values: Iterable<number>): number[] {
-  return Array.from(new Set(values)).sort((a, b) => a - b)
+  return Array.from(new Set(Array.from(values))).sort((a, b) => a - b)
 }
 
 /** Normalizes CBSL categories; empty or literal "()" collapse to Uncategorized for grouping. */
@@ -487,6 +527,113 @@ function isUsableSeriesEntityName(name: string): boolean {
 
 const MAX_SEARCH_HINTS = 100
 
+interface AnalysedSeries {
+  sourceId: string
+  category: string
+  subCategory: string
+  rawScale: string
+  measure: MeasureSpec
+  values: Record<number, number>
+  /** True when the source published annual values (not rolled up from months/quarters). */
+  annual: boolean
+  latestObservation: string | null
+}
+
+/**
+ * Parse one nuuuwan series: numbers via `parseNumericCell`, measure from
+ * scale + title + values, then roll sub-annual observations up to one value
+ * per year according to the measure (flows sum over complete years, stocks
+ * take the year's last value, rates/indices the mean of a complete year).
+ */
+function analyseNuuuwanSeries(series: NuuuwanRawSeries): AnalysedSeries | null {
+  const entries = Object.entries(series.cleaned_data ?? {})
+    .map(([key, raw]) => [key, parseNumericCell(raw)] as [string, number | null])
+    .filter((entry): entry is [string, number] => entry[1] !== null)
+  if (entries.length === 0) return null
+
+  const points = entries
+    .map(([key, value]) => [parsePeriodKey(key), value] as [PeriodKey | null, number])
+    .filter((point): point is [PeriodKey, number] => point[0] !== null)
+  const cumulative = isCumulativeWithinYear(points)
+  const sourceId = (series.source_id ?? 'nuuuwan').toLowerCase()
+  const category = sanitizeNuuuwanCategory(series.category)
+  const subCategory = (series.sub_category ?? '').trim()
+  const measure = resolveMeasure(series.scale, subCategory, entries.map(([, v]) => v), { category, sourceId, cumulative })
+  const rolled = rollupToAnnual(entries, measure.annualRollup ?? 'last', {
+    requireYearEnd: requiresYearEnd(measure, subCategory, cumulative),
+  })
+  if (Object.keys(rolled.values).length === 0) return null
+
+  return {
+    sourceId,
+    category,
+    subCategory,
+    rawScale: series.scale ?? '',
+    measure,
+    values: rolled.values,
+    annual: rolled.frequency === 'annual',
+    latestObservation: rolled.latestObservation,
+  }
+}
+
+function latestOf(dates: Array<string | null>): string | null {
+  return dates.filter((d): d is string => Boolean(d)).sort().pop() ?? null
+}
+
+interface GroupDraft {
+  key: string
+  sourceId: string
+  category: string
+  baseLabel: string
+  displayLabel?: string
+  level: 'district' | 'province' | 'national'
+  members: Array<{ name: string; series: AnalysedSeries }>
+  measureLabel?: string
+}
+
+function finalizeGroup(draft: GroupDraft): NuuuwanGroup | null {
+  const valuesByLocation: Record<string, Record<number, number>> = {}
+  // CBSL often publishes one entity at several frequencies ("Total Tourist
+  // Arrivals" annual, monthly and quarterly). Merge them per year, letting
+  // published annual values win over ones rolled up from months/quarters.
+  const ordered = [...draft.members].sort((a, b) => Number(b.series.annual) - Number(a.series.annual))
+  ordered.forEach(({ name, series }) => {
+    const target = valuesByLocation[name] ?? {}
+    Object.entries(series.values).forEach(([year, value]) => {
+      if (target[Number(year)] === undefined) target[Number(year)] = value
+    })
+    valuesByLocation[name] = target
+  })
+  const measure = mergeMeasures(draft.members.map((m) => m.series.measure))
+  if (!measure) return null
+  const years = sortYearsAscending(Object.values(valuesByLocation).flatMap((v) => Object.keys(v).map(Number)))
+  return {
+    key: draft.key,
+    sourceId: draft.sourceId,
+    category: draft.category,
+    baseLabel: draft.baseLabel,
+    ...(draft.displayLabel ? { displayLabel: draft.displayLabel } : {}),
+    level: draft.level,
+    unit: legacyUnitFromMeasure(measure),
+    rawScale: draft.members[0]?.series.rawScale ?? '',
+    measure,
+    ...(draft.measureLabel ? { measureLabel: draft.measureLabel } : {}),
+    latestObservation: latestOf(draft.members.map((m) => m.series.latestObservation)),
+    years,
+    valuesByLocation,
+  }
+}
+
+/** Most common measure signature among members (ties: first seen). */
+function majoritySignature(members: Array<{ series: AnalysedSeries }>): string {
+  const counts = new Map<string, number>()
+  members.forEach(({ series }) => {
+    const sig = measureSignature(series.measure)
+    counts.set(sig, (counts.get(sig) ?? 0) + 1)
+  })
+  return Array.from(counts.entries()).sort((a, b) => b[1] - a[1])[0][0]
+}
+
 async function fetchNuuuwanGroups(options: FetchOptions = {}): Promise<Record<string, NuuuwanGroup>> {
   const forceRefresh = Boolean(options.forceRefresh)
   if (!forceRefresh && nuuuwanCatalogCache && Date.now() < nuuuwanCatalogCache.expiresAt) {
@@ -495,164 +642,98 @@ async function fetchNuuuwanGroups(options: FetchOptions = {}): Promise<Record<st
 
   const cacheKey = 'nuuuwan-all-json'
   const cached = getCached<NuuuwanRawSeries[]>(cacheKey, forceRefresh)
-  const allSeries = cached ?? (await axios.get<NuuuwanRawSeries[]>(NUUUWAN_ALL_URL)).data
-  if (!cached) {
+  const fetched = cached
+    ? null
+    : await getSnapshotOrLive<NuuuwanRawSeries[]>(NUUUWAN_ALL_SNAPSHOT_URL, NUUUWAN_ALL_URL, (d) => Array.isArray(d) && d.length > 0, 'catalog-nuuuwan')
+  const allSeries = cached ?? fetched!.data
+  if (fetched) {
     setCache(cacheKey, allSeries, CATALOG_TTL)
   }
+  const fetchedAt = fetched?.fetchedAt ?? nuuuwanCatalogCache?.fetchedAt ?? new Date().toISOString()
 
-  const grouped = new Map<string, {
-    sourceId: string
-    category: string
-    baseLabel: string
-    level: 'district' | 'province' | 'national'
-    unit: string
-    years: Set<number>
-    valuesByLocation: Map<string, Record<number, number>>
-  }>()
+  const analysed = allSeries
+    .map((series) => analyseNuuuwanSeries(series))
+    .filter((series): series is AnalysedSeries => series !== null)
 
-  // First pass: geographic series (district/province in sub_category)
-  allSeries.forEach((series) => {
-    const subCategory = series.sub_category ?? ''
-    const category = sanitizeNuuuwanCategory(series.category)
-    const resolved = resolveLocationInSubCategory(subCategory)
+  // First pass: geographic series (district/province named in sub_category).
+  const geoDrafts = new Map<string, GroupDraft>()
+  const nationalCandidates: AnalysedSeries[] = []
+  analysed.forEach((series) => {
+    const resolved = resolveLocationInSubCategory(series.subCategory)
     if (!resolved) {
+      nationalCandidates.push(series)
       return
     }
-
-    const rawValues = series.cleaned_data ?? {}
-    const values = Object.entries(rawValues).reduce<Record<number, number>>((acc, [dateKey, value]) => {
-      const year = Number(String(dateKey).slice(0, 4))
-      const numeric = Number(value)
-      if (Number.isFinite(year) && Number.isFinite(numeric)) {
-        acc[year] = numeric
-      }
-      return acc
-    }, {})
-
-    if (Object.keys(values).length === 0) {
-      return
+    const key = [series.sourceId, series.category.trim(), resolved.baseLabel, resolved.level].join('::')
+    const draft = geoDrafts.get(key) ?? {
+      key, sourceId: series.sourceId, category: series.category, baseLabel: resolved.baseLabel, displayLabel: resolved.displayLabel, level: resolved.level, members: [],
     }
-
-    const sourceId = (series.source_id ?? 'nuuuwan').toLowerCase()
-    const groupKey = [sourceId, category.trim(), resolved.baseLabel, resolved.level].join('::')
-
-    if (!grouped.has(groupKey)) {
-      grouped.set(groupKey, {
-        sourceId,
-        category,
-        baseLabel: resolved.baseLabel,
-        level: resolved.level,
-        unit: normalizeUnitLabel(series.scale),
-        years: new Set<number>(),
-        valuesByLocation: new Map<string, Record<number, number>>(),
-      })
-    }
-
-    const group = grouped.get(groupKey)
-    if (!group) return
-
-    Object.keys(values)
-      .map((year) => Number(year))
-      .filter((year) => Number.isFinite(year))
-      .forEach((year) => group.years.add(year))
-
-    group.valuesByLocation.set(resolved.canonicalName, values)
-  })
-
-  // Second pass: national-level series (no geographic location in sub_category)
-  // Group by category — each sub_category becomes a named entity within the group
-  const nationalGrouped = new Map<string, {
-    sourceId: string
-    category: string
-    unit: string
-    years: Set<number>
-    valuesByLocation: Map<string, Record<number, number>>
-  }>()
-
-  allSeries.forEach((series) => {
-    const subCategory = series.sub_category ?? ''
-    const category = sanitizeNuuuwanCategory(series.category)
-
-    // Skip series already handled in geographic pass
-    const resolved = resolveLocationInSubCategory(subCategory)
-    if (resolved) return
-    if (!subCategory.trim()) return
-
-    const rawValues = series.cleaned_data ?? {}
-    const values = Object.entries(rawValues).reduce<Record<number, number>>((acc, [dateKey, value]) => {
-      const year = Number(String(dateKey).slice(0, 4))
-      const numeric = Number(value)
-      if (Number.isFinite(year) && Number.isFinite(numeric)) {
-        acc[year] = numeric
-      }
-      return acc
-    }, {})
-
-    if (Object.keys(values).length === 0) return
-
-    const sourceId = (series.source_id ?? 'nuuuwan').toLowerCase()
-    const nationalKey = [sourceId, category.trim(), 'national'].join('::')
-
-    if (!nationalGrouped.has(nationalKey)) {
-      nationalGrouped.set(nationalKey, {
-        sourceId,
-        category,
-        unit: normalizeUnitLabel(series.scale),
-        years: new Set<number>(),
-        valuesByLocation: new Map<string, Record<number, number>>(),
-      })
-    }
-
-    const group = nationalGrouped.get(nationalKey)
-    if (!group) return
-
-    const entityName = subCategory.trim()
-    if (!isUsableSeriesEntityName(entityName)) return
-
-    Object.keys(values)
-      .map((y) => Number(y))
-      .filter((y) => Number.isFinite(y))
-      .forEach((y) => group.years.add(y))
-
-    group.valuesByLocation.set(entityName, values)
-  })
-
-  // Merge national groups into the main grouped map
-  nationalGrouped.forEach((group, key) => {
-    // Require at least 2 entities for a meaningful group
-    if (group.valuesByLocation.size < 2) return
-
-    grouped.set(key, {
-      ...group,
-      baseLabel: group.category,
-      level: 'national',
-    })
+    draft.members.push({ name: resolved.canonicalName, series })
+    geoDrafts.set(key, draft)
   })
 
   const groupsByKey: Record<string, NuuuwanGroup> = {}
-  grouped.forEach((group, key) => {
-    if (group.valuesByLocation.size < 2) {
+  geoDrafts.forEach((draft) => {
+    // Members whose measure disagrees with the group (and groups that name a
+    // single region, e.g. "… Price Index for Lands - Colombo") are national
+    // series, not a map layer: hand them to the national pass instead of
+    // dropping them.
+    const signature = majoritySignature(draft.members)
+    const agreeing = draft.members.filter((m) => measureSignature(m.series.measure) === signature)
+    draft.members.filter((m) => !agreeing.includes(m)).forEach((m) => nationalCandidates.push(m.series))
+    const regions = new Set(agreeing.map((m) => m.name))
+    if (regions.size < 2) {
+      agreeing.forEach((m) => nationalCandidates.push(m.series))
       return
     }
+    const group = finalizeGroup({ ...draft, members: agreeing })
+    if (group) groupsByKey[group.key] = group
+  })
 
-    groupsByKey[key] = {
-      key,
-      sourceId: group.sourceId,
-      category: group.category,
-      baseLabel: group.baseLabel,
-      level: group.level,
-      unit: group.unit,
-      years: sortYearsAscending(group.years),
-      valuesByLocation: Array.from(group.valuesByLocation.entries()).reduce<Record<string, Record<number, number>>>((acc, [name, values]) => {
-        acc[name] = values
-        return acc
-      }, {}),
-    }
+  // Second pass: national series, one group per (source, category), split by
+  // measure when a CBSL/WB category mixes units (e.g. Tourism mixes arrivals,
+  // US$ earnings and y-o-y %), so every dataset has exactly one unit.
+  const byCategory = new Map<string, AnalysedSeries[]>()
+  nationalCandidates.forEach((series) => {
+    if (!isUsableSeriesEntityName(series.subCategory)) return
+    const key = [series.sourceId, series.category.trim(), 'national'].join('::')
+    const list = byCategory.get(key) ?? []
+    list.push(series)
+    byCategory.set(key, list)
+  })
+
+  byCategory.forEach((seriesList, baseKey) => {
+    const entityNames = new Set(seriesList.map((s) => s.subCategory))
+    // Require at least 2 entities for a meaningful group.
+    if (entityNames.size < 2) return
+    const bySignature = new Map<string, AnalysedSeries[]>()
+    seriesList.forEach((series) => {
+      const sig = measureSignature(series.measure)
+      const list = bySignature.get(sig) ?? []
+      list.push(series)
+      bySignature.set(sig, list)
+    })
+    const split = bySignature.size > 1
+    bySignature.forEach((members, sig) => {
+      const [first] = members
+      const draft: GroupDraft = {
+        key: split ? `${baseKey}::${slugify(sig)}` : baseKey,
+        sourceId: first.sourceId,
+        category: first.category,
+        baseLabel: first.category,
+        level: 'national',
+        members: members.map((series) => ({ name: series.subCategory, series })),
+        ...(split ? { measureLabel: measureShortLabel(first.measure) } : {}),
+      }
+      const group = finalizeGroup(draft)
+      if (group) groupsByKey[group.key] = group
+    })
   })
 
   nuuuwanCatalogCache = {
     groupsByKey,
     expiresAt: Date.now() + CATALOG_TTL,
+    fetchedAt,
   }
 
   return groupsByKey
@@ -667,14 +748,38 @@ function buildLdfDatasetName(path: string): string {
     .trim()
 }
 
+/**
+ * LDFLK renames folders between years ("Occupancy Rates by District" in 2019,
+ * "Occupancy Rate by District" after; case flips such as "SLBFE registration
+ * by …"). Variants of one dataset share a merge key so they become one entry
+ * with `yearPaths`, instead of several entries with a year or two each.
+ */
+const LDFLK_PATH_MERGES: Record<string, string> = {
+  // Same SLTDA table (Number of Rooms by district), renamed after 2019.
+  'datasets/accommodation capacity by district': 'datasets/accommodations by district',
+  // Same SLBFE registrations by district; 2020–2023 split by manpower level
+  // and gender, 2024 by gender only. `Value` is the all-category total.
+  'datasets/slbfe registration by district vs manpower level vs gender': 'datasets/slbfe registration by district',
+}
+
+function ldflkMergeKey(path: string): string {
+  const key = path.toLowerCase().replace(/\s+/g, ' ').trim().replace(/\brates\b/g, 'rate')
+  return LDFLK_PATH_MERGES[key] ?? key
+}
+
 async function fetchLdfCatalog(options: FetchOptions = {}): Promise<DatasetManifestEntry[]> {
   const forceRefresh = Boolean(options.forceRefresh)
   const cacheKey = 'ldflk-tree'
   const cached = getCached<LdfTreeResponse>(cacheKey, forceRefresh)
-  const treeResponse = cached ?? (await axios.get<LdfTreeResponse>(LDFLK_GIT_TREE_URL)).data
-  if (!cached) {
+  const fetched = cached
+    ? null
+    : await getSnapshotOrLive<LdfTreeResponse>(LDFLK_GIT_TREE_SNAPSHOT_URL, LDFLK_GIT_TREE_URL, (d) => Array.isArray(d?.tree) && d.tree.length > 0, 'catalog-ldflk')
+  const treeResponse = cached ?? fetched!.data
+  if (fetched) {
     setCache(cacheKey, treeResponse, CATALOG_TTL)
+    ldflkFetchedAt = fetched.fetchedAt
   }
+  const fetchedAt = ldflkFetchedAt ?? new Date().toISOString()
 
   const pathMatches = treeResponse.tree
     .map((entry) => entry.path)
@@ -688,35 +793,51 @@ async function fetchLdfCatalog(options: FetchOptions = {}): Promise<DatasetManif
     })
     .filter((entry): entry is { year: number; path: string } => entry !== null)
 
-  // Group by path — aggregate split-year datasets into single entries
-  const grouped = new Map<string, number[]>()
-  pathMatches.forEach(({ year, path }) => {
-    const existing = grouped.get(path) ?? []
-    existing.push(year)
-    grouped.set(path, existing)
+  // Group by merge key — aggregate split-year and renamed datasets into single entries.
+  const grouped = new Map<string, Array<{ year: number; path: string }>>()
+  pathMatches.forEach((match) => {
+    const key = ldflkMergeKey(match.path)
+    const existing = grouped.get(key) ?? []
+    existing.push(match)
+    grouped.set(key, existing)
   })
 
-  return Array.from(grouped.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([path, years]) => {
-      const sortedYears = [...years].sort((a, b) => a - b)
+  return Array.from(grouped.values())
+    .map((matches) => {
+      const sorted = [...matches].sort((a, b) => a.year - b.year || a.path.localeCompare(b.path))
+      // The most recent folder name is the canonical path; older names map by year.
+      const path = sorted[sorted.length - 1].path
+      const yearPaths: Record<number, string> = {}
+      sorted.forEach(({ year, path: yearPath }) => {
+        if (yearPath !== path && !sorted.some((m) => m.year === year && m.path === path)) yearPaths[year] = yearPath
+      })
+      return { path, yearPaths, years: sortYearsAscending(sorted.map((m) => m.year)) }
+    })
+    .sort((a, b) => a.path.localeCompare(b.path))
+    .map(({ path, yearPaths, years }) => {
       const datasetName = buildLdfDatasetName(path)
       const level = inferLevelFromPath(path)
       const hasGeo = level === 'district' || level === 'province'
-      const hasTime = sortedYears.length > 1
+      const measure = resolveMeasure('', datasetName, [], { sourceId: 'ldflk' })
+      const unit = legacyUnitFromMeasure(measure)
       return {
         id: `ldflk-${slugify(path)}`,
         name: datasetName,
         description: `${datasetName} from LDFLK.`,
         source: 'ldflk' as const,
-        unit: inferLdflkUnit(datasetName),
+        unit,
+        measure,
         level,
         path,
-        years: sortedYears,
+        ...(Object.keys(yearPaths).length > 0 ? { yearPaths } : {}),
+        years,
         metrics: ['Value'],
         defaultMetric: 'Value',
         hasGeo,
-        hasTime,
+        hasTime: years.length > 1,
+        latestObservation: String(years[years.length - 1]),
+        fetchedAt,
+        ...(unit ? { presentationChanges: [{ field: 'unit' as const, from: 'No source unit', to: unit, reason: 'Inferred from the dataset title; LDFLK tables carry no unit field.' }] } : {}),
         tags: [
           'live-catalog',
           level,
@@ -726,42 +847,51 @@ async function fetchLdfCatalog(options: FetchOptions = {}): Promise<DatasetManif
 }
 
 function formatNuuuwanDatasetName(group: NuuuwanGroup): string {
-  const cat = normalizePresentationText(group.category.replace(/\s+/g, ' ').trim())
-  const baseLabel = normalizePresentationText(toTitleCase(group.baseLabel))
+  const cat = normalizePresentationText(stripGluedFootnotes(group.category).replace(/\s+/g, ' ').trim())
+  const baseLabel = normalizePresentationText(toTitleCase(stripGluedFootnotes(group.displayLabel ?? group.baseLabel)))
+  const measurePart = group.measureLabel ? ` — ${group.measureLabel}` : ''
 
   if (!cat || cat === 'Uncategorized') {
     return group.level === 'national'
-      ? `National indicators (${group.sourceId.toUpperCase()})`
+      ? `National indicators${measurePart} (${group.sourceId.toUpperCase()})`
       : baseLabel
   }
 
   const sameAsBase = baseLabel.toLowerCase() === toTitleCase(cat).toLowerCase()
   if (group.level === 'national' && sameAsBase) {
-    return `${baseLabel} (${group.sourceId.toUpperCase()})`
+    return `${baseLabel}${measurePart} (${group.sourceId.toUpperCase()})`
   }
 
-  return `${baseLabel} (${cat})`
+  return `${baseLabel}${measurePart} (${cat})`
 }
 
-function buildNuuuwanCatalogEntries(groupsByKey: Record<string, NuuuwanGroup>): DatasetManifestEntry[] {
+/** Notes for groups whose regional definition differs from the plain province/district. */
+const NUUUWAN_GROUP_NOTES: Array<[RegExp, string]> = [
+  [/electricity sales/i, 'CEB sales regions: Colombo City and LECO bulk supply are reported separately, so Western Province here excludes them.'],
+]
+
+function buildNuuuwanCatalogEntries(groupsByKey: Record<string, NuuuwanGroup>, fetchedAt: string): DatasetManifestEntry[] {
   return Object.values(groupsByKey)
-    .sort((a, b) => a.category.localeCompare(b.category) || a.baseLabel.localeCompare(b.baseLabel))
+    .sort((a, b) => a.category.localeCompare(b.category) || a.baseLabel.localeCompare(b.baseLabel) || a.key.localeCompare(b.key))
     .map((group) => {
       const entityKeys = Object.keys(group.valuesByLocation)
         .filter(isUsableSeriesEntityName)
         .sort((a, b) => a.localeCompare(b))
       const searchHints = entityKeys.map(normalizePresentationText).slice(0, MAX_SEARCH_HINTS)
-      const inferredUnit = group.unit || inferLdflkUnit(`${group.category} ${group.baseLabel}`)
+      const rawUnit = canonicalUnitLabel(group.rawScale)
+      const note = NUUUWAN_GROUP_NOTES.find(([re]) => re.test(`${group.category} ${group.baseLabel}`))?.[1]
+      const baseDescription = group.category === 'Uncategorized'
+        ? `${group.level} series from nuuuwan (${group.sourceId.toUpperCase()}).`
+        : `${group.category} by ${group.level}.`
 
       return {
         id: `nuuuwan-group-${slugify(group.key)}`,
         name: formatNuuuwanDatasetName(group),
-        description: group.category === 'Uncategorized'
-          ? `${group.level} series from nuuuwan (${group.sourceId.toUpperCase()}).`
-          : `${group.category} by ${group.level}.`,
+        description: note ? `${baseDescription} ${note}` : baseDescription,
         source: 'nuuuwan' as const,
         secondarySource: group.sourceId.toUpperCase(),
-        unit: inferredUnit,
+        unit: group.unit,
+        measure: group.measure,
         level: group.level,
         path: `nuuuwan-group:${encodeURIComponent(group.key)}`,
         years: group.years,
@@ -769,9 +899,11 @@ function buildNuuuwanCatalogEntries(groupsByKey: Record<string, NuuuwanGroup>): 
         defaultMetric: 'Value',
         hasGeo: group.level === 'district' || group.level === 'province',
         hasTime: group.years.length > 1,
+        ...(group.latestObservation ? { latestObservation: group.latestObservation } : {}),
+        fetchedAt,
         searchHints,
-        ...(!group.unit && inferredUnit
-          ? { presentationChanges: [{ field: 'unit' as const, from: 'No source scale', to: inferredUnit, reason: 'Inferred from an explicit rate, ratio, index, or currency cue in the series title.' }] }
+        ...(rawUnit !== group.unit
+          ? { presentationChanges: [{ field: 'unit' as const, from: group.rawScale.trim() || 'No source scale', to: group.unit || 'No unit', reason: 'Resolved the unit and magnitude from the source scale, series title and source conventions.' }] }
           : {}),
         tags: [
           'live-catalog',
@@ -834,17 +966,22 @@ async function fetchLocalCatalog(options: FetchOptions = {}): Promise<DatasetMan
     const { data } = await axios.get<DatasetManifestEntry[]>(LOCAL_MANIFEST_URL)
     if (!Array.isArray(data)) return []
     const entries: DatasetManifestEntry[] = data.map((entry) => {
-      const years = Array.isArray(entry.years) ? entry.years : []
+      const years = Array.isArray(entry.years) ? sortYearsAscending(entry.years) : []
       const rawMetrics = entry.metrics && entry.metrics.length > 0 ? entry.metrics : ['Value']
       const metrics = rawMetrics.map(presentationMetricName)
       const rawUnit = entry.unit ?? ''
-      const unit = normalizeUnitLabel(rawUnit)
-      const rawMetricUnits = entry.metricUnits ?? {}
+      // Curated measures come from the build script; resolve only if absent.
+      const measure = entry.measure ?? resolveMeasure(rawUnit, entry.name, [], { sourceId: 'local' })
+      const unit = legacyUnitFromMeasure(measure) || canonicalUnitLabel(rawUnit)
+      const metricMeasures = Object.fromEntries(
+        Object.entries(entry.metricMeasures ?? {}).map(([metric, spec]) => [presentationMetricName(metric), spec]),
+      ) as Record<string, MeasureSpec>
+      Object.entries(entry.metricUnits ?? {}).forEach(([metric, metricUnit]) => {
+        const key = presentationMetricName(metric)
+        if (!metricMeasures[key]) metricMeasures[key] = resolveMeasure(metricUnit, `${entry.name} ${metric}`, [], { sourceId: 'local' })
+      })
       const metricUnits = Object.fromEntries(
-        Object.entries(rawMetricUnits).map(([metric, metricUnit]) => [
-          presentationMetricName(metric),
-          normalizeUnitLabel(metricUnit),
-        ]),
+        Object.entries(metricMeasures).map(([metric, spec]) => [metric, legacyUnitFromMeasure(spec)]),
       )
       const presentationChanges: DatasetPresentationChange[] = [
         ...(entry.presentationChanges ?? []),
@@ -859,8 +996,12 @@ async function fetchLocalCatalog(options: FetchOptions = {}): Promise<DatasetMan
         metrics,
         defaultMetric: presentationMetricName(entry.defaultMetric ?? rawMetrics[0]),
         unit,
-        ...(Object.keys(metricUnits).length > 0 ? { metricUnits } : {}),
+        measure,
+        ...(Object.keys(metricMeasures).length > 0 ? { metricMeasures, metricUnits } : {}),
         ...(presentationChanges.length > 0 ? { presentationChanges } : {}),
+        ...(entry.latestObservation || years.length > 0
+          ? { latestObservation: entry.latestObservation || String(years[years.length - 1]) }
+          : {}),
         hasGeo: entry.level !== 'national',
         hasTime: entry.hasTime ?? years.length > 1,
       }
@@ -885,21 +1026,27 @@ async function fetchLocalDataset(id: string, options: FetchOptions = {}): Promis
     const yearsSet = new Set<number>()
     const valuesByLocation: Record<string, Record<number, Record<string, number>>> = {}
     for (const [location, byYearRaw] of Object.entries(data.valuesByLocation)) {
-      const byYear: Record<number, Record<string, number>> = {}
+      // Curated files store canonical names; canonicalize anyway so a stale
+      // file can never paint a region under a second spelling.
+      const resolved = data.level === 'district'
+        ? resolveRegion(location, 'district')
+        : data.level === 'province' ? resolveRegion(location, 'province') : normalizePresentationText(location)
+      if (!resolved || isTotalLabel(location)) continue
+      const byYear: Record<number, Record<string, number>> = valuesByLocation[resolved] ?? {}
       for (const [yearKey, metricMap] of Object.entries(byYearRaw ?? {})) {
-        const year = Number(yearKey)
-        if (!Number.isFinite(year) || !metricMap || typeof metricMap !== 'object') continue
-        const cleaned: Record<string, number> = {}
+        const period = parsePeriodKey(yearKey)
+        if (!period || !metricMap || typeof metricMap !== 'object') continue
+        const cleaned: Record<string, number> = { ...(byYear[period.year] ?? {}) }
         for (const [metric, value] of Object.entries(metricMap)) {
-          const num = Number(value)
-          if (Number.isFinite(num)) cleaned[metric] = num
+          const num = parseNumericCell(value)
+          if (num !== null) cleaned[metric] = num
         }
         if (Object.keys(cleaned).length > 0) {
-          byYear[year] = cleaned
-          yearsSet.add(year)
+          byYear[period.year] = cleaned
+          yearsSet.add(period.year)
         }
       }
-      if (Object.keys(byYear).length > 0) valuesByLocation[location] = byYear
+      if (Object.keys(byYear).length > 0) valuesByLocation[resolved] = byYear
     }
 
     const metrics = data.metrics && data.metrics.length > 0 ? data.metrics : ['Value']
@@ -920,10 +1067,15 @@ async function fetchLocalDataset(id: string, options: FetchOptions = {}): Promis
 
 function pickLocalMetric(ds: LocalDataset, requested?: string): string {
   if (requested) {
-    const selected = ds.metrics.find((metric) => presentationMetricName(metric) === requested)
+    const selected = ds.metrics.find((metric) => presentationMetricName(metric) === requested || metric === requested)
     if (selected) return selected
   }
   return ds.metrics[0] ?? 'Value'
+}
+
+function localMetricValue(byYear: Record<number, Record<string, number>> | undefined, year: number, metric: string): number | null {
+  const value = byYear?.[year]?.[metric]
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
 interface NuuuwanTimeseries {
@@ -976,24 +1128,24 @@ async function fetchLegacyNuuuwanTimeseries(category: string, province: string, 
 }
 
 async function fetchLegacyNuuuwanProvinceData(year: number, category: string, options: FetchOptions = {}): Promise<ProvinceData[]> {
-  const dateKey = `${year}-01-01`
-
   const results = await Promise.allSettled(
     LEGACY_NUUUWAN_PROVINCES.map(async (province) => {
       const timeseries = await fetchLegacyNuuuwanTimeseries(category, province, options)
       if (!timeseries) return null
 
-      const value = timeseries.cleaned_data[dateKey]
-      if (value === undefined || value === null) return null
+      const raw = Object.entries(timeseries.cleaned_data ?? {})
+        .find(([key]) => parsePeriodKey(key)?.year === year)?.[1]
+      const value = parseNumericCell(raw)
+      if (value === null) return null
 
       const normalized = normalizeProvince(province)
       return {
         name: normalized,
         province: normalized,
-        value: Number(value),
+        value,
         originalName: province,
         originalProvince: province,
-        originalValue: value,
+        originalValue: raw,
       } as ProvinceData
     }),
   )
@@ -1001,7 +1153,7 @@ async function fetchLegacyNuuuwanProvinceData(year: number, category: string, op
   return results
     .filter((result): result is PromiseFulfilledResult<ProvinceData | null> => result.status === 'fulfilled')
     .map((result) => result.value)
-    .filter((entry): entry is ProvinceData => entry !== null && entry.value > 0)
+    .filter((entry): entry is ProvinceData => entry !== null)
 }
 
 /**
@@ -1010,17 +1162,18 @@ async function fetchLegacyNuuuwanProvinceData(year: number, category: string, op
  */
 function enrichDatasetName(entry: DatasetManifestEntry): DatasetManifestEntry {
   const { displayName, category, unit } = prettifyDatasetName(entry.name)
-  const resolvedUnit = unit ?? entry.unit
+  // A resolved measure already accounts for units embedded in the title.
+  const resolvedUnit = entry.measure ? entry.unit : (unit ?? entry.unit)
   const presentationChanges: DatasetPresentationChange[] = [
     ...(entry.presentationChanges ?? []),
     ...(displayName !== entry.name
       ? [{ field: 'title' as const, from: entry.name, to: displayName, reason: 'Simplified casing, source tags, or an embedded unit for a readable catalog title.' }]
       : []),
-    ...(unit && unit !== entry.unit
+    ...(!entry.measure && unit && unit !== entry.unit
       ? [{ field: 'unit' as const, from: entry.unit, to: unit, reason: 'Moved an explicit unit out of the title so the map and plots format values correctly.' }]
       : []),
   ]
-  if (displayName === entry.name && !category && resolvedUnit === entry.unit && presentationChanges.length === 0) return entry
+  if (displayName === entry.name && !category && resolvedUnit === entry.unit && presentationChanges.length === (entry.presentationChanges ?? []).length) return entry
   const searchHints = Array.from(new Set([...(entry.searchHints ?? []), entry.name]))
   return {
     ...entry,
@@ -1048,7 +1201,7 @@ export async function fetchDatasetCatalog(options: FetchOptions = {}): Promise<D
       fetchLocalCatalog(options),
     ])
 
-    const nuuuwanCatalog = buildNuuuwanCatalogEntries(nuuuwanGroups)
+    const nuuuwanCatalog = buildNuuuwanCatalogEntries(nuuuwanGroups, nuuuwanCatalogCache?.fetchedAt ?? new Date().toISOString())
     // Local (curated) entries first so they surface at the top of the catalog.
     const manifest = [...localCatalog, ...ldflkCatalog, ...nuuuwanCatalog].map(enrichDatasetName)
 
@@ -1077,6 +1230,11 @@ export function getCatalogMeta() {
 
 function findManifestEntry(datasetId: string): DatasetManifestEntry | undefined {
   return datasetManifestState.find((entry) => entry.id === datasetId)
+}
+
+function findManifestEntryByPath(datasetPath: string, year: number): DatasetManifestEntry | undefined {
+  return datasetManifestState.find((entry) => entry.path === datasetPath && entry.years.includes(year))
+    ?? datasetManifestState.find((entry) => entry.path === datasetPath)
 }
 
 function resolveDatasetPath(year: number, datasetPath: string): string {
@@ -1108,16 +1266,114 @@ export function getDefaultMetricForYear(datasetId: string, year: number): string
   return entry.yearDefaultMetric?.[year] ?? entry.defaultMetric
 }
 
-function inferValueColumnIndex(columns: string[], geographicKeyword: 'district' | 'province'): number {
-  const lowerKeyword = geographicKeyword.toLowerCase()
-  const index = columns.findIndex((column) => {
-    const lower = column.toLowerCase()
-    return !lower.includes(lowerKeyword)
-      && (lower.includes('number') || lower.includes('count') || lower.includes('total') || lower.includes('value'))
-  })
+// ---------------------------------------------------------------------------
+// LDFLK tables → region rows
+// ---------------------------------------------------------------------------
 
-  if (index !== -1) return index
-  return columns.length - 1
+/**
+ * Column holding region names: the header says so ("District", "Province"),
+ * or failing that the first column whose labels mostly resolve to regions of
+ * that level ("Region" holding "Western Province", …). A header match still
+ * has to resolve: SLTDA's "Province" column of resort regions ("South
+ * Coast", "Ancient Cities") is not a province column.
+ */
+function findRegionColumn(tabular: TabularData, level: GeoLevel): number {
+  const headerMatches = tabular.columns
+    .map((column, index) => ({ lower: column.toLowerCase(), index }))
+    .filter(({ lower }) => lower.includes(level) && !lower.includes('electoral'))
+    .map(({ index }) => index)
+  const candidates = headerMatches.length > 0 ? headerMatches : tabular.columns.map((_, index) => index)
+  for (const index of candidates) {
+    const labels = tabular.rows
+      .map((row) => row[index])
+      .filter((v): v is string => typeof v === 'string' && v.trim() !== '' && !isTotalLabel(v))
+    if (labels.length === 0) continue
+    const resolved = labels.filter((label) => resolveRegion(label, level) !== null).length
+    if (resolved / labels.length >= 0.6) return index
+  }
+  return -1
+}
+
+const TOTAL_COLUMN_RE = /^(?:grand\s+)?total\b|\btotal$/i
+
+/**
+ * Which numeric columns make up the requested metric. A named metric picks
+ * its column(s). LDFLK's synthetic `Value` resolves to a "Total" column if
+ * the table has one, else its only numeric column, else — for additive
+ * measures — the sum of the published count columns (SLBFE: all manpower ×
+ * gender categories), else the first numeric column. Columns that are zero
+ * in every row are unpublished placeholders and never count.
+ */
+function pickValueColumns(tabular: TabularData, regionColumn: number, requestedMetric: string | undefined, additive: boolean): number[] {
+  const requested = getMetricColumnIndices(tabular.columns, requestedMetric)
+  if (requested.length > 0) return requested
+
+  const rows = tabular.rows
+  const numeric = tabular.columns
+    .map((_, index) => index)
+    .filter((index) => index !== regionColumn)
+    .filter((index) => rows.filter((row) => parseNumericCell(row[index]) !== null).length >= Math.max(1, rows.length * 0.5))
+  const published = numeric.filter((index) => rows.some((row) => {
+    const v = parseNumericCell(row[index])
+    return v !== null && v !== 0
+  }))
+  const total = published.find((index) => TOTAL_COLUMN_RE.test(tabular.columns[index].trim()))
+  if (total !== undefined) return [total]
+  if (published.length <= 1) return published
+  if (additive) {
+    const summable = published.filter((index) => resolveMeasure('', tabular.columns[index]).additive)
+    return summable.length > 0 ? summable : [published[0]]
+  }
+  return [published[0]]
+}
+
+interface RegionRow {
+  region: string
+  raw: string
+  value: number
+  originalValue: unknown
+  sourceValues: number[]
+}
+
+function extractRegionRows(
+  tabular: TabularData,
+  level: GeoLevel,
+  requestedMetric: string | undefined,
+  additive: boolean,
+  diagnosticsKey: string,
+): RegionRow[] {
+  const regionColumn = findRegionColumn(tabular, level)
+  if (regionColumn === -1) return []
+  const valueColumns = pickValueColumns(tabular, regionColumn, requestedMetric, additive)
+  if (valueColumns.length === 0) return []
+
+  const diagnostics = { dropped: [] as string[], totals: [] as string[] }
+  const byRegion = new Map<string, RegionRow>()
+  tabular.rows.forEach((row) => {
+    const label = row[regionColumn]
+    if (typeof label !== 'string' || !label.trim()) return
+    if (isTotalLabel(label)) { diagnostics.totals.push(label); return }
+    const region = resolveRegion(label, level)
+    if (!region) { diagnostics.dropped.push(label); return }
+    const cells = valueColumns.map((index) => parseNumericCell(row[index]))
+    const present = cells.filter((v): v is number => v !== null)
+    if (present.length === 0) return
+    const value = present.reduce((sum, v) => sum + v, 0)
+    const originalValue = valueColumns.length > 1 ? valueColumns.map((index) => row[index]) : row[valueColumns[0]]
+    const existing = byRegion.get(region)
+    if (existing) {
+      // Several rows for one region (police divisions, spelling variants):
+      // counts add up; for rates the first published row stands.
+      if (additive) {
+        existing.value += value
+        existing.sourceValues.push(...present)
+      }
+      return
+    }
+    byRegion.set(region, { region, raw: label, value, originalValue, sourceValues: present })
+  })
+  if (diagnostics.dropped.length || diagnostics.totals.length) parseDiagnostics.set(diagnosticsKey, diagnostics)
+  return Array.from(byRegion.values())
 }
 
 export async function fetchDataset(year: number, datasetPath: string, options: FetchOptions = {}): Promise<TabularData> {
@@ -1128,7 +1384,7 @@ export async function fetchDataset(year: number, datasetPath: string, options: F
     if (!ds) return { columns: ['Location', 'Value'], rows: [] }
     const columns = ['Location', ...ds.metrics.map(presentationMetricName)]
     const rows = Object.entries(ds.valuesByLocation)
-      .map(([location, byYear]) => [location, ...ds.metrics.map((m) => byYear[year]?.[m] ?? null)])
+      .map(([location, byYear]) => [location, ...ds.metrics.map((m) => localMetricValue(byYear, year, m))])
       .filter((row) => row.slice(1).some((v) => v !== null))
     return { columns, rows }
   }
@@ -1182,19 +1438,18 @@ export async function fetchDistrictData(
     const ds = await fetchLocalDataset(getLocalDatasetId(datasetPath), options)
     if (!ds || ds.level !== 'district') return []
     const metric = pickLocalMetric(ds, valueColumn)
-    return Object.entries(ds.valuesByLocation)
-      .map(([name, byYear]) => {
-        const district = normalizeDistrict(name)
-        return {
-          name: district,
-          district,
-          value: Number(byYear[year]?.[metric] ?? 0),
-          originalName: name,
-          originalDistrict: name,
-          originalValue: byYear[year]?.[metric],
-        } as DistrictData
-      })
-      .filter((row) => row.value > 0)
+    return Object.entries(ds.valuesByLocation).flatMap(([name, byYear]) => {
+      const value = localMetricValue(byYear, year, metric)
+      if (value === null) return []
+      return [{
+        name,
+        district: name,
+        value,
+        originalName: name,
+        originalDistrict: name,
+        originalValue: byYear[year]?.[metric],
+      } as DistrictData]
+    })
   }
 
   if (isNuuuwanGroupPath(datasetPath)) {
@@ -1205,16 +1460,18 @@ export async function fetchDistrictData(
       return []
     }
 
-    return Object.entries(group.valuesByLocation)
-      .map(([districtName, values]) => ({
-        name: normalizeDistrict(districtName),
-        district: normalizeDistrict(districtName),
-        value: Number(values[year] ?? 0),
+    return Object.entries(group.valuesByLocation).flatMap(([districtName, values]) => {
+      const value = values[year]
+      if (typeof value !== 'number' || !Number.isFinite(value)) return []
+      return [{
+        name: districtName,
+        district: districtName,
+        value,
         originalName: districtName,
         originalDistrict: districtName,
-        originalValue: values[year],
-      }))
-      .filter((row) => row.value > 0)
+        originalValue: value,
+      }]
+    })
   }
 
   if (isLegacyNuuuwanPath(datasetPath)) {
@@ -1222,32 +1479,19 @@ export async function fetchDistrictData(
   }
 
   const tabular = await fetchDataset(year, datasetPath, options)
-  const districtCol = tabular.columns.findIndex((column) =>
-    column.toLowerCase().includes('district') && !column.toLowerCase().includes('electoral'),
-  )
-  if (districtCol === -1) return []
-
-  const dataset = datasetManifestState.find((entry) => entry.path === datasetPath && entry.years.includes(year))
+  const dataset = findManifestEntryByPath(datasetPath, year)
   const requestedMetric = getRequestedMetric(dataset?.id ?? '', year, valueColumn)
-  const metricColumnIndices = getMetricColumnIndices(tabular.columns, requestedMetric)
-  const valueCol = inferValueColumnIndex(tabular.columns, 'district')
+  const rows = extractRegionRows(tabular, 'district', requestedMetric, dataset?.measure?.additive ?? true, `${datasetPath}@${year}`)
+  refineSourceDecimals(dataset, rows.flatMap((row) => row.sourceValues))
 
-  return tabular.rows
-    .filter((row) => row[districtCol] && !isAggregateRow(String(row[districtCol])) && (metricColumnIndices.length > 0 || row[valueCol] !== undefined))
-    .map((row) => {
-      const district = normalizeDistrict(String(row[districtCol]))
-      return {
-        name: district,
-        district,
-        value: getNumericValue(row, metricColumnIndices, valueCol),
-        originalName: String(row[districtCol]),
-        originalDistrict: String(row[districtCol]),
-        originalValue: metricColumnIndices.length > 1
-          ? metricColumnIndices.map((index) => row[index])
-          : row[valueCol],
-      } as DistrictData
-    })
-    .filter((entry) => entry.value > 0)
+  return rows.map((row) => ({
+    name: row.region,
+    district: row.region,
+    value: row.value,
+    originalName: row.raw,
+    originalDistrict: row.raw,
+    originalValue: row.originalValue,
+  } as DistrictData))
 }
 
 export async function fetchProvinceData(
@@ -1260,21 +1504,20 @@ export async function fetchProvinceData(
     const ds = await fetchLocalDataset(getLocalDatasetId(datasetPath), options)
     if (!ds || ds.level !== 'province') return []
     const metric = pickLocalMetric(ds, valueColumn)
-    return Object.entries(ds.valuesByLocation)
-      .map(([name, byYear]) => {
-        const province = normalizeProvince(name)
-        return {
-          // originalName is what the province choropleth joins on (geojson uses
-          // the canonical "<X> Province" form), so emit the normalized name.
-          name: province,
-          province,
-          value: Number(byYear[year]?.[metric] ?? 0),
-          originalName: province,
-          originalProvince: name,
-          originalValue: byYear[year]?.[metric],
-        } as ProvinceData
-      })
-      .filter((row) => row.value > 0)
+    return Object.entries(ds.valuesByLocation).flatMap(([province, byYear]) => {
+      const value = localMetricValue(byYear, year, metric)
+      if (value === null) return []
+      return [{
+        // originalName is what the province choropleth joins on (geojson uses
+        // the canonical "<X> Province" form), so emit the normalized name.
+        name: province,
+        province,
+        value,
+        originalName: province,
+        originalProvince: province,
+        originalValue: byYear[year]?.[metric],
+      } as ProvinceData]
+    })
   }
 
   if (isNuuuwanGroupPath(datasetPath)) {
@@ -1285,16 +1528,18 @@ export async function fetchProvinceData(
       return []
     }
 
-    return Object.entries(group.valuesByLocation)
-      .map(([provinceName, values]) => ({
-        name: normalizeProvince(provinceName),
-        province: normalizeProvince(provinceName),
-        value: Number(values[year] ?? 0),
+    return Object.entries(group.valuesByLocation).flatMap(([provinceName, values]) => {
+      const value = values[year]
+      if (typeof value !== 'number' || !Number.isFinite(value)) return []
+      return [{
+        name: provinceName,
+        province: provinceName,
+        value,
         originalName: provinceName,
         originalProvince: provinceName,
-        originalValue: values[year],
-      }))
-      .filter((row) => row.value > 0)
+        originalValue: value,
+      }]
+    })
   }
 
   if (isLegacyNuuuwanPath(datasetPath)) {
@@ -1303,30 +1548,19 @@ export async function fetchProvinceData(
   }
 
   const tabular = await fetchDataset(year, datasetPath, options)
-  const provinceCol = tabular.columns.findIndex((column) => column.toLowerCase().includes('province'))
-  if (provinceCol === -1) return []
-
-  const dataset = datasetManifestState.find((entry) => entry.path === datasetPath && entry.years.includes(year))
+  const dataset = findManifestEntryByPath(datasetPath, year)
   const requestedMetric = getRequestedMetric(dataset?.id ?? '', year, valueColumn)
-  const metricColumnIndices = getMetricColumnIndices(tabular.columns, requestedMetric)
-  const valueCol = inferValueColumnIndex(tabular.columns, 'province')
+  const rows = extractRegionRows(tabular, 'province', requestedMetric, dataset?.measure?.additive ?? true, `${datasetPath}@${year}`)
+  refineSourceDecimals(dataset, rows.flatMap((row) => row.sourceValues))
 
-  return tabular.rows
-    .filter((row) => row[provinceCol] && !isAggregateRow(String(row[provinceCol])) && (metricColumnIndices.length > 0 || row[valueCol] !== undefined))
-    .map((row) => {
-      const province = normalizeProvince(String(row[provinceCol]))
-      return {
-        name: province,
-        province,
-        value: getNumericValue(row, metricColumnIndices, valueCol),
-        originalName: String(row[provinceCol]),
-        originalProvince: String(row[provinceCol]),
-        originalValue: metricColumnIndices.length > 1
-          ? metricColumnIndices.map((index) => row[index])
-          : row[valueCol],
-      } as ProvinceData
-    })
-    .filter((entry) => entry.value > 0)
+  return rows.map((row) => ({
+    name: row.region,
+    province: row.region,
+    value: row.value,
+    originalName: row.raw,
+    originalProvince: row.raw,
+    originalValue: row.originalValue,
+  } as ProvinceData))
 }
 
 export interface DatasetSeriesPoint {
@@ -1348,12 +1582,14 @@ export async function fetchDatasetSeries(
     const ds = await fetchLocalDataset(getLocalDatasetId(dataset.path), options)
     if (!ds) return []
     const m = pickLocalMetric(ds, metric)
-    return Object.entries(ds.valuesByLocation).map(([name, byYear]) => ({
-      name: normalizePresentationText(name),
-      values: Object.fromEntries(
-        Object.entries(byYear).map(([y, metricMap]) => [Number(y), Number(metricMap[m] ?? 0)]),
-      ),
-    }))
+    return Object.entries(ds.valuesByLocation).flatMap(([name, byYear]) => {
+      const values: Record<number, number> = {}
+      Object.keys(byYear).map(Number).forEach((year) => {
+        const value = localMetricValue(byYear, year, m)
+        if (value !== null) values[year] = value
+      })
+      return Object.keys(values).length > 0 ? [{ name: normalizePresentationText(name), values }] : []
+    })
   }
 
   if (isNuuuwanGroupPath(dataset.path)) {
@@ -1389,12 +1625,12 @@ export async function fetchDatasetSeries(
       const safeValueIndex = numericColumnIndex !== -1 ? numericColumnIndex : Math.max(1, tabular.columns.length - 1)
 
       const rows = tabular.rows
-        .filter((row) => row[safeLabelIndex] !== undefined)
+        .filter((row) => row[safeLabelIndex] !== undefined && row[safeLabelIndex] !== null)
         .map((row) => ({
           name: String(row[safeLabelIndex]),
-          value: Number(row[safeValueIndex]) || 0,
+          value: parseNumericCell(row[safeValueIndex]),
         }))
-        .filter((row) => row.name && !isAggregateRow(row.name))
+        .filter((row): row is { name: string; value: number } => Boolean(row.name.trim()) && row.value !== null && !isTotalLabel(row.name))
 
       return { year, rows }
     },

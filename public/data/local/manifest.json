@@ -2,9 +2,8 @@
   {
     "id": "population-by-district-census",
     "name": "Population by District (Census)",
-    "description": "Total population by district across census years 1871–2012.",
+    "description": "Total population by district across census years 1871–2012, in the district boundaries of each census. The former Chilaw district (1891–1953) is counted in Puttalam, which absorbed it; Gampaha (1981+), Mullaitivu, Kilinochchi, Ampara, Polonnaruwa and Moneragala appear from the census after they were created. 2001 figures for northern and eastern districts are DCS estimates, and 2012 figures are the preliminary census count. Published in thousands to two decimals (to the nearest 10 persons).",
     "secondarySource": "Dept. of Census & Statistics",
-    "unit": "persons",
     "level": "district",
     "metrics": [
       "Value"
@@ -18,6 +17,15 @@
       "district"
     ],
     "source": "local",
+    "unit": "persons",
+    "measure": {
+      "kind": "count",
+      "unit": "persons",
+      "scale": 1,
+      "additive": true,
+      "annualRollup": "last",
+      "sourceDecimals": 0
+    },
     "path": "local:population-by-district-census",
     "years": [
       1871,
@@ -37,14 +45,15 @@
     ],
     "defaultMetric": "Value",
     "hasGeo": true,
-    "hasTime": true
+    "hasTime": true,
+    "latestObservation": "2012",
+    "fetchedAt": "2026-11-25T04:41:17.207Z"
   },
   {
     "id": "literacy-rate-by-district",
     "name": "Literacy Rate by District",
-    "description": "Adult (age 15 and above) literacy rate by district, 2012.",
+    "description": "Adult (age 15 and above) literacy rate by district, Census 2012. The source carries computed 8-decimal ratios; shown to 1 decimal.",
     "secondarySource": "Dept. of Census & Statistics",
-    "unit": "%",
     "level": "district",
     "metrics": [
       "Value"
@@ -58,20 +67,30 @@
       "district"
     ],
     "source": "local",
+    "unit": "%",
+    "measure": {
+      "kind": "percent",
+      "unit": "%",
+      "scale": 1,
+      "additive": false,
+      "annualRollup": "mean",
+      "sourceDecimals": 1
+    },
     "path": "local:literacy-rate-by-district",
     "years": [
       2012
     ],
     "defaultMetric": "Value",
     "hasGeo": true,
-    "hasTime": false
+    "hasTime": false,
+    "latestObservation": "2012",
+    "fetchedAt": "2026-11-25T04:41:17.207Z"
   },
   {
     "id": "province-gdp-by-sector",
     "name": "Provincial GDP by Sector",
-    "description": "Provincial gross domestic product by industrial origin (Rs. Mn), 2006–2011.",
+    "description": "Provincial gross domestic product by industrial origin at current prices (Rs. Mn), 2006–2011. Total is the sum of the three sectors. Southern Province 2006 is withheld: the source repeats Central Province's 2006 row for it.",
     "secondarySource": "Dept. of Census & Statistics",
-    "unit": "Rs. Mn",
     "level": "province",
     "metrics": [
       "Total",
@@ -88,6 +107,16 @@
       "province"
     ],
     "source": "local",
+    "unit": "Rs. Mn",
+    "measure": {
+      "kind": "currency",
+      "unit": "",
+      "currency": "Rs",
+      "scale": 1000000,
+      "additive": true,
+      "annualRollup": "sum",
+      "sourceDecimals": 0
+    },
     "path": "local:province-gdp-by-sector",
     "years": [
       2006,
@@ -99,17 +128,40 @@
     ],
     "defaultMetric": "Total",
     "hasGeo": true,
-    "hasTime": true
+    "hasTime": true,
+    "latestObservation": "2011",
+    "fetchedAt": "2026-11-25T04:41:17.207Z"
   },
   {
     "id": "crime-by-district",
     "name": "Crime by District",
-    "description": "Reported grave crimes by category and district, 2010–2012.",
+    "description": "Reported grave crimes by category and district, 2010–2012. Source columns are police-division groups, mapped to their district.",
     "secondarySource": "Sri Lanka Police via Dept. of Census & Statistics",
-    "unit": "incidents",
     "level": "district",
     "metrics": [
-      "Total"
+      "Total",
+      "Abduction / Kidnapping",
+      "Arson",
+      "Attempted Homicide",
+      "Cheating/Misappropriation C.B. Trust over Rs.100,000/=",
+      "Counterfeiting Currency",
+      "Cruelty to Children & sexual exploitation of children",
+      "Extortion",
+      "Grevious Hurt",
+      "H.B. & Theft",
+      "Homicide/Abet. To commit suicide",
+      "Hurt by Knife etc.",
+      "Mischief over Rs.5000/=",
+      "Offences against State",
+      "Offences under the Offensive weapons Act.",
+      "Offences under the Poisons, Opium & Dangerous Drugs Ord. Quantity as indicated in Circular NO. 1540/2000",
+      "Possession of Automatic or Repeater Shot Guns",
+      "Procuration / Trafficking",
+      "Rape / Incest",
+      "Riot",
+      "Robbery",
+      "Theft of Property including praedial produce over Rs. 5000/ & cycle cattle theft irrrespective of their value",
+      "Unnatural Offence/Grve Sexual Abuse"
     ],
     "citation": "Sri Lanka Police (via data.gov.lk)",
     "citationUrl": "https://data.gov.lk/dataset/crime-data-2010-2012",
@@ -120,6 +172,15 @@
       "district"
     ],
     "source": "local",
+    "unit": "incidents",
+    "measure": {
+      "kind": "count",
+      "unit": "incidents",
+      "scale": 1,
+      "additive": true,
+      "annualRollup": "sum",
+      "sourceDecimals": 0
+    },
     "path": "local:crime-by-district",
     "years": [
       2010,
@@ -128,14 +189,15 @@
     ],
     "defaultMetric": "Total",
     "hasGeo": true,
-    "hasTime": true
+    "hasTime": true,
+    "latestObservation": "2012",
+    "fetchedAt": "2026-11-25T04:41:17.207Z"
   },
   {
     "id": "road-accidents-by-district",
     "name": "Road Accident Casualties by District",
-    "description": "Road-accident casualties by severity and district, 2010–2012.",
+    "description": "Road-accident casualties by severity and district, 2011–2012 (data.gov.lk publishes no 2010 file).",
     "secondarySource": "Sri Lanka Police via Dept. of Census & Statistics",
-    "unit": "casualties",
     "level": "district",
     "metrics": [
       "Total",
@@ -153,6 +215,15 @@
       "district"
     ],
     "source": "local",
+    "unit": "casualties",
+    "measure": {
+      "kind": "count",
+      "unit": "casualties",
+      "scale": 1,
+      "additive": true,
+      "annualRollup": "sum",
+      "sourceDecimals": 0
+    },
     "path": "local:road-accidents-by-district",
     "years": [
       2011,
@@ -160,14 +231,15 @@
     ],
     "defaultMetric": "Total",
     "hasGeo": true,
-    "hasTime": true
+    "hasTime": true,
+    "latestObservation": "2012",
+    "fetchedAt": "2026-11-25T04:41:17.207Z"
   },
   {
     "id": "unemployment-by-district",
     "name": "Unemployment Rate by District",
-    "description": "Unemployment rate (%) by district, 2009–2014.",
+    "description": "Unemployment rate (%) by district, 2009–2014. The Labour Force Survey covered Northern Province districts from 2011.",
     "secondarySource": "Dept. of Census & Statistics — Labour Force Survey",
-    "unit": "%",
     "level": "district",
     "metrics": [
       "Value"
@@ -181,6 +253,15 @@
       "district"
     ],
     "source": "local",
+    "unit": "%",
+    "measure": {
+      "kind": "percent",
+      "unit": "%",
+      "scale": 1,
+      "additive": false,
+      "annualRollup": "mean",
+      "sourceDecimals": 1
+    },
     "path": "local:unemployment-by-district",
     "years": [
       2009,
@@ -192,18 +273,15 @@
     ],
     "defaultMetric": "Value",
     "hasGeo": true,
-    "hasTime": true
+    "hasTime": true,
+    "latestObservation": "2014",
+    "fetchedAt": "2026-11-25T04:41:17.207Z"
   },
   {
     "id": "labour-force-participation-by-district",
     "name": "Labour Force Participation by District",
-    "description": "Labour-force participation rate (%) and participant count by district, 2010–2014.",
+    "description": "Labour-force participation rate (%) and participant count by district, 2010–2014. Northern Province districts are covered from 2011.",
     "secondarySource": "Dept. of Census & Statistics — Labour Force Survey",
-    "unit": "%",
-    "metricUnits": {
-      "Rate": "%",
-      "Participants": "persons"
-    },
     "level": "district",
     "metrics": [
       "Rate",
@@ -218,6 +296,37 @@
       "district"
     ],
     "source": "local",
+    "unit": "%",
+    "measure": {
+      "kind": "percent",
+      "unit": "%",
+      "scale": 1,
+      "additive": false,
+      "annualRollup": "mean",
+      "sourceDecimals": 1
+    },
+    "metricMeasures": {
+      "Rate": {
+        "kind": "percent",
+        "unit": "%",
+        "scale": 1,
+        "additive": false,
+        "annualRollup": "mean",
+        "sourceDecimals": 1
+      },
+      "Participants": {
+        "kind": "count",
+        "unit": "persons",
+        "scale": 1,
+        "additive": true,
+        "annualRollup": "last",
+        "sourceDecimals": 0
+      }
+    },
+    "metricUnits": {
+      "Rate": "%",
+      "Participants": "persons"
+    },
     "path": "local:labour-force-participation-by-district",
     "years": [
       2010,
@@ -228,17 +337,15 @@
     ],
     "defaultMetric": "Rate",
     "hasGeo": true,
-    "hasTime": true
+    "hasTime": true,
+    "latestObservation": "2014",
+    "fetchedAt": "2026-11-25T04:41:17.207Z"
   },
   {
     "id": "household-expenditure-by-district",
     "name": "Household Expenditure by District",
-    "description": "Average monthly household expenditure (Rs.) by district, 2013 — total, food & drink, non-food, and food ratio (%).",
+    "description": "Average monthly household expenditure (Rs.) by district from HIES 2012/13 (published as 2013) — total, food & drink, non-food, and food ratio (%). Averages: not summable across districts.",
     "secondarySource": "Dept. of Census & Statistics — HIES",
-    "unit": "Rs./month",
-    "metricUnits": {
-      "Food ratio": "%"
-    },
     "level": "district",
     "metrics": [
       "Total",
@@ -255,20 +362,74 @@
       "district"
     ],
     "source": "local",
+    "unit": "Rs./month",
+    "measure": {
+      "kind": "currency",
+      "unit": "/month",
+      "currency": "Rs",
+      "scale": 1,
+      "additive": false,
+      "annualRollup": "mean",
+      "sourceDecimals": 0
+    },
+    "metricMeasures": {
+      "Total": {
+        "kind": "currency",
+        "unit": "/month",
+        "currency": "Rs",
+        "scale": 1,
+        "additive": false,
+        "annualRollup": "mean",
+        "sourceDecimals": 0
+      },
+      "Food and Drink": {
+        "kind": "currency",
+        "unit": "/month",
+        "currency": "Rs",
+        "scale": 1,
+        "additive": false,
+        "annualRollup": "mean",
+        "sourceDecimals": 0
+      },
+      "Non-food": {
+        "kind": "currency",
+        "unit": "/month",
+        "currency": "Rs",
+        "scale": 1,
+        "additive": false,
+        "annualRollup": "mean",
+        "sourceDecimals": 0
+      },
+      "Food ratio": {
+        "kind": "percent",
+        "unit": "%",
+        "scale": 1,
+        "additive": false,
+        "annualRollup": "mean",
+        "sourceDecimals": 1
+      }
+    },
+    "metricUnits": {
+      "Total": "Rs./month",
+      "Food and Drink": "Rs./month",
+      "Non-food": "Rs./month",
+      "Food ratio": "%"
+    },
     "path": "local:household-expenditure-by-district",
     "years": [
       2013
     ],
     "defaultMetric": "Total",
     "hasGeo": true,
-    "hasTime": false
+    "hasTime": false,
+    "latestObservation": "2013",
+    "fetchedAt": "2026-11-25T04:41:17.207Z"
   },
   {
     "id": "poverty-by-district",
     "name": "Poverty Indicators by District",
-    "description": "District poverty headcount index, poor-household share, and poverty gap across HIES rounds 2012/13, 2016, 2019.",
+    "description": "District poverty headcount index, poor-household share, and poverty gap index (all % at the official poverty line) for HIES rounds 2012/13 (shown as 2012), 2016 and 2019.",
     "secondarySource": "Central Bank of Sri Lanka — ESS 2025",
-    "unit": "%",
     "level": "district",
     "metrics": [
       "Head Count Index",
@@ -284,14 +445,169 @@
       "district"
     ],
     "source": "local",
+    "unit": "%",
+    "measure": {
+      "kind": "percent",
+      "unit": "%",
+      "scale": 1,
+      "additive": false,
+      "annualRollup": "mean",
+      "sourceDecimals": 1
+    },
+    "metricMeasures": {
+      "Head Count Index": {
+        "kind": "percent",
+        "unit": "%",
+        "scale": 1,
+        "additive": false,
+        "annualRollup": "mean",
+        "sourceDecimals": 1
+      },
+      "Poor Household %": {
+        "kind": "percent",
+        "unit": "%",
+        "scale": 1,
+        "additive": false,
+        "annualRollup": "mean",
+        "sourceDecimals": 1
+      },
+      "Poverty Gap": {
+        "kind": "percent",
+        "unit": "%",
+        "scale": 1,
+        "additive": false,
+        "annualRollup": "mean",
+        "sourceDecimals": 1
+      }
+    },
+    "metricUnits": {
+      "Head Count Index": "%",
+      "Poor Household %": "%",
+      "Poverty Gap": "%"
+    },
     "path": "local:poverty-by-district",
     "years": [
-      2013,
+      2012,
       2016,
       2019
     ],
     "defaultMetric": "Head Count Index",
     "hasGeo": true,
-    "hasTime": true
+    "hasTime": true,
+    "latestObservation": "2019",
+    "fetchedAt": "2026-11-25T04:41:17.207Z"
+  },
+  {
+    "id": "population-by-district-census-2024",
+    "name": "Population by District (Census 1981–2024)",
+    "description": "Enumerated population by district from the Census of Population and Housing 2024 final report, with the 1981, 2001 and 2012 counts DCS republishes alongside it. The 2001 census was not taken in the Northern and Eastern provinces (except Ampara); those districts have no 2001 value.",
+    "secondarySource": "Dept. of Census & Statistics — Census 2024",
+    "level": "district",
+    "metrics": [
+      "Value"
+    ],
+    "citation": "Department of Census and Statistics, Census of Population and Housing 2024 — Final Report, Table 3.3 (structured by nuuuwan/lk_census_2024)",
+    "citationUrl": "https://github.com/nuuuwan/lk_census_2024/tree/19d83f177252f9b256b125e30130b5bb5f733480/data/final-report-tables/chapter-3/3.3-Population-and-Average-Annual-Growth-Rate-by-District-Census-Years-1981-2024",
+    "tags": [
+      "local",
+      "census",
+      "population",
+      "district",
+      "2024"
+    ],
+    "source": "local",
+    "unit": "persons",
+    "measure": {
+      "kind": "count",
+      "unit": "persons",
+      "scale": 1,
+      "additive": true,
+      "annualRollup": "last",
+      "sourceDecimals": 0
+    },
+    "path": "local:population-by-district-census-2024",
+    "years": [
+      1981,
+      2001,
+      2012,
+      2024
+    ],
+    "defaultMetric": "Value",
+    "hasGeo": true,
+    "hasTime": true,
+    "latestObservation": "2024",
+    "fetchedAt": "2026-11-25T04:41:17.207Z"
+  },
+  {
+    "id": "population-change-by-district-2012-2024",
+    "name": "Population Change by District, 2012–2024",
+    "description": "Change in enumerated population between the 2012 and 2024 censuses: absolute change (persons), percentage change (computed from the two counts) and the average annual growth rate DCS publishes (%).",
+    "secondarySource": "Dept. of Census & Statistics — Census 2024",
+    "level": "district",
+    "metrics": [
+      "Change",
+      "Change %",
+      "Average annual growth rate"
+    ],
+    "citation": "Department of Census and Statistics, Census of Population and Housing 2024 — Final Report, Table 3.3 (structured by nuuuwan/lk_census_2024)",
+    "citationUrl": "https://github.com/nuuuwan/lk_census_2024/tree/19d83f177252f9b256b125e30130b5bb5f733480/data/final-report-tables/chapter-3/3.3-Population-and-Average-Annual-Growth-Rate-by-District-Census-Years-1981-2024",
+    "tags": [
+      "local",
+      "census",
+      "population",
+      "district",
+      "2024",
+      "change"
+    ],
+    "source": "local",
+    "unit": "persons",
+    "measure": {
+      "kind": "count",
+      "unit": "persons",
+      "scale": 1,
+      "additive": true,
+      "annualRollup": "sum",
+      "sourceDecimals": 0
+    },
+    "metricMeasures": {
+      "Change": {
+        "kind": "count",
+        "unit": "persons",
+        "scale": 1,
+        "additive": true,
+        "annualRollup": "sum",
+        "sourceDecimals": 0
+      },
+      "Change %": {
+        "kind": "percent",
+        "unit": "%",
+        "scale": 1,
+        "additive": false,
+        "annualRollup": "last",
+        "sourceDecimals": 2
+      },
+      "Average annual growth rate": {
+        "kind": "percent",
+        "unit": "%",
+        "scale": 1,
+        "additive": false,
+        "annualRollup": "last",
+        "sourceDecimals": 1
+      }
+    },
+    "metricUnits": {
+      "Change": "persons",
+      "Change %": "%",
+      "Average annual growth rate": "%"
+    },
+    "path": "local:population-change-by-district-2012-2024",
+    "years": [
+      2024
+    ],
+    "defaultMetric": "Change",
+    "hasGeo": true,
+    "hasTime": false,
+    "latestObservation": "2024",
+    "fetchedAt": "2026-11-25T04:41:17.207Z"
   }
 ]

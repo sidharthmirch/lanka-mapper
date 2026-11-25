@@ -19,7 +19,7 @@ import {
 import { type AccentTone, DEFAULT_ACCENT_ID, DEFAULT_GRADIENT_ID, getGradientColors } from '@/lib/uiThemePresets'
 import { buildMapDataInterpolated, PROVINCE_TO_DISTRICTS } from '@/lib/mapInterpolation'
 import { orderSeriesByMagnitude } from '@/lib/seriesOrder'
-import { canonicalProvinceName, provinceOfDistrict } from '@/lib/regions'
+import { canonicalProvinceName, provinceOfDistrict } from '@/lib/regionNames'
 
 interface LoadDatasetOptions {
   forceRefresh?: boolean

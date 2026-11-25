@@ -30,7 +30,26 @@ function getJson(url) {
   })
 }
 
-const json = await getJson(API)
+/**
+ * NADA writes "0" when a study has no reference year (e.g. study 336,
+ * "Labour Force Survey-2006", has year_start = year_end = "0"). A year is
+ * kept only if it is a real 4-digit year; otherwise it falls back to a
+ * single year stated in the title, else null.
+ */
+function studyYears(s) {
+  const valid = (v) => (/^\d{4}$/.test(String(v ?? '').trim()) && Number(v) >= 1800 ? String(Number(v)) : null)
+  let start = valid(s.year_start)
+  let end = valid(s.year_end)
+  if (!start && !end) {
+    const inTitle = [...String(s.title ?? '').matchAll(/\b(1[89]\d{2}|20\d{2})\b/g)].map((m) => m[1])
+    if (new Set(inTitle).size === 1) start = end = inTitle[0]
+  }
+  return { year_start: start ?? end, year_end: end ?? start }
+}
+
+// --from-snapshot: re-normalize the committed snapshot without a network call.
+const fromSnapshot = process.argv.includes('--from-snapshot')
+const json = fromSnapshot ? { rows: JSON.parse(fs.readFileSync(outPath, 'utf8')).studies } : await getJson(API)
 const rows = json?.result?.rows ?? json?.rows ?? []
 if (!Array.isArray(rows) || rows.length === 0) throw new Error('NADA catalog returned no studies')
 
@@ -40,8 +59,7 @@ const studies = rows.map((s) => ({
   idno: s.idno ?? '',
   title: (s.title ?? '').trim(),
   authoring_entity: (s.authoring_entity ?? '').trim() || null,
-  year_start: s.year_start ?? null,
-  year_end: s.year_end ?? null,
+  ...studyYears(s),
   type: s.type ?? 'survey',
   url: s.url || `https://nada.statistics.gov.lk/index.php/catalog/${s.id}`,
   total_downloads: Number(s.total_downloads) || 0,
@@ -49,7 +67,8 @@ const studies = rows.map((s) => ({
 
 const out = {
   source: 'DCS National Data Archive (nada.statistics.gov.lk)',
-  fetchedAt: new Date().toISOString(),
+  // Re-normalizing a snapshot does not make its contents any fresher.
+  fetchedAt: fromSnapshot ? JSON.parse(fs.readFileSync(outPath, 'utf8')).fetchedAt : new Date().toISOString(),
   total: studies.length,
   studies,
 }

@@ -2725,8 +2725,8 @@
       "idno": "LKA-DCS-LFS-2006-V01",
       "title": "Labour Force Survey-2006",
       "authoring_entity": "Department of Census and Statistics",
-      "year_start": "0",
-      "year_end": "0",
+      "year_start": "2006",
+      "year_end": "2006",
       "type": "survey",
       "url": "https://nada.statistics.gov.lk/index.php/catalog/336",
       "total_downloads": 10227

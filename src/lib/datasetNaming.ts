@@ -51,9 +51,22 @@ function recase(word: string, index: number): string {
   return word
 }
 
-/** Normalize whitespace, drop the source tag, fix shouty casing. */
+/**
+ * ADB Key Indicators headings carry footnote letters glued to the last
+ * capitalised word ("BALANCE OF PAYMENTSw", "LABOR FORCEb"). A plural "s"
+ * is kept ("ATMs").
+ */
+const GLUED_FOOTNOTE = /\b([A-Z]{3,})[a-rt-z]\b/g
+
+export function stripGluedFootnotes(raw: string): string {
+  return (raw ?? '').replace(GLUED_FOOTNOTE, '$1')
+}
+
+/** Normalize whitespace, drop the source tag and glued footnote letters, fix shouty casing. */
 export function cleanDatasetName(raw: string): string {
-  const stripped = normalizePresentationText((raw ?? '').replace(/\s+/g, ' ').trim().replace(SOURCE_TAG, '').trim())
+  const stripped = normalizePresentationText(
+    stripGluedFootnotes(raw ?? '').replace(/\s+/g, ' ').trim().replace(SOURCE_TAG, '').trim(),
+  )
   if (!stripped) return raw ?? ''
   const recased = stripped.split(' ').map(recase).join(' ')
   return recased.charAt(0).toUpperCase() + recased.slice(1)
@@ -85,10 +98,19 @@ export function prettifyDatasetName(raw: string): PrettyName {
   }
 
   // Cluster: "...Revenue Collection OF Provincial Councils <X>" → Provincial Council Revenue / "<X>"
-  const pcr = name.match(/revenue collection of provincial councils\s+(.+)$/i)
+  // (the trailing "(<CBSL category>)" repeats the parent and is dropped).
+  const pcr = name.match(/revenue collection of provincial councils[\s\-–]+(.+?)(?:\s+\((?:revenue and expenditure of provincial councils)[^)]*\))?$/i)
   if (pcr) return {
     displayName: cleanDatasetName(pcr[1]),
     category: 'Provincial Council Revenue',
+    ...(embeddedUnit ? { unit: 'US$ Mn' } : {}),
+  }
+
+  // Cluster: "Revenue and Expenditure of Provincial Councils-Expenditure-<X> (…)" → Provincial Council Finance / "Expenditure - <X>"
+  const pcf = name.match(/^revenue and expenditure of provincial councils[\s\-–]+(.+?)(?:\s+\((?:revenue and expenditure of provincial councils)[^)]*\))?$/i)
+  if (pcf) return {
+    displayName: cleanDatasetName(pcf[1].replace(/\s*-\s*/g, ' - ')),
+    category: 'Provincial Council Finance',
     ...(embeddedUnit ? { unit: 'US$ Mn' } : {}),
   }
 

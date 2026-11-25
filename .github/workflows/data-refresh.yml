@@ -1,0 +1,121 @@
+name: Data refresh
+
+# Scheduled data pipelines (scripts/pipeline/README.md):
+#   CEB generation mix         every 3 h (CEB posts each day's curve with a lag; commits only when it changes)
+#   Catalog snapshots          daily (LDFLK git tree, nuuuwan all.json)
+# Every run validates its output, commits only on change, updates
+# public/data/pipeline-status.json (a failed job records 'failed' and keeps
+# the last good data), then deploys Pages by calling nextjs.yml. Pushes made
+# with GITHUB_TOKEN don't trigger `on: push` workflows, so the deploy is
+# called explicitly with the commit that was just pushed.
+#
+# Repository variables (Settings > Secrets and variables > Actions > Variables), all optional:
+#   SKIP_PIPELINE_JOBS   "ceb" when a VPS or Mac cron owns the CEB refresh
+#   DATA_REFRESH_RUNNER  a self-hosted runner label to run the refresh job on
+#                        (read the security note in scripts/pipeline/README.md first)
+
+on:
+  schedule:
+    - cron: '23 1 * * *' # 06:53 Sri Lanka: catalogs + CEB
+    - cron: '23 */3 * * *' # CEB only
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: Pipeline jobs to run
+        type: choice
+        options: [all, ceb, catalogs]
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ${{ vars.DATA_REFRESH_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      result: ${{ steps.refresh.outputs.result }}
+      changed: ${{ steps.refresh.outputs.changed }}
+      sha: ${{ steps.refresh.outputs.sha }}
+      failed: ${{ steps.refresh.outputs.failed }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false # the pipeline scripts use Node built-ins only
+      - name: Run pipelines, validate, commit and push on change
+        id: refresh
+        # A failed job is recorded in pipeline-status.json and still committed;
+        # the alert job below turns the run red.
+        continue-on-error: true
+        env:
+          JOBS: ${{ inputs.jobs || (github.event.schedule == '23 1 * * *' && 'all') || 'ceb' }}
+          LANKA_MAPPER_SKIP: ${{ vars.SKIP_PIPELINE_JOBS }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: bash scripts/pipeline/refresh.sh "$JOBS"
+      - name: Summary
+        if: always()
+        run: node scripts/pipeline/status.mjs markdown >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: refresh
+    if: needs.refresh.outputs.changed == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/nextjs.yml
+    with:
+      ref: ${{ needs.refresh.outputs.sha }}
+
+  upstream-check:
+    # Daily: do the upstream catalogs still parse with the app's own rules
+    # (region names resolve, values numeric)? Independent of refresh/deploy so
+    # an upstream format change turns the run red without blocking a deploy.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '23 1 * * *' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Validate curated datasets and upstream catalogs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npm run validate:upstream
+
+  alert:
+    # Red run (and GitHub's failure email) on a new failure or a script error,
+    # then at most once a day while a job keeps failing, rather than every 3 h.
+    needs: refresh
+    if: >-
+      ${{ !cancelled() && (
+      (needs.refresh.outputs.result != 'ok' && needs.refresh.outputs.result != 'failed')
+      || (needs.refresh.outputs.result == 'failed' && (needs.refresh.outputs.changed == 'true'
+      || github.event_name == 'workflow_dispatch' || github.event.schedule == '23 1 * * *'))) }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report pipeline failure
+        env:
+          RESULT: ${{ needs.refresh.outputs.result }}
+          FAILED: ${{ needs.refresh.outputs.failed }}
+        run: |
+          if [ "$RESULT" = failed ]; then
+            echo "::error title=Data pipeline job failed::Failed: $FAILED. The last good data was kept and the failure is recorded in public/data/pipeline-status.json."
+          else
+            echo "::error title=Data refresh errored::refresh.sh ended with result '${RESULT:-none}' (git sync, validation gate or push). See the refresh job log."
+          fi
+          exit 1
