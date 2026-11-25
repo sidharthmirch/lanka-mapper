@@ -151,14 +151,37 @@ function checkMeasure(scope, m) {
 
 /**
  * Per-year coverage gaps that are facts about the source, not parsing bugs.
- * Anything not listed here fails.
+ * `missing(year)` names exactly which regions have no value that year; a
+ * region missing beyond that, or present where a gap is expected, fails.
  */
+const NORTH_EAST_NOT_ENUMERATED_2001 = ['Jaffna', 'Mannar', 'Vavuniya', 'Mullaitivu', 'Kilinochchi', 'Batticaloa', 'Trincomalee']
+const LFS_NORTHERN_FROM_2011 = ['Jaffna', 'Mannar', 'Vavuniya', 'Mullaitivu', 'Kilinochchi']
 const KNOWN_GAPS = {
-  'population-by-district-census': { years: 'all', reason: 'districts were created over time (Gampaha 1978, Mullaitivu/Kilinochchi, Ampara, Polonnaruwa, Moneragala)' },
-  'population-by-district-census-2024': { years: [2001], reason: 'no 2001 census in the Northern and Eastern provinces except Ampara' },
-  'unemployment-by-district': { years: [2009, 2010], reason: 'the Labour Force Survey covered Northern Province districts from 2011' },
-  'labour-force-participation-by-district': { years: [2010], reason: 'the Labour Force Survey covered Northern Province districts from 2011' },
-  'province-gdp-by-sector': { years: [2006], reason: "Southern 2006 withheld: data.gov.lk repeats Central's 2006 row for it" },
+  'population-by-district-census': {
+    reason: 'districts appear from their first census as districts (Ampara, Polonnaruwa, Moneragala 1963; Gampaha, Mullaitivu 1981; '
+      + 'Kilinochchi 2012, inside Jaffna in 1981), and the 2001 census was not taken in seven Northern/Eastern districts',
+    missing: (year) => {
+      if (year === 2001) return NORTH_EAST_NOT_ENUMERATED_2001
+      const firstCensus = { Ampara: 1963, Polonnaruwa: 1963, Moneragala: 1963, Gampaha: 1981, Mullaitivu: 1981, Kilinochchi: 2012 }
+      return Object.entries(firstCensus).filter(([, first]) => year < first).map(([district]) => district)
+    },
+  },
+  'unemployment-by-district': { reason: 'the Labour Force Survey covered Northern Province districts from 2011', missing: (y) => (y < 2011 ? LFS_NORTHERN_FROM_2011 : []) },
+  'labour-force-participation-by-district': { reason: 'the Labour Force Survey covered Northern Province districts from 2011', missing: (y) => (y < 2011 ? LFS_NORTHERN_FROM_2011 : []) },
+  'province-gdp-by-sector': { reason: "Southern 2006 withheld: data.gov.lk repeats Central's 2006 row for it", missing: (y) => (y === 2006 ? ['Southern Province'] : []) },
+}
+
+/**
+ * Published national totals a dataset's regions must sum to, per year, with
+ * the tolerance its rounding allows (1981: 24 districts rounded to 100).
+ */
+const PUBLISHED_TOTALS = {
+  'population-by-district-census': {
+    1981: { total: 14846274, tolerance: 24 * 50, source: 'Census 1981 total (Census 2024 Final Report, Table 3.3)' },
+    2001: { total: 16929689, tolerance: 0, source: 'Census 2001, 18 enumerated districts (district table total)' },
+    2012: { total: 20359439, tolerance: 0, source: 'Census 2012 final count (Census 2024 Final Report, Table 3.3)' },
+    2024: { total: 21781800, tolerance: 0, source: 'Census 2024 (Final Report, Table 3.3)' },
+  },
 }
 
 /** Metrics allowed to go negative (changes) and their plausible percent range. */
@@ -166,6 +189,7 @@ const SIGNED_METRIC = /\bchange\b|\bgrowth\b/i
 
 function checkLocalDatasets() {
   const manifest = readJson('public/data/local/manifest.json')
+  const loaded = new Map()
   if (!Array.isArray(manifest) || manifest.length === 0) return fail('manifest', 'empty or not an array')
   const ids = manifest.map((e) => e.id)
   if (new Set(ids).size !== ids.length) fail('manifest', 'duplicate ids')
@@ -258,16 +282,83 @@ function checkLocalDatasets() {
       }
     }
 
-    // Per-year coverage of the default metric.
+    // Per-year coverage of the default metric: exactly the documented gaps.
     const gaps = KNOWN_GAPS[entry.id]
     for (const year of years) {
-      const covered = locations.filter((l) => typeof data.valuesByLocation[l]?.[year]?.[entry.defaultMetric] === 'number').length
-      if (covered === canonical.length) continue
-      const allowed = gaps && (gaps.years === 'all' || gaps.years.includes(year))
-      if (!allowed) fail(scope, `${year}: ${entry.defaultMetric} covers ${covered}/${canonical.length}`)
+      const absent = canonical.filter((l) => typeof data.valuesByLocation[l]?.[year]?.[entry.defaultMetric] !== 'number')
+      const expected = gaps ? gaps.missing(year) : []
+      const unexpected = absent.filter((l) => !expected.includes(l))
+      const filled = expected.filter((l) => !absent.includes(l))
+      if (unexpected.length) fail(scope, `${year}: ${entry.defaultMetric} missing for ${unexpected.join(', ')}`)
+      if (filled.length) fail(scope, `${year}: ${filled.join(', ')} should have no value (${gaps.reason})`)
+    }
+
+    for (const [year, { total, tolerance, source }] of Object.entries(PUBLISHED_TOTALS[entry.id] ?? {})) {
+      const sum = locations.reduce((acc, l) => acc + (data.valuesByLocation[l]?.[year]?.[entry.defaultMetric] ?? 0), 0)
+      if (Math.abs(sum - total) > tolerance) fail(scope, `${year}: regions sum to ${sum}, ${source} is ${total}`)
+    }
+    loaded.set(entry.id, { entry, data })
+  }
+  checkAcrossDatasets(loaded)
+  return manifest.length
+}
+
+/**
+ * Quantities a curated dataset family may publish only once. A second
+ * dataset with the same quantity tag, level and default-metric measure is a
+ * parallel series that will disagree with the first (as Census 2012
+ * preliminary vs final did). Change/derived datasets are exempt; they are
+ * checked against their base below.
+ *
+ * Not a generic "same measure + same year must agree" rule: a shared measure
+ * is not a shared quantity (labour-force Participants and population are
+ * both persons by district in 2012).
+ */
+const QUANTITY_TAGS = ['population', 'literacy', 'unemployment', 'poverty', 'gdp', 'crime', 'expenditure', 'accidents']
+
+/** Datasets derived from another curated dataset, and how each cell follows from it. */
+const DERIVED = [
+  {
+    id: 'population-change-by-district-2012-2024',
+    base: 'population-by-district-census',
+    cells: (base, district) => {
+      const p2012 = base[district]?.[2012]?.Value
+      const p2024 = base[district]?.[2024]?.Value
+      if (typeof p2012 !== 'number' || typeof p2024 !== 'number') return null
+      return { year: 2024, expected: { Change: p2024 - p2012, 'Change %': Math.round(((p2024 - p2012) / p2012) * 10000) / 100 } }
+    },
+  },
+]
+
+function checkAcrossDatasets(loaded) {
+  const signature = (m) => (m ? [m.kind, m.currency ?? '', m.scale, m.unit].join('|') : '')
+  const byQuantity = new Map()
+  for (const { entry } of loaded.values()) {
+    if (entry.tags?.includes('change')) continue
+    for (const tag of QUANTITY_TAGS.filter((t) => entry.tags?.includes(t))) {
+      const key = [tag, entry.level, signature(entry.metricMeasures?.[entry.defaultMetric] ?? entry.measure)].join('::')
+      const list = byQuantity.get(key) ?? []
+      list.push(entry.id)
+      byQuantity.set(key, list)
     }
   }
-  return manifest.length
+  for (const [key, ids] of byQuantity) {
+    if (ids.length > 1) fail('manifest', `${ids.join(' and ')} publish the same quantity (${key.split('::')[0]}, ${key.split('::')[1]}); keep one canonical dataset`)
+  }
+
+  for (const rule of DERIVED) {
+    const derived = loaded.get(rule.id)
+    const base = loaded.get(rule.base)
+    if (!derived || !base) { fail(`local/${rule.id}`, `derived dataset or its base ${rule.base} is missing`); continue }
+    for (const [district, byYear] of Object.entries(derived.data.valuesByLocation)) {
+      const cells = rule.cells(base.data.valuesByLocation, district)
+      if (!cells) { fail(`local/${rule.id}`, `${district}: base ${rule.base} has no value to derive from`); continue }
+      for (const [metric, expected] of Object.entries(cells.expected)) {
+        const actual = byYear[cells.year]?.[metric]
+        if (actual !== expected) fail(`local/${rule.id}`, `${district} ${metric} is ${actual}, but ${rule.base} gives ${expected}`)
+      }
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
