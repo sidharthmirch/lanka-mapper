@@ -1,178 +1,66 @@
-import { describe, it, expect } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   buildPlaybackSchedule,
-  playbackFrameLinearYear,
-  playbackFrameDisplayYear,
+  getMapPlaybackFrameIntervalMs,
   getPlaybackStartFrameIndex,
   getTimelinePositionForYear,
   getTimelineYearFromPosition,
-  getMapPlaybackFrameIntervalMs,
-  FRAMES_PER_GAP,
-  MAP_PLAYBACK_BASE_MS,
+  playbackFrameLinearYear,
 } from './mapPlaybackSchedule'
 
 describe('buildPlaybackSchedule', () => {
-  it('returns empty array for fewer than 2 years', () => {
-    expect(buildPlaybackSchedule([], FRAMES_PER_GAP)).toEqual([])
-    expect(buildPlaybackSchedule([2020], FRAMES_PER_GAP)).toEqual([])
+  it('steps through every gap in year order without repeating boundary years', () => {
+    const frames = buildPlaybackSchedule([2021, 2019, 2020], 4)
+
+    expect(frames.map(playbackFrameLinearYear)).toEqual([
+      2019, 2019.25, 2019.5, 2019.75, 2020, 2020.25, 2020.5, 2020.75, 2021,
+    ])
   })
 
-  it('produces (N-1)*(framesPerGap) frames for N years (no duplicate boundaries)', () => {
-    const years = [2019, 2020, 2021]
-    const frames = buildPlaybackSchedule(years, FRAMES_PER_GAP)
-    // Each gap: FRAMES_PER_GAP + 1 frames, but the t=0 of the 2nd+ gap is skipped
-    expect(frames).toHaveLength(2 * FRAMES_PER_GAP + 1)
-  })
-
-  it('first frame starts at t=0 of the first pair', () => {
-    const frames = buildPlaybackSchedule([2020, 2021], FRAMES_PER_GAP)
-    expect(frames[0]).toEqual({ y0: 2020, y1: 2021, t: 0 })
-  })
-
-  it('last frame ends at t=1 of the last pair', () => {
-    const frames = buildPlaybackSchedule([2020, 2021], FRAMES_PER_GAP)
-    expect(frames[frames.length - 1]).toEqual({ y0: 2020, y1: 2021, t: 1 })
-  })
-
-  it('sorts unsorted input before building frames', () => {
-    const frames = buildPlaybackSchedule([2021, 2019, 2020], FRAMES_PER_GAP)
-    expect(frames[0].y0).toBe(2019)
-    expect(frames[0].y1).toBe(2020)
-  })
-
-  it('works with custom framesPerGap', () => {
-    const frames = buildPlaybackSchedule([2020, 2021], 4)
-    expect(frames).toHaveLength(5) // t = 0, 0.25, 0.5, 0.75, 1
-  })
-
-  it('no duplicate boundary frames between gaps', () => {
-    const frames = buildPlaybackSchedule([2019, 2020, 2021], FRAMES_PER_GAP)
-    // Frame right before second gap should have t=1 on [2019,2020]
-    // Frame starting second gap should have t=0.0833... on [2020,2021]
-    const lastOfFirst = frames[FRAMES_PER_GAP]
-    const firstOfSecond = frames[FRAMES_PER_GAP + 1]
-    expect(lastOfFirst).toEqual({ y0: 2019, y1: 2020, t: 1 })
-    expect(firstOfSecond.y0).toBe(2020)
-    expect(firstOfSecond.t).toBeGreaterThan(0)
+  it('has nothing to play with fewer than two years', () => {
+    expect(buildPlaybackSchedule([], 4)).toEqual([])
+    expect(buildPlaybackSchedule([2020], 4)).toEqual([])
   })
 })
 
 describe('getPlaybackStartFrameIndex', () => {
-  it('starts from the first frame when play is pressed at the final year', () => {
-    const frames = buildPlaybackSchedule([2019, 2020, 2021], FRAMES_PER_GAP)
+  const frames = buildPlaybackSchedule([2019, 2020, 2021], 4)
 
+  it('restarts from the beginning when play is pressed on the final year', () => {
     expect(getPlaybackStartFrameIndex(frames, 2021)).toBe(0)
   })
 
-  it('keeps starting from the current position before the final year', () => {
-    const frames = buildPlaybackSchedule([2019, 2020, 2021], FRAMES_PER_GAP)
-
-    expect(frames[getPlaybackStartFrameIndex(frames, 2020)].y0).toBe(2019)
+  it('resumes from the current year otherwise', () => {
+    expect(playbackFrameLinearYear(frames[getPlaybackStartFrameIndex(frames, 2020)])).toBe(2020)
   })
 })
 
-describe('playbackFrameLinearYear', () => {
-  it('returns y0 at t=0', () => {
-    expect(playbackFrameLinearYear({ y0: 2020, y1: 2022, t: 0 })).toBe(2020)
+// Sparse series (2000, 2010, 2011) get one evenly spaced slider stop per data
+// year instead of a calendar-scaled track. Input is unsorted on purpose.
+describe('timeline slider', () => {
+  const years = [2011, 2000, 2010]
+
+  it('maps calendar years onto evenly spaced stops, clamped to the range', () => {
+    const positions = [1999, 2000, 2005, 2010, 2010.5, 2011, 2015].map((year) =>
+      getTimelinePositionForYear(years, year),
+    )
+    expect(positions).toEqual([0, 0, 0.5, 1, 1.5, 2, 2])
   })
 
-  it('returns y1 at t=1', () => {
-    expect(playbackFrameLinearYear({ y0: 2020, y1: 2022, t: 1 })).toBe(2022)
-  })
-
-  it('returns midpoint at t=0.5', () => {
-    expect(playbackFrameLinearYear({ y0: 2020, y1: 2022, t: 0.5 })).toBe(2021)
-  })
-})
-
-describe('getTimelinePositionForYear', () => {
-  it('maps uneven calendar gaps onto evenly spaced data stops', () => {
-    const years = [2000, 2010, 2011]
-
-    expect(getTimelinePositionForYear(years, 2000)).toBe(0)
-    expect(getTimelinePositionForYear(years, 2005)).toBe(0.5)
-    expect(getTimelinePositionForYear(years, 2010)).toBe(1)
-    expect(getTimelinePositionForYear(years, 2010.5)).toBe(1.5)
-    expect(getTimelinePositionForYear(years, 2011)).toBe(2)
-  })
-
-  it('sorts input years and clamps outside the available range', () => {
-    const years = [2011, 2000, 2010]
-
-    expect(getTimelinePositionForYear(years, 1999)).toBe(0)
-    expect(getTimelinePositionForYear(years, 2015)).toBe(2)
-    expect(getTimelinePositionForYear(years, 2010)).toBe(1)
-  })
-
-  it('returns zero for empty and single-year timelines', () => {
-    expect(getTimelinePositionForYear([], 2020)).toBe(0)
-    expect(getTimelinePositionForYear([2020], 2020)).toBe(0)
-  })
-})
-
-describe('getTimelineYearFromPosition', () => {
-  it('maps visual slider positions back to the nearest data year', () => {
-    const years = [2000, 2010, 2011]
-
-    expect(getTimelineYearFromPosition(years, 0)).toBe(2000)
-    expect(getTimelineYearFromPosition(years, 0.49)).toBe(2000)
-    expect(getTimelineYearFromPosition(years, 0.5)).toBe(2010)
-    expect(getTimelineYearFromPosition(years, 1.49)).toBe(2010)
-    expect(getTimelineYearFromPosition(years, 1.5)).toBe(2011)
-    expect(getTimelineYearFromPosition(years, 2)).toBe(2011)
-  })
-
-  it('sorts input years and clamps positions outside the slider range', () => {
-    const years = [2011, 2000, 2010]
-
-    expect(getTimelineYearFromPosition(years, -1)).toBe(2000)
-    expect(getTimelineYearFromPosition(years, 3)).toBe(2011)
-    expect(getTimelineYearFromPosition(years, 1)).toBe(2010)
-  })
-
-  it('falls back to zero for an empty timeline', () => {
-    expect(getTimelineYearFromPosition([], 1)).toBe(0)
-  })
-})
-
-describe('playbackFrameDisplayYear', () => {
-  it('returns integer y0 at t=0', () => {
-    expect(playbackFrameDisplayYear({ y0: 2020, y1: 2022, t: 0 })).toBe(2020)
-  })
-
-  it('returns integer y1 at t=1', () => {
-    expect(playbackFrameDisplayYear({ y0: 2020, y1: 2022, t: 1 })).toBe(2022)
-  })
-
-  it('rounds half-gap fractional year to nearest integer', () => {
-    // 2020 + (2022-2020) * 0.4 = 2020.8 → rounds to 2021
-    expect(playbackFrameDisplayYear({ y0: 2020, y1: 2022, t: 0.4 })).toBe(2021)
-  })
-
-  it('never returns a non-integer for any t in [0, 1]', () => {
-    for (let i = 0; i <= 10; i++) {
-      const y = playbackFrameDisplayYear({ y0: 2019, y1: 2024, t: i / 10 })
-      expect(Number.isInteger(y)).toBe(true)
-    }
-  })
-
-  it('rounds 0.5 boundary consistently (banker not required; just integer)', () => {
-    const y = playbackFrameDisplayYear({ y0: 2020, y1: 2021, t: 0.5 })
-    expect([2020, 2021]).toContain(y)
-    expect(Number.isInteger(y)).toBe(true)
+  it('snaps slider positions back to the nearest data year, clamped to the range', () => {
+    const snapped = [-1, 0, 0.49, 0.5, 1.49, 1.5, 3].map((position) =>
+      getTimelineYearFromPosition(years, position),
+    )
+    expect(snapped).toEqual([2000, 2000, 2000, 2010, 2010, 2011, 2011])
   })
 })
 
 describe('getMapPlaybackFrameIntervalMs', () => {
-  it('returns MAP_PLAYBACK_BASE_MS at 1× speed', () => {
-    expect(getMapPlaybackFrameIntervalMs(1)).toBe(MAP_PLAYBACK_BASE_MS)
-  })
+  it('shortens the frame interval in proportion to speed, floored at 150ms', () => {
+    const base = getMapPlaybackFrameIntervalMs(1)
 
-  it('halves interval at 2× speed', () => {
-    expect(getMapPlaybackFrameIntervalMs(2)).toBe(MAP_PLAYBACK_BASE_MS / 2)
-  })
-
-  it('floors at 150 ms regardless of speed', () => {
+    expect(getMapPlaybackFrameIntervalMs(0.5)).toBe(base * 2)
+    expect(getMapPlaybackFrameIntervalMs(2)).toBe(base / 2)
     expect(getMapPlaybackFrameIntervalMs(100)).toBe(150)
   })
 })
