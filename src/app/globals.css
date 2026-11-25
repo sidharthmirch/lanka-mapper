@@ -141,8 +141,14 @@
   [data-testid='dataset-inspector'][role='dialog'] [role='combobox'],
   [data-testid='dataset-inspector'][role='dialog'] [role='radio'],
   [data-testid='dataset-inspector'][role='dialog'] [role='checkbox'],
-  [data-testid='dataset-inspector'][role='dialog'] [role='switch'],
-  [data-testid='dataset-inspector'][role='dialog'] .MuiSwitch-root {
+  [data-testid='dataset-inspector'][role='dialog'] [role='switch'] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Switches keep their drawn size (stretching the root squashed the track
+     into an orange square); the label around them is the 44px target. */
+  [data-touch-target] {
     min-width: 44px;
     min-height: 44px;
   }
@@ -152,13 +158,6 @@
     align-items: center;
   }
 
-  /* The collapsed rail is not a dialog, so its persistent shading switch
-     needs its own thumb-sized surface. */
-  [data-testid='dataset-inspector']:not([role='dialog']) .MuiSwitch-root {
-    width: 44px;
-    height: 44px;
-    transform: none !important;
-  }
 }
 
 /* Tailwind cannot reliably emit arbitrary z-index values backed by CSS vars in
@@ -289,6 +288,13 @@ body {
 /* A rendered figure: mono, tabular, and never wrapped or clipped. */
 .num {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Dates read in the sans face with tabular digits: a mono space between
+   "25" and "Nov" is a full character wide and reads as a double gap. */
+.date {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

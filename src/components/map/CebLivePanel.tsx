@@ -90,7 +90,7 @@ export default function CebLivePanel() {
       }`}
     >
       <h3 className="text-[13px] font-semibold text-[var(--ink)]">Generation mix</h3>
-      <p className="num text-[11.5px] text-[var(--ink-2)]">{readingText}</p>
+      <p className="date text-[11.5px] text-[var(--ink-2)]">{readingText}</p>
       <p className={`mt-0.5 flex items-center gap-1.5 text-[11.5px] leading-snug ${outOfDate ? 'text-[var(--amber)]' : 'text-[var(--ink-2)]'}`}>
         {outOfDate && <span className="stale-dot shrink-0" aria-hidden />}
         {freshness.state === 'failed'

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react'
 import CloseIcon from '@mui/icons-material/Close'
+import { Tooltip } from '@mui/material'
 import type { AppTab, DatasetManifestEntry, MeasureSpec } from '@/types'
 import type { RegionModel } from '@/lib/regionModel'
 import {
@@ -42,11 +43,22 @@ function comparisonText(value: number, reference: number, measure: MeasureSpec, 
   return formatRelativeChange(value / reference - 1)
 }
 
-function Row({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
+function Row({ label, children, hint, footnote }: { label: string; children: ReactNode; hint?: ReactNode; footnote?: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5">
       <dt className="min-w-0 text-[12.5px] text-[var(--ink-2)]">
         {label}
+        {footnote && (
+          <Tooltip title={footnote} enterTouchDelay={0} leaveTouchDelay={4000} placement="top">
+            <button
+              type="button"
+              aria-label={`Note: ${footnote}`}
+              className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-[4px] align-super text-[11px] text-[var(--ink-3)] hover:text-[var(--accent)]"
+            >
+              †
+            </button>
+          </Tooltip>
+        )}
         {hint ? <span className="block text-[12px] text-[var(--ink-3)]">{hint}</span> : null}
       </dt>
       <dd className="num shrink-0 text-right text-[12.5px] font-semibold text-[var(--ink)]">{children}</dd>
@@ -159,7 +171,7 @@ export default function RegionProfile({
               {row.previous ? (
                 <Row
                   label={`Change since ${row.previous.year}`}
-                  hint={/boundar/i.test(datasetNote ?? '') ? 'Boundaries can differ between observations; see the dataset note' : undefined}
+                  footnote={/boundar/i.test(datasetNote ?? '') ? 'Boundaries can differ between observations. The dataset note lists where they do.' : undefined}
                 >
                   {formatValue(row.value - row.previous.value, measure, 'delta', { domain })}
                   {measure.kind !== 'percent' && row.previous.value !== 0 && (
@@ -213,7 +225,7 @@ export default function RegionProfile({
                       <span className="flex items-baseline justify-between gap-2">
                         <span className={`min-w-0 truncate text-[12.5px] text-[var(--ink)] ${active ? 'font-semibold' : ''}`}>{ind.label}</span>
                         <span className="num text-[12.5px] font-semibold text-[var(--ink)]">
-                          {formatValue(ind.value, ind.measure, 'inline', { domain: ind.domain })}
+                          {formatValue(ind.value, ind.measure, 'tooltip', { domain: ind.domain })}
                         </span>
                       </span>
                       <span className="flex items-baseline justify-between gap-2 text-[11px] text-[var(--ink-3)]">

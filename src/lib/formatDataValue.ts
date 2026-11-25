@@ -476,12 +476,17 @@ export function formatShare(fraction: number | null | undefined, decimals = 1): 
   return `${groupNumber(pct, d, true)}%`
 }
 
-/** Relative change as a signed percent: 0.026 → "+2.6%". */
+/**
+ * Relative change the app derives from two published values, as a signed
+ * percent: 0.02197 → "+2.20%". Two decimals below 100%, matching the
+ * precision DCS publishes its own Change % in, so a change computed here and
+ * the same change read from a published series render identically.
+ */
 export function formatRelativeChange(ratio: number | null | undefined): string {
   if (ratio === null || ratio === undefined || !Number.isFinite(ratio)) return '—'
   const pct = ratio * 100
-  const body = groupNumber(pct, Math.abs(pct) >= 100 ? 0 : 1, true)
-  return `${pct > 0 && !/^0(?:\.0)?$/.test(body) ? '+' : ''}${body}%`
+  const body = groupNumber(pct, Math.abs(pct) >= 100 ? 0 : 2, true)
+  return `${pct > 0 && !/^0(?:\.0+)?$/.test(body) ? '+' : ''}${body}%`
 }
 
 /** 1 → "1st", 22 → "22nd", 13 → "13th". */

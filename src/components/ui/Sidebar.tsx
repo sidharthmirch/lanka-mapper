@@ -64,6 +64,8 @@ interface SidebarProps {
   mapPlaybackFrameMs?: number
   mapViewportPlacement: MapViewportPlacement
   onMapViewportPlacementChange: (placement: MapViewportPlacement) => void
+  /** Bumped when a control outside the inspector opens it for the user (e.g. "Open profile"). */
+  openRequestId?: number
 }
 
 /** Match MapTimeToolbar: labels sit below the track. */
@@ -97,7 +99,7 @@ function LayerRow({ swatch, label, hint, checked, onChange }: {
   onChange: (checked: boolean) => void
 }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 transition-colors hover:bg-[var(--surface-2)]">
+    <label data-touch-target className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 transition-colors hover:bg-[var(--surface-2)]">
       <span className="flex min-w-0 items-center gap-2">
         <span aria-hidden className="flex w-4 shrink-0 justify-center">{swatch}</span>
         <span className="min-w-0">
@@ -178,6 +180,7 @@ export default function Sidebar({
   mapPlaybackFrameMs = 450,
   mapViewportPlacement,
   onMapViewportPlacementChange,
+  openRequestId = 0,
 }: SidebarProps) {
   const isMobile = useMediaQuery('(max-width: 767px)')
   const prefersReducedMotion = useReducedMotion() ?? false
@@ -201,6 +204,8 @@ export default function Sidebar({
     selectRegion,
     toggleComparisonRegion,
     clearComparisonRegions,
+    colorScaleMode,
+    setColorScaleMode,
   } = useAppStore(useShallow((s) => ({
     manifest: s.datasetManifest,
     year: s.currentYear,
@@ -213,6 +218,8 @@ export default function Sidebar({
     selectRegion: s.selectRegion,
     toggleComparisonRegion: s.toggleComparisonRegion,
     clearComparisonRegions: s.clearComparisonRegions,
+    colorScaleMode: s.colorScaleMode,
+    setColorScaleMode: s.setColorScaleMode,
   })))
 
   const sortedYears = useMemo(() => [...(active?.years ?? [])].sort((a, b) => a - b), [active?.years])
@@ -241,14 +248,22 @@ export default function Sidebar({
   const enabledLayerCount = [showChoropleth, showCentroids, showRivers, showBasins, showPlants, showGrid, showCebLive].filter(Boolean).length
   const showRandom = currentTab !== 'sources' && Boolean(onRandomPick)
 
+  // Focus moves into the sheet only when a person opened it. The first-load
+  // collapse on phones used to bounce focus onto the rail, which showed its
+  // tooltip and a stuck focus ripple without anyone touching anything.
+  const userOpenedRef = useRef(false)
   useEffect(() => {
-    if (!isMobile || !open) return
+    if (openRequestId > 0) userOpenedRef.current = true
+  }, [openRequestId])
+  useEffect(() => {
+    if (!isMobile || !open || !userOpenedRef.current) return
     previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const frame = requestAnimationFrame(() => {
       dialogRef.current?.querySelector<HTMLElement>('[data-sidebar-close]')?.focus()
     })
     return () => {
       cancelAnimationFrame(frame)
+      userOpenedRef.current = false
       requestAnimationFrame(() => {
         const fallback = document.querySelector<HTMLElement>('[aria-label="Expand sidebar"]')
         ;(isMobile ? fallback : previousFocusRef.current)?.focus()
@@ -346,9 +361,12 @@ export default function Sidebar({
       >
         {!open ? (
           <Box className="flex h-full min-h-0 flex-col items-center gap-2 px-1 py-2.5">
-            <Tooltip title="Open inspector" placement="left">
+            <Tooltip title="Open inspector" placement="left" disableFocusListener disableTouchListener>
               <IconButton
-                onClick={onClose}
+                onClick={() => {
+                  userOpenedRef.current = true
+                  onClose()
+                }}
                 size="small"
                 aria-label="Expand sidebar"
                 className="bg-[var(--surface-2)] hover:bg-[var(--surface-3)]"
@@ -358,7 +376,7 @@ export default function Sidebar({
               </IconButton>
             </Tooltip>
             {showRandom && (
-              <Tooltip title="Random dataset" placement="left">
+              <Tooltip title="Random dataset" placement="left" disableFocusListener disableTouchListener>
                 <span>
                   <IconButton
                     size="small"
@@ -374,14 +392,15 @@ export default function Sidebar({
               </Tooltip>
             )}
             {currentTab === 'map' && (
-              <Tooltip title="Region shading" placement="left">
-                <Switch
-                  size="small"
-                  checked={showChoropleth}
-                  onChange={(_, checked) => onToggleChoropleth(checked)}
-                  inputProps={{ 'aria-label': 'Region shading' }}
-                  sx={{ transform: 'scale(0.85)' }}
-                />
+              <Tooltip title="Region shading" placement="left" disableFocusListener disableTouchListener>
+                <label data-touch-target className="flex h-11 w-11 cursor-pointer items-center justify-center">
+                  <Switch
+                    size="small"
+                    checked={showChoropleth}
+                    onChange={(_, checked) => onToggleChoropleth(checked)}
+                    inputProps={{ 'aria-label': 'Region shading' }}
+                  />
+                </label>
               </Tooltip>
             )}
           </Box>
@@ -493,6 +512,33 @@ export default function Sidebar({
                         )
                       })}
                     </Box>
+                  </section>
+
+                  <section aria-labelledby="colour-scale-heading" className="border-t border-rule/70 pt-2">
+                    <h3 id="colour-scale-heading" className="term-label mb-1.5">Colour scale</h3>
+                    <Box role="radiogroup" aria-label="Colour scale" className="grid grid-cols-3 gap-1">
+                      {([['auto', 'Auto'], ['linear', 'Linear'], ['quantile', 'Quantile']] as const).map(([mode, label]) => {
+                        const checked = colorScaleMode === mode
+                        return (
+                          <ButtonBase
+                            key={mode}
+                            role="radio"
+                            aria-checked={checked}
+                            onClick={() => setColorScaleMode(mode)}
+                            className="min-h-8 rounded-md px-1 text-[12px] font-semibold"
+                            sx={{
+                              color: checked ? 'var(--on-accent)' : 'var(--ink-2)',
+                              backgroundColor: checked ? 'var(--accent)' : 'var(--surface-2)',
+                            }}
+                          >
+                            {label}
+                          </ButtonBase>
+                        )
+                      })}
+                    </Box>
+                    <p className="mt-1 text-[12px] leading-snug text-[var(--ink-3)]">
+                      Auto uses quantile classes when the largest region is over four times the median, so one outlier cannot darken the rest.
+                    </p>
                   </section>
 
                   <Disclosure

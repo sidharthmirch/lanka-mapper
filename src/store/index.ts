@@ -20,6 +20,7 @@ import { type AccentTone, DEFAULT_ACCENT_ID, DEFAULT_GRADIENT_ID, getGradientCol
 import { buildMapDataInterpolated, PROVINCE_TO_DISTRICTS } from '@/lib/mapInterpolation'
 import { orderSeriesByMagnitude } from '@/lib/seriesOrder'
 import { canonicalProvinceName, provinceOfDistrict } from '@/lib/regionNames'
+import type { ColorScaleMode } from '@/lib/colorClasses'
 
 interface LoadDatasetOptions {
   forceRefresh?: boolean
@@ -107,6 +108,8 @@ interface AppState {
   accentTone: AccentTone
   /** Choropleth / region shading color ramp. */
   gradientPresetId: string
+  /** How values map to the ramp: auto picks quantiles for skewed data. */
+  colorScaleMode: ColorScaleMode
 
   setMapCenter: (center: LatLngTuple) => void
   setZoom: (zoom: number) => void
@@ -138,6 +141,7 @@ interface AppState {
   setAccentPresetId: (id: string) => void
   setAccentTone: (tone: AccentTone) => void
   setGradientPresetId: (id: string) => void
+  setColorScaleMode: (mode: ColorScaleMode) => void
   toggleSidebar: () => void
   setColorScale: (scale: ColorScale) => void
   toggleTooltips: () => void
@@ -329,6 +333,7 @@ export const useAppStore = create<AppState>()(
         accentPresetId: DEFAULT_ACCENT_ID,
         accentTone: 'main',
         gradientPresetId: DEFAULT_GRADIENT_ID,
+        colorScaleMode: 'auto',
 
         setMapCenter: (center) => set({ mapCenter: center }),
         setZoom: (zoom) => set({ zoom }),
@@ -684,6 +689,7 @@ export const useAppStore = create<AppState>()(
         setThemeMode: (mode) => set({ themeMode: mode }),
         setAccentPresetId: (id) => set({ accentPresetId: id }),
         setAccentTone: (tone) => set({ accentTone: tone }),
+        setColorScaleMode: (mode) => set({ colorScaleMode: mode }),
         setGradientPresetId: (id) => set((state) => ({
           gradientPresetId: id,
           colorScale: {
@@ -795,6 +801,7 @@ export const useAppStore = create<AppState>()(
           accentPresetId: state.accentPresetId,
           accentTone: state.accentTone,
           gradientPresetId: state.gradientPresetId,
+          colorScaleMode: state.colorScaleMode,
         }),
       },
     ),
