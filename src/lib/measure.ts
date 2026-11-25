@@ -61,6 +61,78 @@ export function parseNumericCell(value: unknown): number | null {
   return Number.isFinite(n) ? n : null
 }
 
+/** Zero is a value this series really takes: it is all zeros, or a zero recurs after its first non-zero value. */
+export function hasMeaningfulZero(values: number[]): boolean {
+  const first = values.findIndex((v) => v !== 0)
+  return first === -1 || values.slice(first).some((v) => v === 0)
+}
+
+export interface LeadingZeroOptions {
+  /**
+   * Evidence from outside the series (e.g. a sibling region in the same
+   * group is all zeros) that zero is a real value of this measure; the
+   * leading run is then kept.
+   */
+  zeroIsMeaningful?: boolean
+  /**
+   * A placeholder run is followed by a series that *steps* into existence:
+   * its first non-zero value is at least this fraction of the median
+   * non-zero magnitude. A series that *ramps* up from zero (mobile
+   * subscriptions, coal's share of generation), or has a single non-zero
+   * observation, keeps its zeros. 0 disables the shape test (callers that
+   * judge by sibling evidence instead).
+   */
+  stepRatio?: number
+}
+
+/**
+ * Step threshold, tuned on the nuuuwan snapshot's 34 national series that
+ * open with zeros: real-zero series ramp in at ≤ 0.56 of their median
+ * (national expressway km 0.56, coal share 0.27, mobile subscriptions ~0),
+ * placeholder series step in at ≥ 0.60 (LECO bulk-supply revenue 0.60,
+ * GCE candidates 0.74–1.04, effective exchange-rate indices ~1.0).
+ */
+export const LEADING_ZERO_STEP_RATIO = 0.58
+
+/**
+ * Drop a series' leading run of zeros when it is a "not yet collected"
+ * placeholder rather than data. CBSL tables zero-fill the years before a
+ * series starts ("All candidates sat for GCE (A-L)": 2000–2004 = 0, then
+ * 2005 = 203,688). The run is a placeholder only when
+ *   - the series has no zero after its first non-zero value (all-zero
+ *     series and zeros inside or after the data are real),
+ *   - nothing outside the series shows zero is meaningful for the measure
+ *     (`zeroIsMeaningful`), and
+ *   - the series steps into existence rather than ramping up from zero.
+ * Returns the kept observations in period order, the period keys dropped,
+ * and, when a leading run was kept, why.
+ */
+export function dropLeadingZeroRun<K extends string | number>(
+  entries: Array<[K, number]>,
+  options: LeadingZeroOptions = {},
+): { kept: Array<[K, number]>; dropped: K[]; keptBecause?: 'later-zero' | 'siblings' | 'ramp' } {
+  const order = (key: K) => {
+    const p = parsePeriodKey(key)
+    return p ? p.year * 100 + (p.month ?? 0) : Number.POSITIVE_INFINITY
+  }
+  const sorted = [...entries].sort((a, b) => order(a[0]) - order(b[0]))
+  const firstNonZero = sorted.findIndex(([, v]) => v !== 0)
+  if (firstNonZero <= 0) return { kept: sorted, dropped: [] }
+  const rest = sorted.slice(firstNonZero)
+  if (rest.some(([, v]) => v === 0)) return { kept: sorted, dropped: [], keptBecause: 'later-zero' }
+  if (options.zeroIsMeaningful) return { kept: sorted, dropped: [], keptBecause: 'siblings' }
+  const ratio = options.stepRatio ?? LEADING_ZERO_STEP_RATIO
+  if (ratio > 0) {
+    // One non-zero observation cannot show a step ("COVID-19 deaths": 0 until 2021).
+    if (rest.length < 2) return { kept: sorted, dropped: [], keptBecause: 'ramp' }
+    const magnitudes = rest.map(([, v]) => Math.abs(v)).sort((a, b) => a - b)
+    const mid = magnitudes.length / 2
+    const median = magnitudes.length % 2 ? magnitudes[Math.floor(mid)] : (magnitudes[mid - 1] + magnitudes[mid]) / 2
+    if (Math.abs(rest[0][1]) < ratio * median) return { kept: sorted, dropped: [], keptBecause: 'ramp' }
+  }
+  return { kept: rest, dropped: sorted.slice(0, firstNonZero).map(([k]) => k) }
+}
+
 /**
  * Max fraction digits the source actually publishes, ignoring binary
  * floating-point noise (0.1 + 0.2). Capped at 4: beyond that, digits are

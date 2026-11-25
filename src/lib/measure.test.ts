@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { MeasureSpec } from '@/types'
 import {
   canonicalUnitLabel,
+  dropLeadingZeroRun,
+  type LeadingZeroOptions,
   inferSourceDecimals,
   isCumulativeWithinYear,
   legacyUnitFromMeasure,
@@ -36,6 +38,29 @@ describe('parseNumericCell', () => {
     [Number.NaN, null],
   ])('%j → %j', (cell, expected) => {
     expect(parseNumericCell(cell)).toBe(expected)
+  })
+})
+
+describe('dropLeadingZeroRun', () => {
+  const series = (pairs: string) => pairs.split(' ').map((p) => p.split('=')).map(([k, v]) => [k, Number(v)] as [string, number])
+  it.each([
+    // CBSL "not yet collected": zeros until the series starts, none after.
+    ['placeholder run is dropped', '2000=0 2001=0 2004=0 2005=203688 2006=210000', ['2000', '2001', '2004']],
+    ['unsorted keys are ordered by period', '2005=58.31 2000=0 2006=60', ['2000']],
+    ['monthly placeholder run', '2009-11=0 2009-12=0 2010-01=96.52 2010-02=97', ['2009-11', '2009-12']],
+    // Zeros that recur after the data starts are real, so the leading ones are too.
+    ['a later zero keeps every zero', '2019=0 2020=0 2021=1 2022=0 2023=4', []],
+    ['an all-zero series is real', '2019=0 2020=0 2021=0', []],
+    ['no leading zero', '2019=5 2020=0 2021=3', []],
+    // A sibling region shows zero is a value of the measure (Kilinochchi has no expressway).
+    ['sibling evidence keeps the run', '2008=0 2010=0 2011=44 2012=44', [], { zeroIsMeaningful: true }],
+    // Ramping up from zero is data, not a placeholder (mobile subscriptions).
+    ['a ramp from zero keeps the run', '1988=0 1989=0 1990=1010 1995=51316 2000=430202', []],
+    ['one non-zero value cannot show a step', '2019=0 2020=0 2021=2.64', []],
+  ] as Array<[string, string, string[], LeadingZeroOptions?]>)('%s', (_label, raw, dropped, options) => {
+    const result = dropLeadingZeroRun(series(raw), options)
+    expect(result.dropped).toEqual(dropped)
+    expect(result.kept).toHaveLength(series(raw).length - dropped.length)
   })
 })
 

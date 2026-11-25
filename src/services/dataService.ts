@@ -10,6 +10,8 @@ import type {
 } from '@/types'
 import {
   canonicalUnitLabel,
+  dropLeadingZeroRun,
+  hasMeaningfulZero,
   inferSourceDecimals,
   isCumulativeWithinYear,
   legacyUnitFromMeasure,
@@ -162,15 +164,31 @@ function resolveRegion(label: string, level: GeoLevel): string | null {
 }
 
 /**
- * Labels dropped while turning upstream rows into map regions (totals rows,
- * province subtotals inside district tables, unrecognised names), keyed by
- * dataset path + year. Exposed so the validator and tests can see what was
- * excluded instead of it vanishing silently.
+ * What parsing excluded, so the validator and tests can see it instead of it
+ * vanishing silently:
+ *   - `dropped` / `totals`: row labels left out of map regions (unrecognised
+ *     names, province subtotals in district tables, totals rows), keyed by
+ *     dataset path + year;
+ *   - `placeholderZeros`: period keys of a nuuuwan series' leading
+ *     zero-filled run, keyed `nuuuwan:<source>:<category>:<sub_category>`.
  */
-const parseDiagnostics = new Map<string, { dropped: string[]; totals: string[] }>()
+export interface ParseDiagnostic {
+  dropped: string[]
+  totals: string[]
+  placeholderZeros?: string[]
+  /** Why a nuuuwan series' leading zeros were kept as real values. */
+  leadingZerosKept?: 'siblings' | 'ramp'
+}
 
-export function getParseDiagnostics(): Record<string, { dropped: string[]; totals: string[] }> {
-  return Object.fromEntries(Array.from(parseDiagnostics.entries()).map(([k, v]) => [k, { dropped: [...v.dropped], totals: [...v.totals] }]))
+const parseDiagnostics = new Map<string, ParseDiagnostic>()
+
+export function getParseDiagnostics(): Record<string, ParseDiagnostic> {
+  return Object.fromEntries(Array.from(parseDiagnostics.entries()).map(([k, v]) => [k, {
+    dropped: [...v.dropped],
+    totals: [...v.totals],
+    ...(v.placeholderZeros ? { placeholderZeros: [...v.placeholderZeros] } : {}),
+    ...(v.leadingZerosKept ? { leadingZerosKept: v.leadingZerosKept } : {}),
+  }]))
 }
 
 function normalizeLocationToken(value: string): string {
@@ -539,26 +557,68 @@ interface AnalysedSeries {
   latestObservation: string | null
 }
 
-/**
- * Parse one nuuuwan series: numbers via `parseNumericCell`, measure from
- * scale + title + values, then roll sub-annual observations up to one value
- * per year according to the measure (flows sum over complete years, stocks
- * take the year's last value, rates/indices the mean of a complete year).
- */
-function analyseNuuuwanSeries(series: NuuuwanRawSeries): AnalysedSeries | null {
+interface ParsedNuuuwanSeries {
+  sourceId: string
+  category: string
+  subCategory: string
+  scale: string
+  /** Numeric observations. */
+  entries: Array<[string, number]>
+  location: ResolvedLocation | null
+  /** Region group this series would join (source::category::base::level), if any. */
+  groupKey: string | null
+}
+
+function parseNuuuwanSeries(series: NuuuwanRawSeries): ParsedNuuuwanSeries {
+  const sourceId = (series.source_id ?? 'nuuuwan').toLowerCase()
+  const category = sanitizeNuuuwanCategory(series.category)
+  const subCategory = (series.sub_category ?? '').trim()
   const entries = Object.entries(series.cleaned_data ?? {})
     .map(([key, raw]) => [key, parseNumericCell(raw)] as [string, number | null])
     .filter((entry): entry is [string, number] => entry[1] !== null)
+  const location = resolveLocationInSubCategory(subCategory)
+  const groupKey = location ? [sourceId, category.trim(), location.baseLabel, location.level].join('::') : null
+  return { sourceId, category, subCategory, scale: series.scale ?? '', entries, location, groupKey }
+}
+
+/**
+ * Analyse one parsed nuuuwan series: drop a leading zero-filled "not yet
+ * collected" run, resolve the measure from scale + title + values, then roll
+ * sub-annual observations up to one value per year according to the measure
+ * (flows sum over complete years, stocks take the year's last value,
+ * rates/indices the mean of a complete year).
+ *
+ * Leading zeros are decided with the evidence available (reported in
+ * `getParseDiagnostics`):
+ *   - a series in a region group is judged by its siblings
+ *     (`siblingsShowZero`): if any is all zeros or has a zero after its first
+ *     non-zero value, zero is a real value of the measure (no expressway in
+ *     Kilinochchi) and leading zeros stay; otherwise they are placeholders
+ *     (Northern/Eastern provincial councils before 2007, road km before 2008);
+ *   - a series outside any region group (`siblingsShowZero` undefined) is
+ *     judged by its own shape: dropped when it steps into existence (A/L
+ *     candidates 0 → 203,688), kept when it ramps up from zero (mobile
+ *     subscriptions, coal's share of generation).
+ */
+function analyseNuuuwanSeries(parsedSeries: ParsedNuuuwanSeries, siblingsShowZero: boolean | undefined): AnalysedSeries | null {
+  const { sourceId, category, subCategory } = parsedSeries
+  const zeroRun = dropLeadingZeroRun(parsedSeries.entries, siblingsShowZero === undefined
+    ? {}
+    : { zeroIsMeaningful: siblingsShowZero, stepRatio: 0 })
+  const entries = zeroRun.kept
+  const key = `nuuuwan:${sourceId}:${category}:${subCategory}`
+  if (zeroRun.dropped.length > 0) {
+    parseDiagnostics.set(key, { dropped: [], totals: [], placeholderZeros: zeroRun.dropped })
+  } else if (zeroRun.keptBecause === 'siblings' || zeroRun.keptBecause === 'ramp') {
+    parseDiagnostics.set(key, { dropped: [], totals: [], leadingZerosKept: zeroRun.keptBecause })
+  }
   if (entries.length === 0) return null
 
   const points = entries
     .map(([key, value]) => [parsePeriodKey(key), value] as [PeriodKey | null, number])
     .filter((point): point is [PeriodKey, number] => point[0] !== null)
   const cumulative = isCumulativeWithinYear(points)
-  const sourceId = (series.source_id ?? 'nuuuwan').toLowerCase()
-  const category = sanitizeNuuuwanCategory(series.category)
-  const subCategory = (series.sub_category ?? '').trim()
-  const measure = resolveMeasure(series.scale, subCategory, entries.map(([, v]) => v), { category, sourceId, cumulative })
+  const measure = resolveMeasure(parsedSeries.scale, subCategory, entries.map(([, v]) => v), { category, sourceId, cumulative })
   const rolled = rollupToAnnual(entries, measure.annualRollup ?? 'last', {
     requireYearEnd: requiresYearEnd(measure, subCategory, cumulative),
   })
@@ -568,7 +628,7 @@ function analyseNuuuwanSeries(series: NuuuwanRawSeries): AnalysedSeries | null {
     sourceId,
     category,
     subCategory,
-    rawScale: series.scale ?? '',
+    rawScale: parsedSeries.scale,
     measure,
     values: rolled.values,
     annual: rolled.frequency === 'annual',
@@ -651,15 +711,25 @@ async function fetchNuuuwanGroups(options: FetchOptions = {}): Promise<Record<st
   }
   const fetchedAt = fetched?.fetchedAt ?? nuuuwanCatalogCache?.fetchedAt ?? new Date().toISOString()
 
-  const analysed = allSeries
-    .map((series) => analyseNuuuwanSeries(series))
-    .filter((series): series is AnalysedSeries => series !== null)
+  const parsedSeries = allSeries.map(parseNuuuwanSeries)
+  // Sibling evidence per region group: does zero occur there as a real value?
+  const groupShowsZero = new Map<string, boolean>()
+  parsedSeries.forEach(({ groupKey, entries }) => {
+    if (!groupKey || entries.length === 0) return
+    const ordered = [...entries].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, v]) => v)
+    groupShowsZero.set(groupKey, (groupShowsZero.get(groupKey) ?? false) || hasMeaningfulZero(ordered))
+  })
+  const analysed = parsedSeries
+    .map((parsed) => {
+      const series = analyseNuuuwanSeries(parsed, parsed.groupKey ? groupShowsZero.get(parsed.groupKey) ?? false : undefined)
+      return series ? { series, resolved: parsed.location } : null
+    })
+    .filter((entry): entry is { series: AnalysedSeries; resolved: ResolvedLocation | null } => entry !== null)
 
   // First pass: geographic series (district/province named in sub_category).
   const geoDrafts = new Map<string, GroupDraft>()
   const nationalCandidates: AnalysedSeries[] = []
-  analysed.forEach((series) => {
-    const resolved = resolveLocationInSubCategory(series.subCategory)
+  analysed.forEach(({ series, resolved }) => {
     if (!resolved) {
       nationalCandidates.push(series)
       return
