@@ -1,0 +1,120 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { fetchDatasetSeries } from '@/services/dataService'
+import { resolveMeasure } from '@/lib/formatDataValue'
+import type { DatasetManifestEntry, MeasureSpec } from '@/types'
+
+/** The curated district indicators (public/data/local) shown in a region profile. */
+export const DISTRICT_INDICATORS: ReadonlyArray<{ id: string; label: string }> = [
+  { id: 'population-by-district-census', label: 'Population' },
+  { id: 'poverty-by-district', label: 'Poverty headcount' },
+  { id: 'unemployment-by-district', label: 'Unemployment' },
+  { id: 'labour-force-participation-by-district', label: 'Labour force participation' },
+  { id: 'literacy-rate-by-district', label: 'Literacy' },
+  { id: 'household-expenditure-by-district', label: 'Household spending' },
+  { id: 'crime-by-district', label: 'Grave crimes' },
+  { id: 'road-accidents-by-district', label: 'Road casualties' },
+]
+
+interface IndicatorSnapshot {
+  entry: DatasetManifestEntry
+  label: string
+  measure: MeasureSpec
+  year: number
+  /** lowercased district → value at `year` */
+  values: Map<string, number>
+  domain: number[]
+}
+
+export interface DistrictIndicator {
+  datasetId: string
+  label: string
+  measure: MeasureSpec
+  year: number
+  value: number | null
+  rank: number | null
+  count: number
+  domain: number[]
+}
+
+const snapshots = new Map<string, Promise<IndicatorSnapshot | null>>()
+
+/** Latest year's district values, via the data service's own local-dataset fetch. */
+function loadSnapshot(entry: DatasetManifestEntry, label: string): Promise<IndicatorSnapshot | null> {
+  const cached = snapshots.get(entry.id)
+  if (cached) return cached
+  const promise = fetchDatasetSeries(entry.id, entry.defaultMetric)
+    .then((series) => {
+      let year = -Infinity
+      for (const point of series) {
+        for (const key of Object.keys(point.values)) year = Math.max(year, Number(key))
+      }
+      if (!Number.isFinite(year)) return null
+      const values = new Map<string, number>()
+      for (const point of series) {
+        const v = point.values[year]
+        if (Number.isFinite(v)) values.set(point.name.toLowerCase(), v)
+      }
+      return {
+        entry,
+        label,
+        measure: resolveMeasure(entry, entry.defaultMetric),
+        year,
+        values,
+        domain: Array.from(values.values()),
+      }
+    })
+    .catch(() => null)
+  snapshots.set(entry.id, promise)
+  return promise
+}
+
+/**
+ * Each curated indicator's value and rank (1 = highest) for one district.
+ * Loads once per session; switching regions is instant.
+ */
+export function useDistrictIndicators(
+  district: string | null,
+  manifest: DatasetManifestEntry[],
+): { indicators: DistrictIndicator[]; loading: boolean } {
+  const [loaded, setLoaded] = useState<IndicatorSnapshot[] | null>(null)
+
+  useEffect(() => {
+    if (manifest.length === 0) return undefined
+    let cancelled = false
+    const entries = DISTRICT_INDICATORS
+      .map(({ id, label }) => ({ entry: manifest.find((d) => d.id === id), label }))
+      .filter((x): x is { entry: DatasetManifestEntry; label: string } => Boolean(x.entry))
+    void Promise.all(entries.map(({ entry, label }) => loadSnapshot(entry, label))).then((results) => {
+      if (!cancelled) setLoaded(results.filter((r): r is IndicatorSnapshot => r !== null))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [manifest])
+
+  if (!district || !loaded) return { indicators: [], loading: Boolean(district) && !loaded }
+  const key = district.toLowerCase()
+  const indicators = loaded.map((snap): DistrictIndicator => {
+    const value = snap.values.get(key) ?? null
+    let rank: number | null = null
+    if (value !== null) {
+      rank = 1
+      snap.values.forEach((v) => {
+        if (v > value) rank! += 1
+      })
+    }
+    return {
+      datasetId: snap.entry.id,
+      label: snap.label,
+      measure: snap.measure,
+      year: snap.year,
+      value,
+      rank,
+      count: snap.values.size,
+      domain: snap.domain,
+    }
+  })
+  return { indicators, loading: false }
+}

@@ -32,8 +32,8 @@ describe('buildMapDataInterpolated', () => {
     )
   })
 
-  // The static year path drops value <= 0. Playback must not, or regions blink
-  // out of the map whenever a segment starts or ends at zero.
+  // A real 0 is a value. Playback must keep it painted, or regions blink out
+  // of the map whenever a segment starts or ends at zero.
   it.each([
     ['district', 'Colombo', 1],
     ['province', 'Western Province', 3],
@@ -41,5 +41,19 @@ describe('buildMapDataInterpolated', () => {
     const rows = buildMapDataInterpolated({ [name]: { 2020: 0, 2021: 0 } }, 2020, 2021, 0.5, level)
 
     expect(rows.map((row) => row.value)).toEqual(Array(rowCount).fill(0))
+  })
+
+  // A year the source did not report is "no data", not 0: playback must not
+  // fade a region toward zero, nor paint it before its first observation.
+  it.each([
+    ['observed both years', { 1971: 100, 1981: 300 }, 0.5, 200],
+    ['first reported at y1, mid-segment', { 1981: 300 }, 0.5, undefined],
+    ['first reported at y1, at y1', { 1981: 300 }, 1, 300],
+    ['last reported at y0, at y0', { 1971: 100 }, 0, 100],
+    ['last reported at y0, mid-segment', { 1971: 100 }, 0.25, undefined],
+  ] as const)('%s', (_label, values, t, expected) => {
+    const rows = buildMapDataInterpolated({ Gampaha: values }, 1971, 1981, t, 'district')
+
+    expect(rows.find((row) => row.name === 'Gampaha')?.value).toBe(expected)
   })
 })

@@ -17,6 +17,7 @@ import {
 import { type AccentTone, DEFAULT_ACCENT_ID, DEFAULT_GRADIENT_ID, getGradientColors } from '@/lib/uiThemePresets'
 import { buildMapDataInterpolated, PROVINCE_TO_DISTRICTS } from '@/lib/mapInterpolation'
 import { orderSeriesByMagnitude } from '@/lib/seriesOrder'
+import { canonicalProvinceName, provinceOfDistrict } from '@/lib/regions'
 
 interface LoadDatasetOptions {
   forceRefresh?: boolean
@@ -28,11 +29,27 @@ interface LoadDatasetOptions {
   silent?: boolean
 }
 
+/** Deep-linkable analysis state (`?dataset=&metric=&year=&region=&tab=`). */
+export interface UrlAnalysisState {
+  dataset?: string
+  metric?: string
+  year?: number
+  region?: string
+  tab?: AppTab
+}
+
 interface AppState {
   mapCenter: LatLngTuple
   zoom: number
+  /**
+   * The shared selection. One of district/province is set, matching the
+   * active dataset's level; every view (map, plots, table, inspector) reads
+   * it and `selectRegion` is the one way views write it.
+   */
   selectedDistrict: string | null
   selectedProvince: string | null
+  /** Extra regions pinned for comparison in Plots and on the map. */
+  comparisonRegions: string[]
 
   datasetManifest: DatasetManifestEntry[]
   catalogLoading: boolean
@@ -97,6 +114,14 @@ interface AppState {
   setZoom: (zoom: number) => void
   selectDistrict: (district: string | null) => void
   selectProvince: (province: string | null) => void
+  /** Select a region by name from any view; routes to district/province by dataset level. */
+  selectRegion: (name: string | null) => void
+  toggleComparisonRegion: (name: string) => void
+  clearComparisonRegions: () => void
+  /** Move the shared year. Uses preloaded series when possible, never resets plot choices. */
+  setYear: (year: number) => void
+  /** Seed state from the URL before the catalog loads (dataset/year/metric/tab/region). */
+  hydrateFromUrl: (state: UrlAnalysisState) => void
   initializeCatalog: (forceRefresh?: boolean) => Promise<void>
   loadDataset: (datasetId: string, year: number, metric?: string, options?: LoadDatasetOptions) => Promise<void>
   setSelectedMetric: (metric: string) => void
@@ -119,8 +144,8 @@ interface AppState {
   setColorScale: (scale: ColorScale) => void
   toggleTooltips: () => void
   resetSelection: () => void
-  /** Updates map data + year from preloaded time series (no network). */
-  applyMapYearFromSeries: (year: number) => void
+  /** Updates map data + year from preloaded time series (no network). False when the series cannot serve that year. */
+  applyMapYearFromSeries: (year: number) => boolean
   /** Linearly interpolates values between two data years for smooth playback. */
   applyMapInterpolatedFrame: (y0: number, y1: number, t: number) => void
   setNumberUseGrouping: (value: boolean) => void
@@ -167,20 +192,21 @@ function buildMapDataFromSeries(
     return []
   }
 
+  // A year the source did not report is "no data" and is omitted; a real 0
+  // is a value and stays on the map (matches playback interpolation).
   if (level === 'district') {
-    return Object.entries(seriesData)
-      .map(([name, values]) => ({
-        name,
-        district: name,
-        value: values[year] ?? 0,
-      }))
-      .filter((row) => row.value > 0)
+    const rows: MapData[] = []
+    for (const [name, values] of Object.entries(seriesData)) {
+      const value = values[year]
+      if (isObserved(value)) rows.push({ name, district: name, value })
+    }
+    return rows
   }
 
   const expanded: MapData[] = []
   for (const [provinceName, values] of Object.entries(seriesData)) {
-    const v = values[year] ?? 0
-    if (v <= 0) continue
+    const v = values[year]
+    if (!isObserved(v)) continue
     const districts = PROVINCE_TO_DISTRICTS[provinceName] ?? []
     for (const d of districts) {
       expanded.push({
@@ -192,6 +218,38 @@ function buildMapDataFromSeries(
     }
   }
   return expanded
+}
+
+function isObserved(value: number | undefined): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+/** Series key matching a region name, case-insensitively (series keys keep source casing). */
+function findSeriesKey(seriesData: Record<string, Record<number, number>>, name: string | null): string | null {
+  if (!name) return null
+  const lowered = name.toLowerCase()
+  return Object.keys(seriesData).find((key) => key.toLowerCase() === lowered) ?? null
+}
+
+/** Keep the selection at the dataset's level: a district maps up to its province on provincial data. */
+function normalizeSelection(
+  selectedDistrict: string | null,
+  selectedProvince: string | null,
+  level: 'district' | 'province' | 'national' | null,
+): { selectedDistrict: string | null; selectedProvince: string | null } {
+  if (level === 'province') {
+    const province = selectedProvince ?? (selectedDistrict ? provinceOfDistrict(selectedDistrict) : null)
+    return { selectedDistrict: null, selectedProvince: province }
+  }
+  if (level === 'district') {
+    return { selectedDistrict, selectedProvince: null }
+  }
+  return { selectedDistrict, selectedProvince }
+}
+
+function withRegionInPlot(selection: string[], seriesKey: string | null): string[] {
+  if (!seriesKey || selection.includes(seriesKey)) return selection
+  return [...selection, seriesKey]
 }
 
 /**
@@ -213,8 +271,7 @@ function minMax(values: number[]): { min: number; max: number } | null {
 }
 
 function deriveColorScaleFromValues(values: number[], gradientPresetId: string): ColorScale {
-  const positives = values.filter((v) => v > 0)
-  const bounds = minMax(positives)
+  const bounds = minMax(values.filter((v) => Number.isFinite(v)))
   return {
     min: bounds?.min ?? DEFAULT_COLOR_SCALE.min,
     max: bounds?.max ?? DEFAULT_COLOR_SCALE.max,
@@ -230,6 +287,7 @@ export const useAppStore = create<AppState>()(
         zoom: 8,
         selectedDistrict: null,
         selectedProvince: null,
+        comparisonRegions: [],
 
         datasetManifest: [],
         catalogLoading: false,
@@ -280,8 +338,69 @@ export const useAppStore = create<AppState>()(
 
         setMapCenter: (center) => set({ mapCenter: center }),
         setZoom: (zoom) => set({ zoom }),
-        selectDistrict: (district) => set({ selectedDistrict: district, selectedProvince: null }),
-        selectProvince: (province) => set({ selectedProvince: province, selectedDistrict: null }),
+        selectDistrict: (district) => get().selectRegion(district),
+        selectProvince: (province) => get().selectRegion(province),
+
+        selectRegion: (name) => {
+          if (!name) {
+            set({ selectedDistrict: null, selectedProvince: null })
+            return
+          }
+          const { currentDatasetLevel, seriesData, plotSeriesSelection } = get()
+          const province = canonicalProvinceName(name)
+          const next = currentDatasetLevel === 'province' || (province && currentDatasetLevel !== 'district')
+            ? { selectedProvince: province ?? provinceOfDistrict(name) ?? name, selectedDistrict: null }
+            : { selectedDistrict: name, selectedProvince: null }
+          const key = findSeriesKey(seriesData, next.selectedProvince ?? next.selectedDistrict)
+          set({ ...next, plotSeriesSelection: withRegionInPlot(plotSeriesSelection, key) })
+        },
+
+        toggleComparisonRegion: (name) => {
+          const { comparisonRegions, seriesData, plotSeriesSelection } = get()
+          const lowered = name.toLowerCase()
+          if (comparisonRegions.some((r) => r.toLowerCase() === lowered)) {
+            set({ comparisonRegions: comparisonRegions.filter((r) => r.toLowerCase() !== lowered) })
+            return
+          }
+          set({
+            comparisonRegions: [...comparisonRegions, name].slice(-6),
+            plotSeriesSelection: withRegionInPlot(plotSeriesSelection, findSeriesKey(seriesData, name)),
+          })
+        },
+
+        clearComparisonRegions: () => set({ comparisonRegions: [] }),
+
+        setYear: (year) => {
+          const state = get()
+          const dataset = state.datasetManifest.find((d) => d.id === state.currentDataset)
+          if (!dataset) return
+          if (state.applyMapYearFromSeries(year)) {
+            // The map moved instantly from the preloaded series; the table
+            // catches up for the same year without blanking anything.
+            void fetchDataset(year, dataset.path)
+              .then((tableData) => {
+                if (get().currentDataset === dataset.id && get().currentYear === year) set({ tableData })
+              })
+              .catch(() => undefined)
+            return
+          }
+          void state.loadDataset(dataset.id, year, state.selectedMetric ?? undefined, { silent: true })
+        },
+
+        hydrateFromUrl: (url) => {
+          const next: Partial<AppState> = {}
+          if (url.dataset) next.currentDataset = url.dataset
+          if (url.year !== undefined) next.currentYear = url.year
+          if (url.metric) next.selectedMetric = url.metric
+          else if (url.dataset) next.selectedMetric = null
+          if (url.tab) next.currentTab = url.tab
+          if (url.region !== undefined) {
+            const province = url.region ? canonicalProvinceName(url.region) : null
+            next.selectedProvince = province
+            next.selectedDistrict = province ? null : url.region || null
+          }
+          set(next)
+        },
 
         initializeCatalog: async (forceRefresh = false) => {
           set({ catalogLoading: true, error: null })
@@ -354,11 +473,12 @@ export const useAppStore = create<AppState>()(
           // keep the old payload rendered while the new one is in flight so
           // we don't flash a loading spinner on background revalidation.
           const currentState = get()
-          const isSameDataset = currentState.currentDataset === datasetId
-            && currentState.currentYear === supportedYear
+          // Same dataset + metric: a year move or a background poll. Keep the
+          // map, plot choices and selection rather than resetting them.
+          const isSameSeries = currentState.currentDataset === datasetId
             && currentState.selectedMetric === selectedMetric
           const keepExistingRender = Boolean(options.silent)
-            && isSameDataset
+            && isSameSeries
             && currentState.data !== null
 
           const requestId = ++_loadRequestId
@@ -445,7 +565,7 @@ export const useAppStore = create<AppState>()(
               resolvedLevel = await inferDatasetLevel(supportedYear, dataset.path, options)
             }
 
-            const values = data.map((entry) => entry.value)
+            const values = data.map((entry) => entry.value).filter((v) => Number.isFinite(v))
             const bounds = minMax(values)
             const colorScale: ColorScale = {
               min: bounds?.min ?? DEFAULT_COLOR_SCALE.min,
@@ -476,15 +596,24 @@ export const useAppStore = create<AppState>()(
             const orderedSeriesKeys = orderSeriesByMagnitude(seriesData, Object.keys(seriesData))
             const defaultPlotSeries = orderedSeriesKeys.slice(0, Math.min(4, orderedSeriesKeys.length))
 
+            const latest = get()
+            const keepPlotChoices = isSameSeries && latest.plotSeriesSelection.length > 0
+            const selection = normalizeSelection(latest.selectedDistrict, latest.selectedProvince, resolvedLevel)
+            const basePlotSeries = (keepPlotChoices ? latest.plotSeriesSelection : defaultPlotSeries)
+              .filter((name) => name in seriesData)
+            const plotSeriesSelection = [selection.selectedProvince ?? selection.selectedDistrict, ...latest.comparisonRegions]
+              .reduce((acc, name) => withRegionInPlot(acc, findSeriesKey(seriesData, name)), basePlotSeries)
+
             set({
               data,
               loading: false,
               colorScale,
               tableData,
               seriesData,
-              plotYearRange: defaultPlotRange,
-              plotSeriesSelection: defaultPlotSeries,
+              plotYearRange: keepPlotChoices && latest.plotYearRange ? latest.plotYearRange : defaultPlotRange,
+              plotSeriesSelection,
               currentDatasetLevel: resolvedLevel,
+              ...selection,
             })
           } catch (err) {
             if (requestId !== _loadRequestId) return
@@ -562,7 +691,7 @@ export const useAppStore = create<AppState>()(
         toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
         setColorScale: (scale) => set({ colorScale: scale }),
         toggleTooltips: () => set((state) => ({ showTooltips: !state.showTooltips })),
-        resetSelection: () => set({ selectedDistrict: null, selectedProvince: null }),
+        resetSelection: () => set({ selectedDistrict: null, selectedProvince: null, comparisonRegions: [] }),
 
         applyMapYearFromSeries: (year: number) => {
           const dataset = get().datasetManifest.find((d) => d.id === get().currentDataset)
@@ -570,14 +699,15 @@ export const useAppStore = create<AppState>()(
           const level = get().currentDatasetLevel
 
           if (!dataset?.hasTime || Object.keys(seriesData).length === 0 || !level || level === 'national') {
-            return
+            return false
           }
 
           const data = buildMapDataFromSeries(seriesData, year, level)
-          if (data.length === 0) return
+          if (data.length === 0) return false
 
           const colorScale = deriveColorScaleFromValues(data.map((e) => e.value), get().gradientPresetId)
           set({ currentYear: year, data, colorScale })
+          return true
         },
 
         applyMapInterpolatedFrame: (y0, y1, t) => {

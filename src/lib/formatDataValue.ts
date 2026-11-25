@@ -427,7 +427,7 @@ const SCALE_WORD: Record<MeasureSpec['scale'], string> = { 1: '', 1e3: "'000", 1
 
 /** Nouns that name whole, countable things: these never show fractional digits. */
 const COUNT_UNIT_RE =
-  /\b(?:persons?|people|population|individuals?|households?|families|rooms?|beds?|vehicles?|incidents?|cases?|crimes?|accidents?|deaths?|births?|students?|pupils?|teachers?|schools?|hospitals?|establishments?|employees?|workers?|tourists?|arrivals?|visitors?|passengers?|members?|voters?|seats?|patients?|doctors?|nurses?|animals?|trees?|buildings?|houses?|dwellings?|firms?|companies|enterprises?|offences?|complaints?|licen[cs]es?|registrations?|applications?|count)\b/i
+  /\b(?:persons?|people|population|individuals?|households?|families|rooms?|beds?|vehicles?|incidents?|cases?|crimes?|accidents?|casualt(?:y|ies)|injur(?:y|ies)|deaths?|births?|students?|pupils?|teachers?|schools?|hospitals?|establishments?|employees?|workers?|tourists?|arrivals?|visitors?|passengers?|members?|voters?|seats?|patients?|doctors?|nurses?|animals?|trees?|buildings?|houses?|dwellings?|firms?|companies|enterprises?|offences?|complaints?|licen[cs]es?|registrations?|applications?|count)\b/i
 const QUANTITY_UNIT_RE =
   /\b(?:tonnes?|tons?|kg|kilograms?|km|kilomet(?:re|er)s?|ha|hectares?|acres?|sq\.?\s?km|litres?|liters?|mw|gwh|kwh|mwh|teus?|ton-km|cubic)\b/i
 const INDEX_RE = /\bindex\b|\bpoints?\b/i
