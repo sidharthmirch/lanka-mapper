@@ -12,6 +12,8 @@ import { sourceShortLabel } from '@/lib/sourceLabels'
 
 export interface CommandSurfaceProps {
   datasetName: string | null
+  /** What the map shows when it is not the published value: "per 100,000 residents". */
+  shownAs?: string | null
   source: DatasetSource | null
   /** The shared analysis year (map, plots reference line, table). */
   year: number | null
@@ -37,6 +39,7 @@ export interface CommandSurfaceProps {
  */
 export default function CommandSurface({
   datasetName,
+  shownAs = null,
   source,
   year,
   regionName,
@@ -76,6 +79,11 @@ export default function CommandSurface({
               >
                 {datasetName}
               </h1>
+              {shownAs && (
+                <span data-testid="context-shown-as" className="hidden min-w-0 shrink truncate text-[13px] text-[var(--ink-2)] sm:inline" title={shownAs}>
+                  {shownAs}
+                </span>
+              )}
               {source && (
                 <span className="hidden shrink-0 text-[11px] font-medium text-[var(--ink-3)] lg:inline">{sourceShortLabel(source)}</span>
               )}

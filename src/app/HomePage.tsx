@@ -39,7 +39,9 @@ import {
 import { formatRank, formatValue } from '@/lib/formatDataValue'
 import type { MapViewportPlacement } from '@/lib/mapViewport'
 import { useActiveDataset, useActiveMeasure, useRegionModel } from '@/hooks/useAnalysis'
-import { resolveClassing } from '@/lib/colorClasses'
+import { useDisplayedValues } from '@/hooks/useDisplayedValues'
+import { classColors as classColorsFor } from '@/lib/mapPalette'
+import { displayTitle, shownAsSuffix, symbolRMax } from '@/lib/displayedValues'
 import { readUrlState, useUrlSync } from '@/hooks/useUrlSync'
 
 const SriLankaMap = dynamic(() => import('@/components/map/SriLankaMap'), {
@@ -105,7 +107,6 @@ export default function HomePage() {
     selectedDistrict,
     selectedProvince,
     comparisonRegions,
-    colorScale,
     showTooltips,
     selectedMetric,
     availableMetrics,
@@ -125,7 +126,6 @@ export default function HomePage() {
     accentPresetId,
     accentTone,
     gradientPresetId,
-    colorScaleMode,
   } = useAppStore(
     useShallow((s) => ({
       sidebarOpen: s.sidebarOpen,
@@ -145,7 +145,6 @@ export default function HomePage() {
       selectedDistrict: s.selectedDistrict,
       selectedProvince: s.selectedProvince,
       comparisonRegions: s.comparisonRegions,
-      colorScale: s.colorScale,
       showTooltips: s.showTooltips,
       selectedMetric: s.selectedMetric,
       availableMetrics: s.availableMetrics,
@@ -165,7 +164,6 @@ export default function HomePage() {
       accentPresetId: s.accentPresetId,
       accentTone: s.accentTone,
       gradientPresetId: s.gradientPresetId,
-      colorScaleMode: s.colorScaleMode,
     })),
   )
 
@@ -194,7 +192,13 @@ export default function HomePage() {
 
   const activeDataset = useActiveDataset()
   const measure = useActiveMeasure()
+  // The Table tab stays on published values; every map view reads the displayed model.
   const regionModel = useRegionModel()
+  const displayed = useDisplayedValues()
+  const mapModel = displayed.model
+  const mapMeasure = displayed.measure
+  const [mapZoom, setMapZoom] = useState(8)
+  const symbolMaxRadius = symbolRMax(mapZoom)
 
   const [mounted, setMounted] = useState(false)
   const [urlReady, setUrlReady] = useState(false)
@@ -250,12 +254,14 @@ export default function HomePage() {
     && Object.keys(seriesData).length > 0,
   )
 
-  const classing = useMemo(
-    () => resolveClassing(regionModel?.domain ?? [], colorScaleMode, colorScale.colors.length),
-    [regionModel?.domain, colorScaleMode, colorScale.colors.length],
+  const mapClassColors = useMemo(
+    () => (displayed.classification ? classColorsFor(displayed.classification, getGradientColors(gradientPresetId), isDarkMode) : []),
+    [displayed.classification, gradientPresetId, isDarkMode],
   )
-  const noDataCount = regionModel ? Math.max(0, regionModel.expectedCount - regionModel.count) : 0
-  const selectedRow = selectedRegionName && regionModel ? regionModel.byName.get(selectedRegionName.toLowerCase()) ?? null : null
+  /** What the map shows: "Crime by District per 100,000 residents". */
+  const shownTitle = activeDataset ? displayTitle(activeDataset.name, displayed.option) : null
+  const tooltipYear = mapPlaybackActive && playbackLinearYear !== null ? Math.round(playbackLinearYear) : currentYear
+  const selectedRow = selectedRegionName && mapModel ? mapModel.byName.get(selectedRegionName.toLowerCase()) ?? null : null
   // The profile lives in the inspector; on the map a compact readout appears
   // only when the inspector is out of view.
   const showSelectionChip = Boolean(selectedRegionName) && (!sidebarOpen || isMobileLayout)
@@ -490,7 +496,7 @@ export default function HomePage() {
     )
   }
 
-  const mapHasRegions = Boolean(data && data.length > 0 && regionModel)
+  const mapHasRegions = Boolean(data && data.length > 0 && mapModel)
 
   const openProfile = () => {
     setInspectorOpenRequest((n) => n + 1)
@@ -511,12 +517,12 @@ export default function HomePage() {
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline gap-2">
               <span className="truncate text-[13.5px] font-semibold text-[var(--ink)]">{selectedRegionName}</span>
-              {selectedRow && regionModel && (
-                <span className="num shrink-0 text-[12px] text-[var(--ink-2)]">{formatRank(selectedRow.rank, regionModel.count)}</span>
+              {selectedRow && mapModel && (
+                <span className="num shrink-0 text-[12px] text-[var(--ink-2)]">{formatRank(selectedRow.rank, mapModel.count)}</span>
               )}
             </div>
             <div className="num text-[13px] font-bold text-[var(--accent)]">
-              {selectedRow ? formatValue(selectedRow.value, measure, 'tooltip', { domain: regionModel?.domain }) : `No data for ${currentYear}`}
+              {selectedRow ? formatValue(selectedRow.value, mapMeasure, 'tooltip', { domain: mapModel?.domain }) : `No data for ${currentYear}`}
             </div>
           </div>
           <button
@@ -541,10 +547,10 @@ export default function HomePage() {
             <div className="min-w-0">
               <div className="truncate text-[13.5px] font-semibold text-[var(--ink)]">{selectedRegionName}</div>
               <div className="num mt-0.5 text-[14px] font-bold text-[var(--accent)]">
-                {selectedRow ? formatValue(selectedRow.value, measure, 'tooltip', { domain: regionModel?.domain }) : `No data for ${currentYear}`}
+                {selectedRow ? formatValue(selectedRow.value, mapMeasure, 'tooltip', { domain: mapModel?.domain }) : `No data for ${currentYear}`}
               </div>
-              {selectedRow && regionModel && (
-                <div className="num text-[11.5px] text-[var(--ink-2)]">{formatRank(selectedRow.rank, regionModel.count)} · {currentYear}</div>
+              {selectedRow && mapModel && (
+                <div className="num text-[11.5px] text-[var(--ink-2)]">{formatRank(selectedRow.rank, mapModel.count)} · {currentYear}</div>
               )}
             </div>
             <button
@@ -583,6 +589,7 @@ export default function HomePage() {
               <div ref={commandSurfaceRef}>
                 <CommandSurface
                   datasetName={activeDataset?.name ?? null}
+                  shownAs={currentTab === 'map' || (currentTab === 'plots' && displayed.option) ? shownAsSuffix(displayed.option) : null}
                   source={currentDatasetSource}
                   year={activeDataset ? currentYear : null}
                   regionName={selectedRegionName}
@@ -615,14 +622,13 @@ export default function HomePage() {
                 {currentTab === 'map' && (
                   <>
                     <SriLankaMap
-                      data={data || []}
+                      data={displayed.rows}
                       datasetLevel={currentDatasetLevel}
                       renderLevel={renderLevel}
                       selectedDistrict={selectedDistrict}
                       selectedProvince={selectedProvince}
                       onDistrictSelect={selectRegion}
                       onProvinceSelect={selectRegion}
-                      colorScale={colorScale}
                       showTooltips={showTooltips}
                       showChoropleth={showChoropleth}
                       showCentroids={showCentroids}
@@ -631,11 +637,20 @@ export default function HomePage() {
                       showGrid={showGrid}
                       showBasins={showBasins}
                       isDarkMode={isDarkMode}
-                      measure={measure}
-                      model={regionModel}
-                      year={currentYear}
+                      measure={mapMeasure}
+                      rawMeasure={displayed.rawMeasure}
+                      model={mapModel}
+                      year={tooltipYear}
+                      display={displayed.display}
+                      option={displayed.option}
+                      rowsByName={displayed.byName}
+                      missingDenominator={displayed.missingDenominator}
+                      classification={displayed.classification}
+                      classColors={mapClassColors}
+                      rawMax={displayed.rawMax}
+                      rMax={symbolMaxRadius}
+                      onZoomChange={setMapZoom}
                       comparisonRegions={comparisonRegions}
-                      colorBreaks={classing.mode === 'quantile' ? classing.breaks : null}
                       sidebarOpen={sidebarOpen}
                       accentColor={getAccentUiPalette(accentPresetId, accentTone, isDarkMode).main}
                       mapPlaybackActive={mapPlaybackActive}
@@ -660,12 +675,13 @@ export default function HomePage() {
                       </Box>
                     )}
 
-                    {mapHasRegions && regionModel && !rankingsHidden && isMobileLayout && (
+                    {mapHasRegions && mapModel && !rankingsHidden && isMobileLayout && (
                       <div data-map-overlay-role="rankings" className="absolute left-3 top-3 w-[min(248px,calc(100%-5rem))]">
                         <RankingsChart
                           defaultCollapsed
-                          model={regionModel}
-                          measure={measure}
+                          model={mapModel}
+                          measure={mapMeasure}
+                          title={shownTitle}
                           selected={selectedRegionName}
                           onSelect={selectRegion}
                           playbackActive={mapPlaybackActive}
@@ -674,7 +690,7 @@ export default function HomePage() {
                       </div>
                     )}
 
-                    {mapHasRegions && regionModel && !rankingsHidden && !isMobileLayout && (
+                    {mapHasRegions && mapModel && !rankingsHidden && !isMobileLayout && (
                       <FloatingPanel
                         label="Top Regions"
                         onClose={() => setRankingsHidden(true)}
@@ -682,8 +698,9 @@ export default function HomePage() {
                         className="absolute left-3 top-3 w-[min(248px,calc(100%-5rem))] md:w-[min(270px,calc(100%-1rem))] xl:w-[300px]"
                       >
                         <RankingsChart
-                          model={regionModel}
-                          measure={measure}
+                          model={mapModel}
+                          measure={mapMeasure}
+                          title={shownTitle}
                           selected={selectedRegionName}
                           onSelect={selectRegion}
                           playbackActive={mapPlaybackActive}
@@ -704,18 +721,31 @@ export default function HomePage() {
                       </button>
                     )}
 
-                    <div className="pointer-events-none absolute right-[calc(var(--map-rail-clearance)+0.75rem)] top-3 z-[var(--layer-map-overlay)] flex max-w-[min(18rem,calc(100%-1.5rem))] flex-col items-end gap-2">
-                      {mapHasRegions && showChoropleth && (
+                    {/* Phones: the compact legend docks bottom-left above the timeline, clear of the rankings card. */}
+                    <div
+                      className={isMobileLayout
+                        ? 'pointer-events-none absolute bottom-[calc(var(--map-timeline-clearance)+0.75rem)] left-3 z-[var(--layer-map-overlay)] flex max-w-[calc(100%-5.5rem)] flex-col items-start gap-2'
+                        : 'pointer-events-none absolute right-[calc(var(--map-rail-clearance)+0.75rem)] top-3 z-[var(--layer-map-overlay)] flex max-w-[min(18rem,calc(100%-1.5rem))] flex-col items-end gap-2'}
+                    >
+                      {mapHasRegions && mapModel && (showChoropleth || displayed.display === 'symbols') && (
                         <MapColorLegend
-                          colorScale={colorScale}
-                          measure={measure}
-                          domain={regionModel?.domain ?? []}
+                          display={displayed.display}
+                          measure={mapMeasure}
+                          rawMeasure={displayed.rawMeasure}
+                          classification={displayed.classification}
+                          colors={mapClassColors}
+                          counts={displayed.classCounts}
+                          noDataCount={displayed.noDataCount}
+                          level={mapModel.level}
+                          domain={mapModel.domain}
                           metricLabel={availableMetrics.length > 1 ? selectedMetric : null}
-                          noDataCount={noDataCount}
-                          classing={classing}
-                          ramp={isDarkMode ? colorScale.colors : [...colorScale.colors].reverse()}
-                          animateValues={mapPlaybackActive}
-                          animationDurationMs={mapPlaybackFrameMs}
+                          denominatorCaption={displayed.denominatorCaption}
+                          note={displayed.note}
+                          rawMax={displayed.rawMax}
+                          rMax={symbolMaxRadius}
+                          showTotals={showCentroids && displayed.display === 'normalized-choropleth' && displayed.rawMeasure.additive}
+                          isDark={isDarkMode}
+                          compact={isMobileLayout}
                         />
                       )}
                       {showSelectionChip && !isMobileLayout && selectionReadout}
@@ -774,9 +804,9 @@ export default function HomePage() {
                 {currentTab === 'plots' && (
                   <TimeSeriesChart
                     years={years}
-                    seriesData={seriesData}
+                    seriesData={displayed.option ? displayed.series.values : seriesData}
                     dataset={activeDataset}
-                    measure={measure}
+                    measure={displayed.option ? mapMeasure : measure}
                     metric={availableMetrics.length > 1 ? selectedMetric : null}
                     secondarySource={currentDatasetSecondarySource}
                     yearRange={plotYearRange ?? [sortedYears[0] ?? currentYear, sortedYears[sortedYears.length - 1] ?? currentYear]}

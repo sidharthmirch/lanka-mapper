@@ -13,6 +13,10 @@
  *     declared sourceDecimals match the values
  * Geo: district/province geojson have exactly 25 / 9 unique named features.
  * NADA: catalog snapshot ids unique, years valid.
+ * Map decisions (warning only, never fails): mappable dataset×metric pairs
+ *   with no reviewed decision in src/data/map-decisions.json, or a stale /
+ *   rejected one (scripts/review-datasets.mjs --offline). They fall back to
+ *   the rule table until reviewed.
  * Upstream (skipped with --offline): the LDFLK district/province tables
  *   (latest year each) and nuuuwan all.json parse, and their region labels
  *   resolve with the app's own rules (src/lib/regions.ts and
@@ -24,6 +28,7 @@
  *   LANKA_MAPPER_FETCH_CACHE=dir  reuse downloaded upstream files between runs
  *   GITHUB_TOKEN / GH_TOKEN       authenticate the GitHub tree request
  */
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
@@ -481,9 +486,71 @@ async function checkNuuuwan() {
 
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Denominators (src/data/denominators.json, used by src/lib/normalize.ts)
+// ---------------------------------------------------------------------------
+
+async function checkDenominators() {
+  const scope = 'denominators'
+  const rel = 'src/data/denominators.json'
+  if (!fs.existsSync(path.join(ROOT, rel))) return fail(scope, `${rel} missing; run npm run build-denominators`)
+  const data = readJson(rel)
+  const geo = (f) => readJson(`public/data/sri-lanka-${f}.geojson`).features.map((x) => x.properties.name)
+  for (const [level, names] of [['district', geo('districts')], ['province', geo('provinces')]]) {
+    const expected = level === 'district' ? 25 : 9
+    if (names.length !== expected) fail(scope, `${level} geojson has ${names.length} names`)
+    for (const n of names) {
+      const a = data.area?.[level]?.[n]
+      if (!a || !(a.km2 > 0)) fail(scope, `no land area for ${level} ${n}`)
+      else if (a.basis === 'geodesic' && Math.abs(a.deviationPct) > 1) fail(scope, `${level} ${n}: geodesic area ${a.deviationPct}% from official but stored as geodesic`)
+      const years = Object.entries(data.population?.[level]?.[n] ?? {})
+      if (years.length === 0) fail(scope, `no population for ${level} ${n}`)
+      for (const [y, p] of years) if (!(p.value > 0) || !['census', 'estimate'].includes(p.basis)) fail(scope, `${level} ${n} ${y}: bad population ${JSON.stringify(p)}`)
+    }
+    const extra = Object.keys(data.area?.[level] ?? {}).filter((n) => !names.includes(n))
+    if (extra.length) fail(scope, `${level} names not in geojson: ${extra.join(', ')}`)
+  }
+  // In sync with its inputs (geojson, census file, nuuuwan snapshot, official table).
+  try {
+    const builder = await import(pathToFileURL(path.join(ROOT, 'scripts/build-denominators.mjs')).href)
+    const fresh = builder.serialize(await builder.buildDenominators())
+    if (fresh !== fs.readFileSync(path.join(ROOT, rel), 'utf8')) fail(scope, `${rel} is out of date with its inputs; run npm run build-denominators`)
+  } catch (e) {
+    warn(scope, `could not rebuild to check sync: ${e.message}`)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Map decisions (src/data/map-decisions.json): pending reviews warn, never fail
+// ---------------------------------------------------------------------------
+
+function checkMapDecisions() {
+  const scope = 'map-decisions'
+  let report
+  try {
+    const out = execFileSync(process.execPath, ['--no-warnings', path.join(ROOT, 'scripts/review-datasets.mjs'), '--json', '--offline'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    report = JSON.parse(out)
+  } catch (e) {
+    warn(scope, `could not run the review queue: ${String(e.message).split('\n')[0]}`)
+    return 'map decisions (not checked)'
+  }
+  if (report.pending.length) {
+    const ids = report.pending.map((p) => `${p.key} [${p.status}]`)
+    warn(scope, `${report.pending.length} dataset×metric pair(s) pending review (rule-table fallback until reviewed; run npm run review:datasets): ${ids.join('; ')}`)
+  }
+  if (report.orphaned.length) warn(scope, `${report.orphaned.length} orphaned decision(s): ${report.orphaned.join('; ')}`)
+  return `map decisions ${report.reviewed}/${report.pairs}`
+}
+
 const localCount = checkLocalDatasets()
 const nadaCount = checkNada()
-const summary = [`${localCount} curated datasets`, `${nadaCount} NADA studies`, 'geo 25/9']
+await checkDenominators()
+const summary = [`${localCount} curated datasets`, `${nadaCount} NADA studies`, 'geo 25/9', 'denominators 25/9', checkMapDecisions()]
 if (!OFFLINE) {
   for (const [label, check] of [['LDFLK tables', checkLdflk], ['nuuuwan series', checkNuuuwan]]) {
     try {

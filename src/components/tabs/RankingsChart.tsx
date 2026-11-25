@@ -11,7 +11,10 @@ import { useAnimatedScalar } from '@/hooks/useAnimatedScalar'
 
 interface RankingsChartProps {
   model: RegionModel
+  /** The displayed measure: rankings rank what the map shows. */
   measure: MeasureSpec
+  /** What is shown: "Crime by District per 100,000 residents". */
+  title?: string | null
   selected: string | null
   onSelect: (name: string) => void
   /** Start collapsed (phones): the list opens on demand instead of covering the map. */
@@ -94,6 +97,7 @@ function RankingRow({
 export default function RankingsChart({
   model,
   measure,
+  title = null,
   selected,
   onSelect,
   defaultCollapsed = false,
@@ -152,6 +156,9 @@ export default function RankingsChart({
   }
 
   const levelNoun = model.level === 'province' ? 'provinces' : 'districts'
+  const shown = title
+    ? (!unit || title.includes(unit) ? title : `${title} · ${unit}`)
+    : unit || `${model.count} ${levelNoun}`
 
   return (
     <Box
@@ -166,11 +173,12 @@ export default function RankingsChart({
         onClick={handleToggleCollapsed}
         aria-expanded={!effectiveCollapsed}
       >
-        <span className="flex min-w-0 items-baseline gap-2">
-          <span className="term-label">Top Regions</span>
-          <span className="unit truncate">
-            {model.year} · {unit || `${model.count} ${levelNoun}`}
+        <span className="min-w-0">
+          <span className="flex items-baseline gap-2">
+            <span className="term-label">Top Regions</span>
+            <span className="num unit">{model.year}</span>
           </span>
+          <span className="unit line-clamp-2 !whitespace-normal leading-snug" title={shown}>{shown}</span>
         </span>
         {effectiveCollapsed ? (
           <KeyboardArrowDownIcon fontSize="small" sx={{ color: 'var(--ink-3)' }} />

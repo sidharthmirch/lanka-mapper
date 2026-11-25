@@ -2,7 +2,7 @@
 
 import { create } from 'zustand'
 import { persist, devtools } from 'zustand/middleware'
-import type { AppTab, ColorScale, DatasetSource, LatLngTuple, MapAdminLevel, MapData, TabularData, ThemeMode, DatasetManifestEntry } from '@/types'
+import type { AppTab, DatasetSource, LatLngTuple, MapAdminLevel, MapData, TabularData, ThemeMode, DatasetManifestEntry } from '@/types'
 import {
   fetchDataset,
   fetchDatasetCatalog,
@@ -16,11 +16,11 @@ import {
   normalizeDistrict,
   normalizeProvince,
 } from '@/services/dataService'
-import { type AccentTone, DEFAULT_ACCENT_ID, DEFAULT_GRADIENT_ID, getGradientColors } from '@/lib/uiThemePresets'
+import { type AccentTone, DEFAULT_ACCENT_ID, DEFAULT_GRADIENT_ID } from '@/lib/uiThemePresets'
 import { buildMapDataInterpolated, PROVINCE_TO_DISTRICTS } from '@/lib/mapInterpolation'
 import { orderSeriesByMagnitude } from '@/lib/seriesOrder'
 import { canonicalProvinceName, provinceOfDistrict } from '@/lib/regionNames'
-import type { ColorScaleMode } from '@/lib/colorClasses'
+import type { ValueMode } from '@/lib/displayedValues'
 
 interface LoadDatasetOptions {
   forceRefresh?: boolean
@@ -39,6 +39,15 @@ export interface UrlAnalysisState {
   year?: number
   region?: string
   tab?: AppTab
+  /** "Show as" choice; omitted means 'auto'. */
+  norm?: ValueMode
+}
+
+/** The playback frame on the map, when playback is between two data years. */
+export interface MapFrame {
+  y0: number
+  y1: number
+  t: number
 }
 
 interface AppState {
@@ -99,7 +108,6 @@ interface AppState {
   /** Live CEB generation-mix panel. */
   showCebLive: boolean
   currentTab: AppTab
-  colorScale: ColorScale
   showTooltips: boolean
   themeMode: ThemeMode
   /** UI accent (MUI primary + `--primary`). */
@@ -108,8 +116,14 @@ interface AppState {
   accentTone: AccentTone
   /** Choropleth / region shading color ramp. */
   gradientPresetId: string
-  /** How values map to the ramp: auto picks quantiles for skewed data. */
-  colorScaleMode: ColorScaleMode
+  /**
+   * What the map shows for the active dataset: 'auto' follows the map
+   * decision, 'total' draws proportional symbols, an option id picks that
+   * rate. Reset to 'auto' when the dataset or metric changes; in the URL as `norm`.
+   */
+  valueMode: ValueMode
+  /** Interpolated playback frame; null when the map shows a data year. */
+  mapFrame: MapFrame | null
 
   setMapCenter: (center: LatLngTuple) => void
   setZoom: (zoom: number) => void
@@ -141,21 +155,14 @@ interface AppState {
   setAccentPresetId: (id: string) => void
   setAccentTone: (tone: AccentTone) => void
   setGradientPresetId: (id: string) => void
-  setColorScaleMode: (mode: ColorScaleMode) => void
+  setValueMode: (mode: ValueMode) => void
   toggleSidebar: () => void
-  setColorScale: (scale: ColorScale) => void
   toggleTooltips: () => void
   resetSelection: () => void
   /** Updates map data + year from preloaded time series (no network). False when the series cannot serve that year. */
   applyMapYearFromSeries: (year: number) => boolean
   /** Linearly interpolates values between two data years for smooth playback. */
   applyMapInterpolatedFrame: (y0: number, y1: number, t: number) => void
-}
-
-const DEFAULT_COLOR_SCALE: ColorScale = {
-  min: 0,
-  max: 100,
-  colors: getGradientColors(DEFAULT_GRADIENT_ID),
 }
 
 const SRI_LANKA_CENTER: LatLngTuple = [7.8731, 80.7718]
@@ -252,33 +259,6 @@ function withRegionInPlot(selection: string[], seriesKey: string | null): string
   return [...selection, seriesKey]
 }
 
-/**
- * Stack-safe min/max scan. `Math.min(...arr)` / `Math.max(...arr)` use the
- * call stack for arguments and can blow up beyond ~tens of thousands of
- * entries — fine for Sri Lanka districts, but cheap insurance for future
- * national-level series.
- */
-function minMax(values: number[]): { min: number; max: number } | null {
-  if (values.length === 0) return null
-  let min = values[0]
-  let max = values[0]
-  for (let i = 1; i < values.length; i++) {
-    const v = values[i]
-    if (v < min) min = v
-    if (v > max) max = v
-  }
-  return { min, max }
-}
-
-function deriveColorScaleFromValues(values: number[], gradientPresetId: string): ColorScale {
-  const bounds = minMax(values.filter((v) => Number.isFinite(v)))
-  return {
-    min: bounds?.min ?? DEFAULT_COLOR_SCALE.min,
-    max: bounds?.max ?? DEFAULT_COLOR_SCALE.max,
-    colors: getGradientColors(gradientPresetId),
-  }
-}
-
 export const useAppStore = create<AppState>()(
   devtools(
     persist(
@@ -325,7 +305,6 @@ export const useAppStore = create<AppState>()(
         showBasins: false,
         showCebLive: false,
         currentTab: 'map',
-        colorScale: DEFAULT_COLOR_SCALE,
         showTooltips: true,
         // Dark-first: the terminal boots into the warm-dark register. A returning
         // user who explicitly chose light keeps it (see migrate v8).
@@ -333,7 +312,8 @@ export const useAppStore = create<AppState>()(
         accentPresetId: DEFAULT_ACCENT_ID,
         accentTone: 'main',
         gradientPresetId: DEFAULT_GRADIENT_ID,
-        colorScaleMode: 'auto',
+        valueMode: 'auto',
+        mapFrame: null,
 
         setMapCenter: (center) => set({ mapCenter: center }),
         setZoom: (zoom) => set({ zoom }),
@@ -397,6 +377,8 @@ export const useAppStore = create<AppState>()(
           // A link names its tab only when it is not the map.
           if (url.tab) next.currentTab = url.tab
           else if (url.dataset) next.currentTab = 'map'
+          // The link's "Show as" choice, or the recommendation.
+          if (url.dataset || url.norm) next.valueMode = url.norm ?? 'auto'
           if (url.region !== undefined) {
             const province = url.region ? canonicalProvinceName(url.region) : null
             next.selectedProvince = province
@@ -461,8 +443,9 @@ export const useAppStore = create<AppState>()(
 
           // Switching to a different dataset returns the choropleth to that
           // dataset's native granularity; metric/year changes keep the drill level.
+          // A new dataset also starts from its recommended "Show as".
           if (get().currentDataset !== datasetId) {
-            set({ mapAdminLevel: null })
+            set({ mapAdminLevel: null, valueMode: 'auto' })
           }
 
           const forceRefresh = Boolean(options.forceRefresh)
@@ -505,10 +488,7 @@ export const useAppStore = create<AppState>()(
               data: null,
               tableData: null,
               seriesData: {},
-              colorScale: {
-                ...DEFAULT_COLOR_SCALE,
-                colors: getGradientColors(get().gradientPresetId),
-              },
+              mapFrame: null,
               currentDataset: datasetId,
               currentYear: supportedYear,
               selectedMetric,
@@ -568,14 +548,6 @@ export const useAppStore = create<AppState>()(
               resolvedLevel = await inferDatasetLevel(supportedYear, dataset.path, options)
             }
 
-            const values = data.map((entry) => entry.value).filter((v) => Number.isFinite(v))
-            const bounds = minMax(values)
-            const colorScale: ColorScale = {
-              min: bounds?.min ?? DEFAULT_COLOR_SCALE.min,
-              max: bounds?.max ?? DEFAULT_COLOR_SCALE.max,
-              colors: getGradientColors(get().gradientPresetId),
-            }
-
             const tableData = await fetchDataset(supportedYear, dataset.path, options)
 
             const shouldLoadSeries = dataset.hasTime
@@ -619,7 +591,7 @@ export const useAppStore = create<AppState>()(
             set({
               data,
               loading: false,
-              colorScale,
+              mapFrame: null,
               tableData,
               seriesData,
               plotYearRange: keepPlotChoices && latest.plotYearRange ? latest.plotYearRange : defaultPlotRange,
@@ -642,10 +614,6 @@ export const useAppStore = create<AppState>()(
                 error: err instanceof Error ? err.message : 'Failed to load dataset',
                 loading: false,
                 data: null,
-                colorScale: {
-                  ...DEFAULT_COLOR_SCALE,
-                  colors: getGradientColors(get().gradientPresetId),
-                },
               })
             }
           }
@@ -661,8 +629,8 @@ export const useAppStore = create<AppState>()(
         },
 
         setSelectedMetric: (metric) => {
-          const { currentDataset, currentYear } = get()
-          set({ selectedMetric: metric })
+          const { currentDataset, currentYear, selectedMetric } = get()
+          set(metric === selectedMetric ? { selectedMetric: metric } : { selectedMetric: metric, valueMode: 'auto' })
 
           if (currentDataset) {
             void get().loadDataset(currentDataset, currentYear, metric)
@@ -689,16 +657,9 @@ export const useAppStore = create<AppState>()(
         setThemeMode: (mode) => set({ themeMode: mode }),
         setAccentPresetId: (id) => set({ accentPresetId: id }),
         setAccentTone: (tone) => set({ accentTone: tone }),
-        setColorScaleMode: (mode) => set({ colorScaleMode: mode }),
-        setGradientPresetId: (id) => set((state) => ({
-          gradientPresetId: id,
-          colorScale: {
-            ...state.colorScale,
-            colors: getGradientColors(id),
-          },
-        })),
+        setValueMode: (mode) => set({ valueMode: mode }),
+        setGradientPresetId: (id) => set({ gradientPresetId: id }),
         toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
-        setColorScale: (scale) => set({ colorScale: scale }),
         toggleTooltips: () => set((state) => ({ showTooltips: !state.showTooltips })),
         resetSelection: () => set({ selectedDistrict: null, selectedProvince: null, comparisonRegions: [] }),
 
@@ -714,8 +675,8 @@ export const useAppStore = create<AppState>()(
           const data = buildMapDataFromSeries(seriesData, year, level)
           if (data.length === 0) return false
 
-          const colorScale = deriveColorScaleFromValues(data.map((e) => e.value), get().gradientPresetId)
-          set({ currentYear: year, data, colorScale })
+          // Classes are fixed over all years (useDisplayedValues), so a year move only swaps values.
+          set({ currentYear: year, data, mapFrame: null })
           return true
         },
 
@@ -731,23 +692,14 @@ export const useAppStore = create<AppState>()(
           const data = buildMapDataInterpolated(seriesData, y0, y1, t, level)
           if (data.length === 0) return
 
-          // Derive the color scale from the endpoint years (y0 and y1) rather than the
-          // current interpolated values, so the min/max domain stays stable across
-          // every frame in the segment and the legend doesn't jitter.
-          const endpointData = [
-            ...buildMapDataInterpolated(seriesData, y0, y1, 0, level),
-            ...buildMapDataInterpolated(seriesData, y0, y1, 1, level),
-          ]
-          const colorScale = deriveColorScaleFromValues(
-            endpointData.map((e) => e.value),
-            get().gradientPresetId,
-          )
-          set({ data, colorScale })
+          // The frame lets the displayed model interpolate rates between data
+          // years; breaks stay fixed and colours snap by class (R5.5).
+          set({ data, mapFrame: { y0, y1, t } })
         },
       }),
       {
         name: 'sri-lanka-visualizer',
-        version: 9,
+        version: 10,
         migrate: (persistedState: unknown, version: number) => {
           const state = persistedState as Record<string, unknown>
           if (version === 0) {
@@ -788,6 +740,11 @@ export const useAppStore = create<AppState>()(
             delete state.numberUseGrouping
             delete state.numberMaxSigFigs
           }
+          if (version < 10) {
+            // Auto / Linear / Quantile retired: classes are chosen per dataset (classify.ts).
+            delete state.colorScaleMode
+            delete state.colorScale
+          }
           return state as unknown as AppState
         },
         partialize: (state) => ({
@@ -801,7 +758,6 @@ export const useAppStore = create<AppState>()(
           accentPresetId: state.accentPresetId,
           accentTone: state.accentTone,
           gradientPresetId: state.gradientPresetId,
-          colorScaleMode: state.colorScaleMode,
         }),
       },
     ),
@@ -844,7 +800,6 @@ export const useUIState = () => useAppStore((state) => ({
   showCentroids: state.showCentroids,
   mapAdminLevel: state.mapAdminLevel,
   currentTab: state.currentTab,
-  colorScale: state.colorScale,
   showTooltips: state.showTooltips,
   themeMode: state.themeMode,
   accentPresetId: state.accentPresetId,

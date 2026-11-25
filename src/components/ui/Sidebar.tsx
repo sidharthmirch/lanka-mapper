@@ -21,6 +21,8 @@ import ShuffleIcon from '@mui/icons-material/Shuffle'
 import type { AppTab, MapAdminLevel } from '@/types'
 import { useAppStore } from '@/store'
 import { useActiveDataset, useActiveMeasure, useRegionModel, useSelectedRegion } from '@/hooks/useAnalysis'
+import { useDisplayedValues } from '@/hooks/useDisplayedValues'
+import { showAsHelp, valueModeForChoice, type ShowAsChoice } from '@/lib/displayedValues'
 import { REGION_SHADING_GRADIENT_CSS } from '@/lib/uiThemePresets'
 import type { MapViewportPlacement } from '@/lib/mapViewport'
 import PlotSeriesPicker from '@/components/tabs/PlotSeriesPicker'
@@ -91,24 +93,107 @@ const plotYearRangeSliderSx = {
   '& .MuiSlider-markLabel[data-index="0"]': { transform: 'translateX(0)' },
 } as const
 
-function LayerRow({ swatch, label, hint, checked, onChange }: {
+function LayerRow({ swatch, label, hint, checked, onChange, disabled = false }: {
   swatch: ReactNode
   label: string
   hint?: string
   checked: boolean
   onChange: (checked: boolean) => void
+  /** Not applicable to this dataset; the hint says why. */
+  disabled?: boolean
 }) {
   return (
-    <label data-touch-target className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 transition-colors hover:bg-[var(--surface-2)]">
-      <span className="flex min-w-0 items-center gap-2">
+    <label
+      data-touch-target
+      className={`flex items-center justify-between gap-2 rounded-md px-2 py-1 transition-colors ${disabled ? 'cursor-default' : 'cursor-pointer hover:bg-[var(--surface-2)]'}`}
+    >
+      <span className={`flex min-w-0 items-center gap-2 ${disabled ? 'opacity-60' : ''}`}>
         <span aria-hidden className="flex w-4 shrink-0 justify-center">{swatch}</span>
         <span className="min-w-0">
           <span className="block text-[12.5px] font-semibold text-[var(--ink)]">{label}</span>
           {hint && <span className="block text-[11px] leading-snug text-[var(--ink-3)]">{hint}</span>}
         </span>
       </span>
-      <Switch size="small" checked={checked} onChange={(_, value) => onChange(value)} inputProps={{ 'aria-label': label }} />
+      <Switch size="small" checked={checked && !disabled} disabled={disabled} onChange={(_, value) => onChange(value)} inputProps={{ 'aria-label': label }} />
     </label>
+  )
+}
+
+/** Segment states shared by the inspector's radio groups: hover, keyboard focus, selected, disabled. */
+function segmentSx(checked: boolean) {
+  return {
+    color: checked ? 'var(--on-accent)' : 'var(--ink-2)',
+    backgroundColor: checked ? 'var(--accent)' : 'var(--surface-2)',
+    transition: 'background-color 150ms ease, color 150ms ease',
+    '&:hover': { backgroundColor: checked ? 'var(--accent)' : 'var(--surface-3)', color: checked ? 'var(--on-accent)' : 'var(--ink)' },
+    '&.Mui-focusVisible': { outline: '2px solid var(--accent)', outlineOffset: '1px' },
+    '&.Mui-disabled': { opacity: 0.45 },
+  } as const
+}
+
+/**
+ * "Show as": the recommended rate, other valid rates, and Total. More than
+ * three choices collapse to Rate | Total plus a select for which rate.
+ */
+function ShowAsControl({ choices, selected, help, disabled, onChoose }: {
+  choices: ShowAsChoice[]
+  selected: ShowAsChoice['id']
+  help: string
+  disabled: boolean
+  onChoose: (id: ShowAsChoice['id']) => void
+}) {
+  const rates = choices.filter((c) => c.id !== 'total')
+  const compact = choices.length > 3
+  const isRate = selected !== 'total'
+  const [lastRate, setLastRate] = useState<ShowAsChoice['id']>(isRate ? selected : rates[0]?.id ?? 'total')
+  useEffect(() => {
+    if (selected !== 'total') setLastRate(selected)
+  }, [selected])
+  const segments: ShowAsChoice[] = compact
+    ? [{ id: isRate ? selected : (rates.some((r) => r.id === lastRate) ? lastRate : rates[0].id), label: 'Rate' }, { id: 'total', label: 'Total' }]
+    : choices
+  return (
+    <section aria-labelledby="show-as-heading" className="border-t border-rule/70 pt-2">
+      <h3 id="show-as-heading" className="term-label mb-1.5">Show as</h3>
+      <Box
+        role="radiogroup"
+        aria-labelledby="show-as-heading"
+        className="grid gap-1"
+        sx={{ gridTemplateColumns: `repeat(${segments.length}, minmax(0, 1fr))` }}
+      >
+        {segments.map((choice) => {
+          const checked = compact ? (choice.id === 'total') === !isRate : choice.id === selected
+          return (
+            <ButtonBase
+              key={choice.label}
+              role="radio"
+              aria-checked={checked}
+              disabled={disabled}
+              onClick={() => onChoose(choice.id)}
+              className="min-h-8 rounded-md px-1.5 py-1 text-[12px] font-semibold leading-tight"
+              sx={segmentSx(checked)}
+            >
+              {choice.label}
+            </ButtonBase>
+          )
+        })}
+      </Box>
+      {compact && isRate && (
+        <>
+          <label htmlFor="show-as-rate" className="sr-only">Rate</label>
+          <select
+            id="show-as-rate"
+            value={selected}
+            disabled={disabled}
+            onChange={(e) => onChoose(e.target.value as ShowAsChoice['id'])}
+            className="mt-1 h-8 w-full rounded-md border border-[var(--border-2)] bg-[var(--surface)] px-2 text-[12.5px] font-semibold text-[var(--ink)] transition-colors hover:border-[var(--accent)] focus-visible:border-[var(--accent)] focus-visible:outline-none disabled:opacity-45"
+          >
+            {rates.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+          </select>
+        </>
+      )}
+      <p className="mt-1 text-[12px] leading-snug text-[var(--ink-3)]">{help}</p>
+    </section>
   )
 }
 
@@ -189,8 +274,13 @@ export default function Sidebar({
   const [layersOpen, setLayersOpen] = useState(false)
 
   const active = useActiveDataset()
-  const measure = useActiveMeasure()
-  const model = useRegionModel()
+  const rawMeasure = useActiveMeasure()
+  const rawModel = useRegionModel()
+  const displayed = useDisplayedValues()
+  // Map and Plots read the displayed values (rates when normalised); the Table stays on published values.
+  const showsDisplayed = currentTab === 'map' || currentTab === 'plots'
+  const model = showsDisplayed ? displayed.model : rawModel
+  const measure = showsDisplayed ? displayed.measure : rawMeasure
   const selected = useSelectedRegion()
   const {
     manifest,
@@ -204,8 +294,7 @@ export default function Sidebar({
     selectRegion,
     toggleComparisonRegion,
     clearComparisonRegions,
-    colorScaleMode,
-    setColorScaleMode,
+    setValueMode,
   } = useAppStore(useShallow((s) => ({
     manifest: s.datasetManifest,
     year: s.currentYear,
@@ -218,9 +307,18 @@ export default function Sidebar({
     selectRegion: s.selectRegion,
     toggleComparisonRegion: s.toggleComparisonRegion,
     clearComparisonRegions: s.clearComparisonRegions,
-    colorScaleMode: s.colorScaleMode,
-    setColorScaleMode: s.setColorScaleMode,
+    setValueMode: s.setValueMode,
   })))
+
+  const selectedChoice: ShowAsChoice['id'] = displayed.option?.id ?? 'total'
+  const showAsText = displayed.decision ? showAsHelp(displayed.resolved, displayed.decision.reason) : ''
+  const levelNoun = displayed.level === 'province' ? 'province' : 'district'
+  /** The markers row: totals over a rate (rate = colour, total = size), or why it does not apply. */
+  const markers = displayed.display === 'normalized-choropleth' && displayed.rawMeasure.additive
+    ? { label: 'Totals as circles', hint: 'Circle area shows the published total; colour shows the rate', disabled: false }
+    : displayed.display === 'symbols'
+      ? { label: 'Totals as circles', hint: 'The map already sizes circles by the total', disabled: true }
+      : { label: 'Totals as circles', hint: 'These values are rates or averages, so there is no total to size', disabled: true }
 
   const sortedYears = useMemo(() => [...(active?.years ?? [])].sort((a, b) => a - b), [active?.years])
   const sliderMarks = useMemo(() => {
@@ -245,7 +343,7 @@ export default function Sidebar({
       : [new Date().getFullYear(), new Date().getFullYear()]
 
   const seriesNames = useMemo(() => Object.keys(seriesData).sort((a, b) => a.localeCompare(b)), [seriesData])
-  const enabledLayerCount = [showChoropleth, showCentroids, showRivers, showBasins, showPlants, showGrid, showCebLive].filter(Boolean).length
+  const enabledLayerCount = [showChoropleth, showCentroids && !markers.disabled, showRivers, showBasins, showPlants, showGrid, showCebLive].filter(Boolean).length
   const showRandom = currentTab !== 'sources' && Boolean(onRandomPick)
 
   // Focus moves into the sheet only when a person opened it. The first-load
@@ -514,32 +612,15 @@ export default function Sidebar({
                     </Box>
                   </section>
 
-                  <section aria-labelledby="colour-scale-heading" className="border-t border-rule/70 pt-2">
-                    <h3 id="colour-scale-heading" className="term-label mb-1.5">Colour scale</h3>
-                    <Box role="radiogroup" aria-label="Colour scale" className="grid grid-cols-3 gap-1">
-                      {([['auto', 'Auto'], ['linear', 'Linear'], ['quantile', 'Quantile']] as const).map(([mode, label]) => {
-                        const checked = colorScaleMode === mode
-                        return (
-                          <ButtonBase
-                            key={mode}
-                            role="radio"
-                            aria-checked={checked}
-                            onClick={() => setColorScaleMode(mode)}
-                            className="min-h-8 rounded-md px-1 text-[12px] font-semibold"
-                            sx={{
-                              color: checked ? 'var(--on-accent)' : 'var(--ink-2)',
-                              backgroundColor: checked ? 'var(--accent)' : 'var(--surface-2)',
-                            }}
-                          >
-                            {label}
-                          </ButtonBase>
-                        )
-                      })}
-                    </Box>
-                    <p className="mt-1 text-[12px] leading-snug text-[var(--ink-3)]">
-                      Auto uses quantile classes when the largest region is over four times the median, so one outlier cannot darken the rest.
-                    </p>
-                  </section>
+                  {displayed.choices.length > 0 && (
+                    <ShowAsControl
+                      choices={displayed.choices}
+                      selected={selectedChoice}
+                      help={showAsText}
+                      disabled={loading}
+                      onChoose={(id) => setValueMode(valueModeForChoice(id, displayed.resolved.recommended))}
+                    />
+                  )}
 
                   <Disclosure
                     title="Layers"
@@ -570,7 +651,14 @@ export default function Sidebar({
                       </div>
                     )}
                     <LayerRow swatch={<span className="h-3 w-4 rounded-[3px] border border-[var(--border-2)]" style={{ background: REGION_SHADING_GRADIENT_CSS }} />} label="Region shading" hint="Colours regions by the selected year’s value" checked={showChoropleth} onChange={onToggleChoropleth} />
-                    <LayerRow swatch={<span className="h-2.5 w-2.5 rounded-full border border-[var(--border-2)] bg-[var(--accent)]" />} label="District markers" hint="Circles sized by value" checked={showCentroids} onChange={onToggleCentroids} />
+                    <LayerRow
+                      swatch={<span className="h-2.5 w-2.5 rounded-full border border-[var(--border-2)] bg-[var(--ink-3)]" />}
+                      label={markers.label}
+                      hint={markers.disabled ? markers.hint : `${markers.hint}, one per ${levelNoun}`}
+                      checked={showCentroids}
+                      disabled={markers.disabled}
+                      onChange={onToggleCentroids}
+                    />
                     <LayerRow swatch={<span className="h-[3px] w-4 rounded-full" style={{ background: darkMode ? '#5fa8d3' : '#2e6f9e' }} />} label="Rivers" checked={showRivers} onChange={onToggleRivers} />
                     <LayerRow swatch={<span className="h-3 w-4 rounded-[3px] border border-dashed" style={{ borderColor: darkMode ? '#6fc2b4' : '#2c7a6e' }} />} label="River basins" hint="HydroBASINS watersheds; not clickable" checked={showBasins} onChange={onToggleBasins} />
                     <LayerRow swatch={<span className="flex gap-0.5"><span className="h-1.5 w-1.5 rounded-full bg-[#4ea3d1]" /><span className="h-1.5 w-1.5 rounded-full bg-[#f2c14e]" /></span>} label="Power plants" hint="CSE-listed hydro, solar and wind, sized by capacity" checked={showPlants} onChange={onTogglePlants} />

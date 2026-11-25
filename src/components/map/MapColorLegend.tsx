@@ -1,104 +1,243 @@
 'use client'
 
-import { Box } from '@mui/material'
-import type { ColorScale, MeasureSpec } from '@/types'
+import { useState } from 'react'
+import type { MeasureSpec } from '@/types'
 import { formatValue, measureUnitLabel } from '@/lib/formatDataValue'
-import { useAnimatedScalar } from '@/hooks/useAnimatedScalar'
-import { REGION_SHADING_GRADIENT_CSS } from '@/lib/uiThemePresets'
-import { classColor, type ColorClassing } from '@/lib/colorClasses'
+import { classLabels, symbolLegendValues, symbolRadius, type Classification } from '@/lib/classify'
+import { legendFormatter } from '@/lib/displayedValues'
+import { noDataSwatchCss, SYMBOL_STYLE } from '@/lib/mapPalette'
+import type { DisplayMode } from '@/lib/normalize'
 
 interface MapColorLegendProps {
-  colorScale: ColorScale
+  display: DisplayMode
+  /** The displayed measure (derived for a rate). */
   measure: MeasureSpec
-  /** Values on the map right now; legend stops share their precision. */
+  /** The published measure: circle values. */
+  rawMeasure: MeasureSpec
+  /** Fixed breaks over all years; null for symbols. */
+  classification: Classification | null
+  /** One colour per class, lowest first. */
+  colors: string[]
+  /** Regions per class for the year on screen, lowest first. */
+  counts: number[]
+  noDataCount: number
+  level: 'district' | 'province'
+  /** Values on screen; legend ends share their precision. */
   domain: number[]
-  /** Metric name when the dataset has several, so the caption says what is shaded. */
+  /** Metric name when the dataset has several. */
   metricLabel?: string | null
-  /** Regions on the map without an observation this year. */
-  noDataCount?: number
-  /** Quantile classes, when the map is shaded by class rather than linearly. */
-  classing?: ColorClassing | null
-  /** Ramp colours as the map paints them (reversed in the light register). */
-  ramp?: string[]
-  /** When true, min/max labels ease between frames during map playback. */
-  animateValues?: boolean
-  animationDurationMs?: number
+  /** "Population: 2012 census", when normalised. */
+  denominatorCaption?: string | null
+  /** Curated caveat from the map decision. */
+  note?: string
+  /** Circle scale: largest raw value over all years and the largest radius at this zoom. */
+  rawMax: number
+  rMax: number
+  /** Raw totals drawn as circles over the rate choropleth. */
+  showTotals: boolean
+  isDark: boolean
+  /** Phones: a compact strip, expandable to full rows (R10.5). */
+  compact: boolean
+}
+
+function NestedCircles({ rawMax, rMax, measure, isDark, overlay }: {
+  rawMax: number
+  rMax: number
+  measure: MeasureSpec
+  isDark: boolean
+  overlay: boolean
+}) {
+  const values = symbolLegendValues(rawMax)
+  if (values.length === 0) return null
+  const style = overlay
+    ? (isDark ? SYMBOL_STYLE.overlayDark : SYMBOL_STYLE.overlayLight)
+    : (isDark ? SYMBOL_STYLE.dark : SYMBOL_STYLE.light)
+  const radii = values.map((v) => symbolRadius(v, rawMax, rMax))
+  const top = radii[0]
+  const labelX = top * 2 + 10
+  const height = top * 2 + 2
+  const base = height - 1
+  return (
+    <svg
+      width={labelX + 64}
+      height={Math.max(height, 18)}
+      role="img"
+      aria-label={`Circle sizes: ${values.map((v) => formatValue(v, measure, 'legend')).join(', ')}`}
+      className="block overflow-visible"
+    >
+      {values.map((v, i) => {
+        const r = radii[i]
+        const cy = base - r
+        return (
+          <g key={v}>
+            <circle cx={top + 1} cy={cy} r={r} fill={style.fill} fillOpacity={style.opacity} stroke={style.stroke} strokeWidth={1.25} />
+            <line x1={top + 1} y1={cy - r} x2={labelX - 3} y2={cy - r} stroke="var(--border-2)" strokeWidth={1} />
+            <text x={labelX} y={cy - r} dominantBaseline="middle" className="num" fontSize={11.5} fill="var(--ink)">
+              {formatValue(v, measure, 'legend')}
+            </text>
+          </g>
+        )
+      })}
+    </svg>
+  )
 }
 
 /**
- * Colour-scale key. The unit is named once in the caption; stops are compact
- * (92K · 1.2M · 2.3M) and never truncate. No-data regions get their own swatch
- * so an unshaded district never reads as "low".
+ * Classed map key (R4, R7.2, R8.6). Rows run highest first: swatch, the class
+ * range, and how many regions sit in that class this year. Classes empty this
+ * year still show, dimmed. Symbols get nested circles at their rendered size.
  */
 export default function MapColorLegend({
-  colorScale,
+  display,
   measure,
+  rawMeasure,
+  classification,
+  colors,
+  counts,
+  noDataCount,
+  level,
   domain,
   metricLabel,
-  noDataCount = 0,
-  classing = null,
-  ramp = [],
-  animateValues = false,
-  animationDurationMs = 400,
+  denominatorCaption,
+  note,
+  rawMax,
+  rMax,
+  showTotals,
+  isDark,
+  compact,
 }: MapColorLegendProps) {
-  const animMin = useAnimatedScalar(colorScale.min, animateValues, animationDurationMs)
-  const animMax = useAnimatedScalar(colorScale.max, animateValues, animationDurationMs)
-  const mid = (animMin + animMax) / 2
-  const unit = measureUnitLabel(measure, 'legend')
+  const [expanded, setExpanded] = useState(false)
+  const symbols = display === 'symbols'
+  const unit = measureUnitLabel(symbols ? rawMeasure : measure, 'legend')
   const caption = [metricLabel, unit].filter(Boolean).join(' · ')
+  const noun = level === 'province' ? 'provinces' : 'districts'
+  const hatch = noDataSwatchCss(isDark)
+  const labels = classification ? classLabels(classification, legendFormatter(classification, measure, domain)) : []
+  const maxCount = Math.max(1, ...counts, noDataCount)
+  const format = classification ? legendFormatter(classification, measure, domain) : null
+
+  const header = (
+    <div className="mb-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+      <span className="term-label">Scale</span>
+      {caption ? <span className="unit leading-snug">{caption}</span> : null}
+    </div>
+  )
+
+  const captions = (
+    <>
+      {(denominatorCaption || note) && (
+        <div className="mt-1.5 space-y-0.5 text-[11px] leading-snug text-[var(--ink-3)]">
+          {denominatorCaption && <p>{denominatorCaption}</p>}
+          {note && <p>{note}</p>}
+        </div>
+      )}
+    </>
+  )
+
+  const countCell = (count: number) => (
+    <span className="flex items-center justify-end gap-1.5">
+      <span aria-hidden className="h-[5px] rounded-sm bg-[var(--ink-3)]" style={{ width: `${Math.round((count / maxCount) * 24)}px`, opacity: count ? 0.55 : 0 }} />
+      <span className="num w-[2ch] text-right text-[11px] text-[var(--ink-2)]">{count}</span>
+    </span>
+  )
+
+  const rows = classification && (
+    <div role="table" aria-label={`Colour classes, ${noun} per class`} className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-0.5">
+      <div role="row" className="contents">
+        <span role="columnheader" className="sr-only">Colour</span>
+        <span role="columnheader" className="sr-only">Range</span>
+        {/* sr-only headers are out of flow, so pin the visible one to the count column. */}
+        <span role="columnheader" className="col-start-3 text-right text-[10.5px] text-[var(--ink-3)]">{noun}</span>
+      </div>
+      {labels.map((label, i) => ({ label, i })).reverse().map(({ label, i }) => {
+        const count = counts[i] ?? 0
+        return (
+          <div role="row" key={i} className="contents">
+            <span role="cell" aria-hidden className="h-3 w-4 rounded-[2px] border border-[var(--border)]" style={{ background: colors[i], opacity: count ? 1 : 0.45 }} />
+            <span role="cell" className={`num whitespace-nowrap text-[12px] leading-snug ${count ? 'text-[var(--ink)]' : 'text-[var(--ink-3)]'}`}>{label.text}</span>
+            <span role="cell">{countCell(count)}</span>
+          </div>
+        )
+      })}
+      {noDataCount > 0 && (
+        <div role="row" className="contents">
+          <span role="cell" aria-hidden className="h-3 w-4 rounded-[2px] border" style={{ background: hatch, borderColor: 'var(--no-data-stroke)' }} />
+          <span role="cell" className="text-[12px] leading-snug text-[var(--ink-2)]">No data</span>
+          <span role="cell">{countCell(noDataCount)}</span>
+        </div>
+      )}
+    </div>
+  )
+
+  const totals = showTotals && rawMax > 0 && (
+    <div className="mt-2 border-t border-[var(--border)] pt-1.5">
+      <div className="mb-1 flex flex-wrap items-baseline gap-x-2">
+        <span className="text-[11px] font-semibold text-[var(--ink-2)]">Circles</span>
+        <span className="unit">{measureUnitLabel(rawMeasure, 'legend') || 'total'}, total</span>
+      </div>
+      <NestedCircles rawMax={rawMax} rMax={rMax} measure={rawMeasure} isDark={isDark} overlay />
+    </div>
+  )
+
+  const card = 'rounded-md border border-rule/80 bg-surface/95 shadow-[var(--shadow-md)] backdrop-blur-sm'
+
+  if (symbols) {
+    return (
+      <div data-map-overlay-role="legend" className={`pointer-events-none ${card} px-3 py-2.5`} style={{ minWidth: compact ? 0 : 168, maxWidth: 260 }}>
+        {header}
+        <NestedCircles rawMax={rawMax} rMax={rMax} measure={rawMeasure} isDark={isDark} overlay={false} />
+        <p className="mt-1.5 text-[11px] leading-snug text-[var(--ink-3)]">Circle area shows each {level}’s total</p>
+        {captions}
+      </div>
+    )
+  }
+
+  if (!classification) return null
+
+  if (compact && !expanded) {
+    const lowest = format ? format(classification.min) : ''
+    const highest = format ? format(classification.max) : ''
+    return (
+      <button
+        type="button"
+        data-map-overlay-role="legend"
+        onClick={() => setExpanded(true)}
+        aria-expanded={false}
+        aria-label={`Scale ${caption}: ${lowest} to ${highest}. Show classes`}
+        className={`pointer-events-auto ${card} flex items-center gap-1.5 px-2 py-1.5 text-left transition-colors hover:border-[var(--accent)] focus-visible:border-[var(--accent)]`}
+      >
+        <span className="num text-[11px] text-[var(--ink-2)]">{lowest}</span>
+        <span aria-hidden className="flex overflow-hidden rounded-[2px] border border-[var(--border)]">
+          {colors.map((c, i) => <span key={i} className="h-2.5 w-3" style={{ background: c }} />)}
+        </span>
+        <span className="num text-[11px] text-[var(--ink-2)]">{highest}</span>
+        {noDataCount > 0 && (
+          <span aria-hidden className="ml-0.5 h-2.5 w-3 rounded-[2px] border" style={{ background: hatch, borderColor: 'var(--no-data-stroke)' }} />
+        )}
+      </button>
+    )
+  }
 
   return (
-    <Box
+    <div
       data-map-overlay-role="legend"
-      className="pointer-events-none hidden rounded-md border border-rule/80 bg-surface/95 shadow-[var(--shadow-md)] backdrop-blur-sm min-[480px]:block"
-      sx={{ minWidth: 188, maxWidth: 260, px: 1.5, py: 1.25 }}
+      className={`${compact ? 'pointer-events-auto' : 'pointer-events-none'} ${card} px-3 py-2.5`}
+      style={{ minWidth: 188, maxWidth: 280 }}
     >
-      <Box className="mb-1.5 flex items-baseline justify-between gap-3">
-        <span className="term-label">Scale</span>
-        {caption ? <span className="unit max-w-[22ch] whitespace-normal text-right leading-snug">{caption}</span> : null}
-      </Box>
-      {classing && classing.mode === 'quantile' ? (
-        <>
-          <ul className="space-y-0.5" aria-label="Colour classes">
-            {[...classing.classes].reverse().map((c, i, list) => {
-              const index = list.length - 1 - i
-              const range = c.min === c.max
-                ? formatValue(c.min, measure, 'legend', { domain })
-                : `${formatValue(c.min, measure, 'legend', { domain })}–${formatValue(c.max, measure, 'legend', { domain })}`
-              return (
-                <li key={index} className="flex items-center gap-2 text-[12px] leading-snug">
-                  <span aria-hidden className="h-3 w-4 shrink-0 rounded-[2px] border border-[var(--border)]" style={{ background: classColor(index, classing.classes.length, ramp) }} />
-                  <span className="num text-[var(--ink)]">{range}</span>
-                  <span className="num ml-auto pl-2 text-[11px] text-[var(--ink-3)]">{c.count}</span>
-                </li>
-              )
-            })}
-          </ul>
-          <p className="mt-1 text-[11px] leading-snug text-[var(--ink-3)]">
-            {classing.skewed ? 'Quantile classes: values are highly skewed' : 'Quantile classes'}
-          </p>
-        </>
-      ) : (
-        <>
-          <Box className="mb-1.5 h-2.5 w-full rounded-[3px] border border-[var(--border)]" style={{ background: REGION_SHADING_GRADIENT_CSS }} />
-          <Box className="num flex justify-between gap-3 text-[12px] leading-snug text-[var(--ink)]">
-            <span>{formatValue(animMin, measure, 'legend', { domain })}</span>
-            <span className="text-[var(--ink-2)]">{formatValue(mid, measure, 'legend', { domain })}</span>
-            <span className="text-[var(--accent)]">{formatValue(animMax, measure, 'legend', { domain })}</span>
-          </Box>
-        </>
-      )}
-      {noDataCount > 0 && (
-        <Box className="mt-2 flex items-center gap-2 text-[11px] text-[var(--ink-2)]">
-          <span
-            aria-hidden
-            className="h-2.5 w-4 shrink-0 rounded-[2px] border border-dashed"
-            style={{ background: 'var(--no-data)', borderColor: 'var(--no-data-stroke)' }}
-          />
-          <span>No data</span>
-          <span className="num ml-auto text-[var(--ink-3)]">{noDataCount}</span>
-        </Box>
-      )}
-    </Box>
+      {compact ? (
+        <button
+          type="button"
+          onClick={() => setExpanded(false)}
+          aria-expanded
+          className="mb-0.5 flex w-full items-baseline gap-2 rounded-[5px] text-left focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--accent)]"
+        >
+          {header}
+          <span className="ml-auto text-[11px] text-[var(--ink-3)]">Hide</span>
+        </button>
+      ) : header}
+      {rows}
+      {captions}
+      {totals}
+    </div>
   )
 }

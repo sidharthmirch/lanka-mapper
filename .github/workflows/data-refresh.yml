@@ -96,6 +96,18 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: npm run validate:upstream
+      - name: Map-decision review queue
+        # New or changed mappable datasets without a reviewed map decision
+        # (src/data/map-decisions.json) fall back to the rule table; list them
+        # in the job summary for a /review-datasets session. Never blocks.
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          if ! npm run --silent review:datasets -- --markdown --check >> "$GITHUB_STEP_SUMMARY"; then
+            echo "::warning title=Map decisions pending::Datasets need a map-decision review (npm run review:datasets); see the job summary."
+            exit 1
+          fi
 
   alert:
     # Red run (and GitHub's failure email) on a new failure or a script error,
