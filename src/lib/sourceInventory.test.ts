@@ -121,7 +121,7 @@ describe('filtering entries', () => {
   const rows = [
     { ...np('a', 'Table 3.24 Crude Birth Rates by District', 'not-yet-reviewed'), hints: ['title names districts or provinces'] },
     { ...np('b', 'Table 1.1 GDP', 'not-yet-reviewed'), explanation: 'Listed on the chapter page.' },
-    { ...np('c', 'Tourist arrivals', 'single-series'), upstream: { id: 'all.json cbsl / Tourism', series: ['Total Tourist Arrivals'] } },
+    { ...np('c', 'Tourist arrivals', 'no-usable-values'), upstream: { id: 'all.json cbsl / Tourism', series: ['Total Tourist Arrivals'] } },
   ]
   it.each<[string, string[]]>([
     ['', ['a', 'b', 'c']],

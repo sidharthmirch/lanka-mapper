@@ -16,6 +16,7 @@ export const PRESENTATION_TEXT_RULES: PresentationTextRule[] = [
   { from: 'Grevious', to: 'Grievous', description: 'Crime metric spelling correction' },
   { from: 'Grve', to: 'Grave', description: 'Crime metric spelling correction' },
   { from: 'irrrespective', to: 'irrespective', description: 'Crime metric spelling correction' },
+  { from: 'Rigths', to: 'Rights', description: 'CBSL IIP series spelling correction (Special Drawing Rights)' },
   { from: 'Non Grievous', to: 'Non-grievous', description: 'Metric style normalization' },
 ]
 

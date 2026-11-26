@@ -205,7 +205,6 @@ export type NuuuwanDropRule =
   | 'placeholder-zeros-only' // only a leading zero run, judged a placeholder
   | 'no-complete-year' // sub-annual points that never cover a complete year
   | 'unusable-name' // sub_category empty or "()"
-  | 'single-series-category' // national category with only one series
   | 'measure-conflict' // members' measures could not be merged into one
 
 export interface NuuuwanSeriesDisposition {
@@ -833,12 +832,10 @@ async function fetchNuuuwanGroups(options: FetchOptions = {}): Promise<Record<st
   })
 
   byCategory.forEach((seriesList, baseKey) => {
+    // A category with one series (Total Tourist Arrivals, Merchandise Exports)
+    // is a headline indicator: it becomes a one-line dataset named after the series.
     const entityNames = new Set(seriesList.map((s) => s.subCategory))
-    // Require at least 2 entities for a meaningful group.
-    if (entityNames.size < 2) {
-      seriesList.forEach((series) => noteNuuuwanSeries(nuuuwanSeriesKey(series), { dropped: 'single-series-category' }))
-      return
-    }
+    const soleSeries = entityNames.size === 1 ? seriesList[0].subCategory : null
     const bySignature = new Map<string, AnalysedSeries[]>()
     seriesList.forEach((series) => {
       const sig = measureSignature(series.measure)
@@ -854,6 +851,7 @@ async function fetchNuuuwanGroups(options: FetchOptions = {}): Promise<Record<st
         sourceId: first.sourceId,
         category: first.category,
         baseLabel: first.category,
+        ...(soleSeries ? { displayLabel: soleSeries } : {}),
         level: 'national',
         members: members.map((series) => ({ name: series.subCategory, series })),
         ...(split ? { measureLabel: measureShortLabel(first.measure) } : {}),
@@ -992,7 +990,10 @@ function formatNuuuwanDatasetName(group: NuuuwanGroup): string {
   }
 
   const sameAsBase = baseLabel.toLowerCase() === toTitleCase(cat).toLowerCase()
-  if (group.level === 'national' && sameAsBase) {
+  // A national group carries a displayLabel only when it is its category's sole
+  // series (a headline indicator): name it by the series and its publisher.
+  const soleSeries = group.level === 'national' && Boolean(group.displayLabel)
+  if (group.level === 'national' && (sameAsBase || soleSeries)) {
     return `${baseLabel}${measurePart} (${group.sourceId.toUpperCase()})`
   }
 

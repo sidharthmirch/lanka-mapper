@@ -46,7 +46,7 @@
       "homepage": "https://www.cbsl.gov.lk/en/statistics/economic-and-social-statistics",
       "licence": { "label": "Not stated", "basis": "no licence on the pages fetched; we cite the source (docs/data/population-sources.md)" },
       "fetch": {
-        "method": "Table 3.21 (mid-year population by district) is snapshotted daily by the pipeline and feeds the population denominators. Table 2.13 (poverty by district, 2025 edition) was downloaded once by scripts/build-local-datasets.mjs.",
+        "method": "Table 3.21 (mid-year population by district) is snapshotted daily by the pipeline and feeds the population denominators. Table 2.13 (poverty by district) is read from the 2026 edition by scripts/build-local-datasets.mjs, including its 2019 figures at the updated poverty line; the 2026 figures are identical to the 2025 edition.",
         "upstream": ["https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/"],
         "scripts": ["scripts/pipeline/snapshot-population.mjs", "scripts/build-local-datasets.mjs"],
         "snapshots": ["public/data/snapshots/cbsl-mid-year-population.json", "public/data/local/poverty-by-district.json"],
@@ -59,10 +59,31 @@
       "homepage": "https://www.statistics.gov.lk/",
       "licence": { "label": "Government publication, no licence stated", "basis": "docs/data/population-sources.md; repository licences in the upstream listing" },
       "fetch": {
-        "method": "scripts/build-local-datasets.mjs reads pinned commits of the nuuuwan census repositories and the data.gov.lk census-years CSV, and commits the result to public/data/local/.",
+        "method": "scripts/build-local-datasets.mjs reads pinned commits of the nuuuwan census repositories and the data.gov.lk census-years CSV, and commits the result to public/data/local/. The Census 2024 district tables it pulls are listed in scripts/lib/census-2024-tables.mjs; where DCS published a percentage distribution, the shares are kept and the counts back-calculated from them are not.",
         "upstream": ["https://github.com/nuuuwan/lk_census_2024", "https://github.com/nuuuwan/lk_census_2001", "https://data.gov.lk/sites/default/files/population_by_district_in_census_years.csv"],
         "scripts": ["scripts/build-local-datasets.mjs"],
-        "snapshots": ["public/data/local/population-by-district-census.json", "public/data/local/population-change-by-district-2012-2024.json"]
+        "snapshots": [
+          "public/data/local/population-by-district-census.json",
+          "public/data/local/population-change-by-district-2012-2024.json",
+          "public/data/local/census-2024-labour-force.json",
+          "public/data/local/census-2024-drinking-water.json",
+          "public/data/local/census-2024-cooking-fuel.json",
+          "public/data/local/census-2024-toilets.json",
+          "public/data/local/census-2024-housing-tenure.json",
+          "public/data/local/census-2024-housing-units.json",
+          "public/data/local/census-2024-household-type.json",
+          "public/data/local/census-2024-household-heads.json",
+          "public/data/local/census-2024-sector.json",
+          "public/data/local/census-2024-religion.json",
+          "public/data/local/census-2024-ethnicity.json",
+          "public/data/local/census-2024-adult-education.json",
+          "public/data/local/census-2024-literacy.json",
+          "public/data/local/census-2024-preschool.json",
+          "public/data/local/census-2024-ncd.json",
+          "public/data/local/census-2024-migration.json",
+          "public/data/local/census-2024-living-abroad.json",
+          "public/data/local/census-2024-age-at-marriage.json"
+        ]
       }
     },
     "denominators": {
@@ -125,7 +146,25 @@
     "unemployment-by-district": "data-gov-lk",
     "labour-force-participation-by-district": "data-gov-lk",
     "household-expenditure-by-district": "data-gov-lk",
-    "poverty-by-district": "cbsl-ess"
+    "poverty-by-district": "cbsl-ess",
+    "census-2024-labour-force": "dcs-census",
+    "census-2024-drinking-water": "dcs-census",
+    "census-2024-cooking-fuel": "dcs-census",
+    "census-2024-toilets": "dcs-census",
+    "census-2024-housing-tenure": "dcs-census",
+    "census-2024-housing-units": "dcs-census",
+    "census-2024-household-type": "dcs-census",
+    "census-2024-household-heads": "dcs-census",
+    "census-2024-sector": "dcs-census",
+    "census-2024-religion": "dcs-census",
+    "census-2024-ethnicity": "dcs-census",
+    "census-2024-adult-education": "dcs-census",
+    "census-2024-literacy": "dcs-census",
+    "census-2024-preschool": "dcs-census",
+    "census-2024-ncd": "dcs-census",
+    "census-2024-migration": "dcs-census",
+    "census-2024-living-abroad": "dcs-census",
+    "census-2024-age-at-marriage": "dcs-census"
   },
   "listingNotes": {
     "ceb": "The API has no public index of endpoints; we know only the load-curve endpoint the pipeline calls. Other CEB publications (statistical digests, plant lists) were not enumerated.",
@@ -258,5 +297,26 @@
       }
     ]
   },
-  "decisions": {}
+  "decisions": {
+    "dcs-census/census-2024:final-report-tables/chapter-3/3.2-Distribution-of-Population-by-Province-and-District-2024": {
+      "reason": "duplicate-of",
+      "explanation": "Its 2024 district counts are the Table 3.3 figures already in Population by District (Census) (Colombo 2,375,415 in both).",
+      "decidedAt": "2026-11-25"
+    },
+    "dcs-census/census-2024:final-report-tables/chapter-6/6.1.5-Population-Over-and-Below-18-Years-of-Age-by-Sector-and-District-2024": {
+      "reason": "failed-quality-audit",
+      "explanation": "The structured columns look swapped: Colombo shows 252,843 males over 18 and 901,956 under 18, the reverse of its age structure. Not pulled until the structured table is corrected.",
+      "decidedAt": "2026-11-25"
+    },
+    "dcs-census/census-2024:final-report-tables/chapter-6/6.2.2-Distribution-of-Persons-Aged-5-Years-and-Over-with-Physical-and-Mental-Difficulties-by-District-and-Difficulties-2024": {
+      "reason": "unparseable-format",
+      "explanation": "The repository has only the PDF, image and page text for this table, with no structured data.json.",
+      "decidedAt": "2026-11-25"
+    },
+    "dcs-census/census-2024:final-report-tables/chapter-6/6.2.6-Distribution-of-Persons-Aged-5-Years-and-Over-with-Disabilities-by-District-and-Domain-of-Disability-2024": {
+      "reason": "failed-quality-audit",
+      "explanation": "The structured total adds the difficulty types together (Colombo 100,241), but DCS publishes 57,699 persons with at least one difficulty, because one person can have several. Not pulled until the structured table carries the published total.",
+      "decidedAt": "2026-11-25"
+    }
+  }
 }

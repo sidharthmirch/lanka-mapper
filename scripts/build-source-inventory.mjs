@@ -34,6 +34,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { CENSUS_2024_TABLES } from './lib/census-2024-tables.mjs'
 import { ROOT, installAdapter, load } from './lib/offline-catalog.mjs'
 
 const args = new Set(process.argv.slice(2))
@@ -288,7 +289,6 @@ const NUUUWAN_DROP_REASON = {
   'placeholder-zeros-only': ['no-usable-values', 'Only a leading run of zeros, read as "not yet collected".'],
   'no-complete-year': ['no-usable-values', 'Monthly or quarterly points that never cover a complete year, so no annual value can be formed.'],
   'unusable-name': ['no-usable-values', 'The series has no usable name (empty or "()").'],
-  'single-series-category': ['single-series', 'The only usable series in its national category; the catalogue builds a dataset from two or more series.'],
   'measure-conflict': ['not-yet-reviewed', "Its group's measures could not be merged into one unit."],
 }
 
@@ -477,11 +477,14 @@ function buildCbslEss() {
   ]
   const notPulled = curatedNotPulled('cbsl-ess')
   if (ess) {
-    const pulledNumbers = new Map([[String(ess.edition), new Set(['3.21'])], ['2025', new Set(['2.13'])]])
+    // Table 3.21 follows the listed edition (the pipeline snapshots it daily);
+    // Table 2.13 (poverty by district) is pinned in build-local-datasets.mjs.
+    const POVERTY_EDITION = '2026'
+    const pulledIn = (edition, number) => (number === '3.21') || (number === '2.13' && edition === POVERTY_EDITION)
     for (const ch of ess.chapters) {
       for (const t of ch.tables) {
-        if (pulledNumbers.get(String(ess.edition))?.has(t.number)) continue
-        const newerOfPulled = pulledNumbers.get('2025')?.has(t.number) && String(ess.edition) !== '2025'
+        if (pulledIn(String(ess.edition), t.number)) continue
+        const newerOfPulled = t.number === '2.13'
         const regional = /district|province|provincial/i.test(t.title)
         notPulled.push({
           id: `ess-${ess.edition}-table-${t.number}`,
@@ -489,7 +492,7 @@ function buildCbslEss() {
           upstream: { repo: 'cbsl.gov.lk', id: `ESS ${ess.edition} Table ${t.number} (chapter ${ch.chapter}: ${ch.title})`, url: t.url },
           reason: 'not-yet-reviewed',
           explanation: newerOfPulled
-            ? `The ${ess.edition} edition of a table we pulled from the 2025 edition (poverty by district); not re-pulled yet.`
+            ? `The ${ess.edition} edition of a table we pulled from the ${POVERTY_EDITION} edition (poverty by district); not re-pulled yet.`
             : 'Listed on the CBSL ESS chapter page.',
           ...(regional ? { hints: ['title names districts or provinces'] } : {}),
         })
@@ -512,7 +515,10 @@ function buildCensus() {
   const notPulled = curatedNotPulled('dcs-census')
   const c24 = listing('census2024')
   const c01 = listing('census2001')
-  const USED_2024 = new Set(['final-report-tables/chapter-3/3.3-Population-and-Average-Annual-Growth-Rate-by-District-Census-Years-1981-2024'])
+  const USED_2024 = new Set([
+    'final-report-tables/chapter-3/3.3-Population-and-Average-Annual-Growth-Rate-by-District-Census-Years-1981-2024',
+    ...Object.values(CENSUS_2024_TABLES).map((folder) => `final-report-tables/${folder}`),
+  ])
   const USED_2001 = new Set(['district-age-distribution'])
   for (const [l, used, label] of [[c24, USED_2024, '2024'], [c01, USED_2001, '2001']]) {
     if (!l) continue

@@ -584,6 +584,15 @@
       "evidence": "repeats the Industrial Category Agriculture share for 2022–2024 under a second name, so the three sector shares sum to 200",
       "reviewedAt": "2026-11-25",
       "origin": "manual"
+    },
+    {
+      "datasetId": "nuuuwan-group-sltda-sltda-national",
+      "duplicateOf": "nuuuwan-group-cbsl-tourism-tourist-arrivals-national",
+      "kind": "duplicate-series",
+      "action": "note",
+      "evidence": "SLTDA monthly arrivals summed by year match CBSL Total Tourist Arrivals exactly in all 52 shared years (1972–2023); CBSL also covers 1970–1971 and 2024",
+      "reviewedAt": "2026-11-25",
+      "origin": "manual"
     }
   ],
   "rejected": [
@@ -1929,6 +1938,24 @@
       "kind": "duplicate-series",
       "reason": "small counts by country swing for real reasons",
       "evidence": "80 of 101 shared region-years (79%) match SLBFE Registration by Country exactly",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-sltda-sltda-national",
+      "region": "Tourist Arrivals Monthly",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "real: COVID-19 border closures; arrivals fell from 1,913,702 in 2019 to 507,704 in 2020 and 194,495 in 2021, then recovered to 719,978 in 2022",
+      "evidence": "194,495 persons in 2021 vs about 1,100,000 in neighbouring years",
+      "reviewedAt": "2026-11-25"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-tourism-tourist-arrivals-national",
+      "region": "Total Tourist Arrivals",
+      "year": 2021,
+      "kind": "spike",
+      "reason": "real: COVID-19 border closures; arrivals fell from 1,913,702 in 2019 to 507,704 in 2020 and 194,495 in 2021, then recovered to 719,978 in 2022",
+      "evidence": "194,495 persons in 2021 vs about 1,100,000 in neighbouring years",
       "reviewedAt": "2026-11-25"
     }
   ],

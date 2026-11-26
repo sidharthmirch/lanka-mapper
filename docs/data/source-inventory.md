@@ -33,27 +33,27 @@ The counts are from the build of 2026-11-25. The listing snapshot was fetched th
 
 | Source | Pulled | Withheld or flagged | Not pulled | Upstream listing |
 | --- | ---: | ---: | ---: | --- |
-| `ldflk`: LDFLK/datasets | 57 | 5 (4 purge, 1 note) | 57 | complete |
-| `nuuuwan`: nuuuwan/lanka_data_timeseries | 331 | 126 (1 purge, 28 withhold, 14 flag, 6 note, 77 parse-drop) | 176 | complete |
+| `ldflk`: LDFLK/datasets | 57 | 6 (4 purge, 1 flag, 1 note) | 57 | complete |
+| `nuuuwan`: nuuuwan/lanka_data_timeseries | 348 | 131 (1 purge, 32 withhold, 14 flag, 7 note, 77 parse-drop) | 159 | complete |
 | `data-gov-lk`: data.gov.lk | 7 | 1 (withhold) | 1 | unavailable |
-| `cbsl-ess`: CBSL Economic and Social Statistics | 2 | 1 (parse-drop) | 174 | partial |
-| `dcs-census`: DCS census (via nuuuwan/lk_census_2001, nuuuwan/lk_census_2024) | 2 | 0 | 198 | partial |
+| `cbsl-ess`: CBSL Economic and Social Statistics | 2 | 1 (parse-drop) | 173 | partial |
+| `dcs-census`: DCS census (via nuuuwan/lk_census_2001, nuuuwan/lk_census_2024) | 20 | 0 | 175 | partial |
 | `denominators`: population and land area | 4 | 0 | 10 | partial |
 | `ceb`: CEB / EDL generation summary | 1 | 0 | 0 | unavailable |
 | `nada`: DCS National Data Archive | 1 (400 studies) | 0 | 1 | complete |
 | `map-layers`: boundaries and overlays | 7 | 0 | 35 | partial |
 
-Every one of the 398 catalogue datasets is in exactly one source's pulled list: 57 LDFLK, 331 nuuuwan, and 10 curated. The curated ones split 7 to data.gov.lk, 2 to the census and 1 to CBSL, as assigned in `source-notes.json` `localDatasetSources`. The 5 purged datasets are in the withheld lists, not the pulled lists. Their upstream files are recorded with them.
+Every one of the 433 catalogue datasets is in exactly one source's pulled list: 57 LDFLK, 348 nuuuwan, and 28 curated. The curated ones split 7 to data.gov.lk, 20 to the census and 1 to CBSL, as assigned in `source-notes.json` `localDatasetSources`. The 5 purged datasets are in the withheld lists, not the pulled lists. Their upstream files are recorded with them.
 
 Not-pulled entries by reason:
 
 | Source | Reasons |
 | --- | --- |
 | `ldflk` | unparseable-format 51 (PDF reports and budgets), non-numeric 4 (image folders), not-yet-reviewed 2 (people profiles, website scorecard CSV) |
-| `nuuuwan` | no-usable-values 159 (World Bank 139, CBSL 20), single-series 17 |
+| `nuuuwan` | no-usable-values 159 (World Bank 139, CBSL 20) |
 | `data-gov-lk` | national-only 1 |
-| `cbsl-ess` | unparseable-format 1 (older editions as whole-book PDFs), not-yet-reviewed 173 |
-| `dcs-census` | not-yet-reviewed 198 |
+| `cbsl-ess` | unparseable-format 1 (older editions as whole-book PDFs), not-yet-reviewed 172 |
+| `dcs-census` | not-yet-reviewed 171, failed-quality-audit 2 (2024 Tables 6.1.5 and 6.2.6), duplicate-of 1 (2024 Table 3.2), unparseable-format 1 (2024 Table 6.2.2) |
 | `denominators` | unparseable-format 3, access-restricted 2, duplicate-of 2, superseded 1, failed-quality-audit 1, no-usable-values 1 |
 | `nada` | link-only 1 (study data files, 400 studies) |
 | `map-layers` | not-yet-reviewed 30, duplicate-of 2, superseded 1, out-of-scope-topic 1, failed-quality-audit 1 |
@@ -62,13 +62,13 @@ Not-pulled entries by reason:
 
 **LDFLK (complete).** The pipeline snapshots the whole git tree of `LDFLK/datasets@main` (`public/data/snapshots/ldflk-tree.json`; `truncated: false`). `fetchLdfCatalog` reads every `data/statistics/<year>/<path>/data.json`. All 223 such files map to a catalogue dataset, and the build fails if one does not. Everything else under `data/` is listed as not pulled, with the path rule named: `data/sources` PDFs, `data/reports`, `data/people` and `data/website_scorecard`. Repository infrastructure (website, scripts, workflows) and metadata and hierarchy files are not tables, so they are left out. With `--refresh-upstream`, every year of the four district and province tables is parsed with the app's rules to look for dropped rows. None were found.
 
-**nuuuwan (complete).** `all.json` is the repository's own index of every series. The snapshot holds 4,186 of the 4,346 rows at commit `c3adb49`. The other 160 rows have no point with both a year and a number, so the snapshot leaves them out. The refresh lists those 160 from the upstream file at the same commit, and they appear as no-usable-values (159 keys). Of the 4,105 series keys in the snapshot, `getNuuuwanSeriesDispositions()` places 4,088 in a dataset. The other 17 are the only series in their national category, so they are dropped by the rule that a dataset needs at least two series (`single-series`). Leading zero runs that the parser reads as "not yet collected" are listed under withheld as `parse-drop` (77 series).
+**nuuuwan (complete).** `all.json` is the repository's own index of every series. The snapshot holds 4,186 of the 4,346 rows at commit `c3adb49`. The other 160 rows have no point with both a year and a number, so the snapshot leaves them out. The refresh lists those 160 from the upstream file at the same commit, and they appear as no-usable-values (159 keys). Of the 4,105 series keys in the snapshot, `getNuuuwanSeriesDispositions()` places all 4,105 in a dataset. A national category with a single series (Total Tourist Arrivals, Merchandise Exports, the BOP balances and 14 others) becomes a one-series dataset named after that series. Leading zero runs that the parser reads as "not yet collected" are listed under withheld as `parse-drop` (77 series).
 
-**data.gov.lk (unavailable).** The CKAN `package_list` call failed with `CERT_HAS_EXPIRED`, and the refresh does not bypass TLS. Only tables named in project documents are listed as not pulled. Note that `scripts/build-local-datasets.mjs` does fetch from this host with `rejectUnauthorized: false`. That is how the 7 pulled tables were obtained.
+**data.gov.lk (unavailable).** The CKAN `package_list` call failed with `CERT_HAS_EXPIRED`, and the refresh does not bypass TLS. Only tables named in project documents are listed as not pulled. Note that `scripts/build-local-datasets.mjs` does fetch from this host, and from this host only, without verifying its certificate. That is how the 7 pulled tables were obtained.
 
-**CBSL ESS (partial).** The refresh reads chapter pages 1 to 8 of the 2026 edition: 174 tables, each with its number, title and xlsx link. We pulled two: Table 3.21 in the 2026 edition, through the pipeline, and Table 2.13 in the 2025 edition, curated. All other tables are not-yet-reviewed. A hint marks the 32 whose titles name districts or provinces. The listing is partial for three reasons: the Key Economic Indicators page and earlier editions are not enumerated, and CBSL series published elsewhere reach the app through the nuuuwan source.
+**CBSL ESS (partial).** The refresh reads chapter pages 1 to 8 of the 2026 edition: 174 tables, each with its number, title and xlsx link. We pulled two: Table 3.21 in the 2026 edition, through the pipeline, and Table 2.13 in the 2026 edition, curated. Table 2.13's figures are identical to the 2025 edition's; the build now also keeps its 2019 column at the updated poverty line, as the "(updated line)" metrics of Poverty Indicators by District. All other tables are not-yet-reviewed. A hint marks the 32 whose titles name districts or provinces. The listing is partial for three reasons: the Key Economic Indicators page and earlier editions are not enumerated, and CBSL series published elsewhere reach the app through the nuuuwan source.
 
-**DCS census (partial).** The refresh lists the table folders of `nuuuwan/lk_census_2024` (155) and `nuuuwan/lk_census_2001` (45) from their git trees. We use one table from each: 2024 Table 3.3 and the 2001 district age distribution. The census-years CSV comes from data.gov.lk. These repositories structure only part of the DCS reports. DCS's own publication list was not enumerated.
+**DCS census (partial).** The refresh lists the table folders of `nuuuwan/lk_census_2024` (155) and `nuuuwan/lk_census_2001` (45) from their git trees. From 2024 we use Table 3.3 and 23 district tables (listed in `scripts/lib/census-2024-tables.mjs`, built into 18 `census-2024-*` datasets); from 2001, the district age distribution. Where DCS printed a percentage distribution, the structured counts are back-calculated from the one-decimal percentages, so the datasets keep the percentages and only the published totals as counts. Four 2024 district tables carry written decisions instead (Tables 3.2, 6.1.5, 6.2.2 and 6.2.6). The census-years CSV comes from data.gov.lk. These repositories structure only part of the DCS reports. DCS's own publication list was not enumerated.
 
 **Denominators (partial).** This is not an upstream index. The not-pulled entries are the population series that were checked by hand and rejected in `docs/data/population-sources.md`, carried into `source-notes.json` with their reasons.
 
@@ -90,7 +90,6 @@ The vocabulary is defined once, in `INVENTORY_REASONS` in `src/lib/sourceInvento
 | `unparseable-format` | PDF, image, raster, or a layout the pipeline cannot read as a table. |
 | `non-numeric` | Text, lists, images or profiles with no numbers. |
 | `no-usable-values` | All values are missing, placeholder zeros or constant, or no complete year can be formed. |
-| `single-series` | A category with only one series. The catalogue builds a dataset only from two or more. |
 | `too-few-regions` | Covers fewer regions than a map layer needs. |
 | `duplicate-of` | The same figures as another table we already use. |
 | `superseded` | Replaced by a newer or better source. |

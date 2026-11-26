@@ -45,10 +45,6 @@ export const INVENTORY_REASONS = {
     label: 'No usable values',
     definition: 'Every value is missing, zero placeholder or constant, or no complete year can be formed.',
   },
-  'single-series': {
-    label: 'Single series',
-    definition: 'A category with only one series; the catalogue builds a dataset only from two or more series.',
-  },
   'too-few-regions': {
     label: 'Too few regions',
     definition: 'Covers fewer regions than a map layer needs.',

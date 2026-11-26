@@ -115,6 +115,8 @@ const UPSTREAM: Record<string, unknown> = {
     { source_id: 'cbsl', category: 'Transport-Road Network', sub_category: 'Road Kilometerage-North-Western-Class A', scale: ' ', cleaned_data: { 2021: 410 } },
     { source_id: 'cbsl', category: 'Transport-Road Network', sub_category: 'Road Kilometerage-All Island-Class A', scale: ' ', cleaned_data: { 2021: 4200 } },
     { source_id: 'cbsl', category: 'Transport-Road Network', sub_category: 'Road Network-Expressways', scale: ' ', cleaned_data: { 2021: 300 } },
+    // The only series in its national category: a headline indicator.
+    { source_id: 'cbsl', category: 'Agriculture-Paddy', sub_category: 'Paddy Production', scale: 'Numbers', cleaned_data: { 2020: 5100000, 2021: 5150000 } },
     // Population published in '000 with a blank scale.
     { source_id: 'cbsl', category: 'Population Statistics-Mid-Year Population by Province', sub_category: 'Mid Year Population-Uva', scale: ' ', cleaned_data: { 2021: 1400 } },
     { source_id: 'cbsl', category: 'Population Statistics-Mid-Year Population by Province', sub_category: 'Mid Year Population-sabaragamuwa', scale: ' ', cleaned_data: { 2021: 2088 } },
@@ -201,6 +203,12 @@ describe('nuuuwan series', () => {
     const [national] = byName(/banking sector/i).filter((e) => e.level === 'national')
     const entities = (await fetchDatasetSeries(national.id)).map((s) => s.name)
     expect(entities).not.toContain('Banking Sector- Number of Branches BATTICOLOA')
+  })
+
+  it("makes a category's only series a dataset named after that series", async () => {
+    const [paddy] = byName(/paddy/i)
+    expect(paddy).toMatchObject({ name: 'Paddy Production', level: 'national' })
+    expect((await fetchDatasetSeries(paddy.id)).map((s) => s.name)).toEqual(['Paddy Production'])
   })
 
   it('finds a province named mid-title and keeps "All Island" out of the province layer', async () => {

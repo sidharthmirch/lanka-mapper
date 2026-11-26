@@ -5,8 +5,9 @@
  *
  * These are district/province aggregates the LDFLK + nuuuwan parents lack
  * (census population, literacy, poverty, crime, …). data.gov.lk's TLS cert is
- * EXPIRED, so fetch with rejectUnauthorized:false here at build time; the
- * repo-baked static files are unaffected at app runtime.
+ * EXPIRED, so requests to that host alone skip certificate verification at
+ * build time; every other host (CBSL, raw GitHub) is verified. The repo-baked
+ * static files are unaffected at app runtime.
  *
  * Every dataset is written with:
  *   - canonical region names, exactly the `name`s in
@@ -19,6 +20,8 @@
  *
  * Usage:
  *   node scripts/build-local-datasets.mjs
+ *   node scripts/build-local-datasets.mjs --only poverty-by-district,census-2024-religion
+ *     (rebuild only those datasets and merge them into the committed manifest)
  *   LANKA_MAPPER_FETCH_CACHE=/tmp/lm-cache node scripts/build-local-datasets.mjs
  *     (download each source once into the cache dir and reuse it after that)
  */
@@ -28,6 +31,7 @@ import https from 'node:https'
 import zlib from 'node:zlib'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
+import { CENSUS_2024_TABLES } from './lib/census-2024-tables.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.join(__dirname, '..')
@@ -45,6 +49,11 @@ function cachePath(url) {
   return path.join(CACHE_DIR, crypto.createHash('sha1').update(url).digest('hex'))
 }
 
+// CBSL answers 403 to a bare client name; the inventory refresh's generic agent is accepted.
+const USER_AGENT = 'Mozilla/5.0 (compatible; open-data-inventory/1.0)'
+/** Only data.gov.lk (expired certificate) is fetched without verifying TLS. */
+const verifiesTls = (url) => !/(^|\.)data\.gov\.lk$/i.test(new URL(url).hostname)
+
 function fetchBuffer(url) {
   if (CACHE_DIR && fs.existsSync(cachePath(url))) return Promise.resolve(fs.readFileSync(cachePath(url)))
   // A refusal (404/403) is cached too, so re-runs do not keep asking.
@@ -53,7 +62,7 @@ function fetchBuffer(url) {
   }
   return new Promise((resolve, reject) => {
     const request = https
-      .get(url, { headers: { 'User-Agent': 'lanka-mapper/1.0' }, rejectUnauthorized: false, timeout: 60_000 }, (res) => {
+      .get(url, { headers: { 'User-Agent': USER_AGENT }, rejectUnauthorized: verifiesTls(url), timeout: 60_000 }, (res) => {
         if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
           return resolve(fetchBuffer(new URL(res.headers.location, url).toString()))
         }
@@ -790,27 +799,77 @@ datasets.push({
   },
 })
 
-// 9) Poverty indicators by district, HIES 2012/13–2019 (CBSL ESS 2025 table 2.13).
+// 9) Poverty indicators by district, HIES 2012/13–2019 (CBSL ESS 2026 table 2.13).
 //    Survey rounds are keyed by their starting year (HIES 2012/13 → 2012),
 //    the World Bank WDI convention, so they line up with Census 2012.
+//    The table carries two poverty lines: the old one (2002 CCPI based) for
+//    every round, and the updated one (2012/13 NCPI based) for 2019 only. The
+//    old-line metrics keep their names so the rounds compare; the updated line
+//    adds "(updated line)" metrics for 2019. The 2026 edition repeats the 2025
+//    figures exactly.
+const POVERTY_TABLE_URL = 'https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.13_e.xlsx'
+const POVERTY_CITATION = 'Central Bank of Sri Lanka, Economic & Social Statistics 2026 (Table 2.13), from DCS HIES'
+const POVERTY_METRICS = ['Head Count Index', 'Poor Household %', 'Poverty Gap']
+// Column of each (indicator, survey period) in the sheet; the header row is checked before use.
+const POVERTY_HEADER = ['2012/13', '2016', '2019(a)', '2019(b)', '2012/13', '2016', '2019(a)', '2019(b)', '2012/13', '2016', '2019(a)', '2019(b)']
+const povertyCols = (period) => ({ head: 2 + period, poor: 6 + period, gap: 10 + period })
+
+let povertyRowsPromise = null
+function loadPovertyRows() {
+  povertyRowsPromise ||= (async () => {
+    const rows = readXlsx(await fetchBuffer(POVERTY_TABLE_URL))
+    const header = rows.find((r) => String(r[2] ?? '').trim() === '2012/13')
+    const got = (header ?? []).slice(2, 14).map((c) => String(c ?? '').trim())
+    if (got.join('|') !== POVERTY_HEADER.join('|')) throw new Error(`ESS table 2.13 columns changed: ${JSON.stringify(got)}`)
+    return rows
+  })()
+  return povertyRowsPromise
+}
+
+/** One poverty line's indicators by district for the given (year, period column) pairs. */
+function povertyByDistrict(rows, periods) {
+  const valuesByLocation = {}
+  for (const r of rows) {
+    const district = canonicalDistrict(tidyLabel(r[1]))
+    if (!district) continue
+    const byYear = {}
+    for (const { year, period } of periods) {
+      const { head, poor, gap } = povertyCols(period)
+      const cell = {}
+      const h = num(r[head])
+      const p = num(r[poor])
+      const g = num(r[gap])
+      if (h !== null) cell['Head Count Index'] = round(h, 2)
+      if (p !== null) cell['Poor Household %'] = round(p, 2)
+      if (g !== null) cell['Poverty Gap'] = round(g, 2)
+      if (Object.keys(cell).length) byYear[year] = cell
+    }
+    if (Object.keys(byYear).length) valuesByLocation[district] = byYear
+  }
+  return { level: 'district', metrics: POVERTY_METRICS, valuesByLocation }
+}
+
+const UPDATED_LINE = (metric) => `${metric} (updated line)`
+const POVERTY_ALL_METRICS = [...POVERTY_METRICS, ...POVERTY_METRICS.map(UPDATED_LINE)]
+
 datasets.push({
   manifest: {
     id: 'poverty-by-district',
     name: 'Poverty Indicators by District',
-    description: 'District poverty headcount index, poor-household share, and poverty gap index (all % at the official poverty line) for HIES rounds 2012/13 (shown as 2012), 2016 and 2019.',
-    secondarySource: 'Central Bank of Sri Lanka — ESS 2025',
+    description: 'District poverty headcount index, poor-household share, and poverty gap index (all %) from the HIES. The first three metrics use the older official poverty line (2002 CCPI based) for the rounds 2012/13 (shown as 2012), 2016 and 2019, so the rounds compare. The "(updated line)" metrics use the updated official line (2012/13 NCPI based), published for 2019 only; it sits well above the older line (14.3% of Sri Lankans poor in 2019 against 3.2%), so the two lines are not comparable.',
+    secondarySource: 'Central Bank of Sri Lanka — ESS 2026',
     level: 'district',
-    metrics: ['Head Count Index', 'Poor Household %', 'Poverty Gap'],
+    metrics: POVERTY_ALL_METRICS,
     measure: PERCENT(),
-    metricMeasures: { 'Head Count Index': PERCENT(), 'Poor Household %': PERCENT(), 'Poverty Gap': PERCENT() },
-    citation: 'Central Bank of Sri Lanka, Economic & Social Statistics 2025 (Table 2.13)',
-    citationUrl: 'https://www.cbsl.gov.lk/en/statistics/statistical-tables/real-sector',
+    metricMeasures: Object.fromEntries(POVERTY_ALL_METRICS.map((m) => [m, PERCENT()])),
+    citation: POVERTY_CITATION,
+    citationUrl: 'https://www.cbsl.gov.lk/en/statistics/economic-and-social-statistics/chapter-2',
     tags: ['local', 'poverty', 'hies', 'district'],
   },
   async parse() {
-    let buffer
+    let rows
     try {
-      buffer = await fetchBuffer('https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2025_table2.13_e.xlsx')
+      rows = await loadPovertyRows()
     } catch (e) {
       console.warn(`  poverty-by-district: ${e.message}`)
       // Earlier builds keyed HIES 2012/13 as 2013; migrate to the start-year key.
@@ -824,32 +883,13 @@ datasets.push({
         return { level: 'district', metrics: data.metrics, valuesByLocation }
       })
     }
-    const rows = readXlsx(buffer)
-    // col1 = name; head-count cols 2-4, poor-household 6-8, poverty-gap 10-12
-    // across periods 2012/13, 2016, 2019(a).
-    const periodCols = [
-      { year: '2012', head: 2, poor: 6, gap: 10 },
-      { year: '2016', head: 3, poor: 7, gap: 11 },
-      { year: '2019', head: 4, poor: 8, gap: 12 },
-    ]
-    const valuesByLocation = {}
-    for (const r of rows) {
-      const district = canonicalDistrict(tidyLabel(r[1]))
-      if (!district) continue
-      const byYear = {}
-      for (const { year, head, poor, gap } of periodCols) {
-        const cell = {}
-        const h = num(r[head])
-        const p = num(r[poor])
-        const g = num(r[gap])
-        if (h !== null) cell['Head Count Index'] = round(h, 2)
-        if (p !== null) cell['Poor Household %'] = round(p, 2)
-        if (g !== null) cell['Poverty Gap'] = round(g, 2)
-        if (Object.keys(cell).length) byYear[year] = cell
-      }
-      if (Object.keys(byYear).length) valuesByLocation[district] = byYear
+    const old = povertyByDistrict(rows, [{ year: '2012', period: 0 }, { year: '2016', period: 1 }, { year: '2019', period: 2 }])
+    const updated = povertyByDistrict(rows, [{ year: '2019', period: 3 }])
+    for (const [district, byYear] of Object.entries(updated.valuesByLocation)) {
+      const cell = ((old.valuesByLocation[district] ??= {})[2019] ??= {})
+      for (const [metric, value] of Object.entries(byYear[2019])) cell[UPDATED_LINE(metric)] = value
     }
-    return { level: 'district', metrics: ['Head Count Index', 'Poor Household %', 'Poverty Gap'], valuesByLocation }
+    return { level: 'district', metrics: POVERTY_ALL_METRICS, valuesByLocation: old.valuesByLocation }
   },
 })
 
@@ -890,6 +930,464 @@ datasets.push({
   },
 })
 
+// ---- Census 2024 district tables ------------------------------------------
+//
+// District tables of the DCS Census of Population and Housing 2024 Final
+// Report, as structured by nuuuwan/lk_census_2024 (MIT), pinned to the commit
+// the source inventory lists (scripts/source-inventory/upstream-listings.json).
+// Each table's data.json gives one row per region with category `values` and
+// often a `total_value`. Where DCS publishes a percentage distribution, the
+// structured counts are back-calculated from the one-decimal percentages
+// (Colombo: 0.7% of 661,822 households = 4,633), so those tables ship the
+// percentage DCS printed, recovered as count / total to one decimal, and only
+// the totals as counts. Tables whose counts DCS published ship them as well.
+// Every table must place all 25 districts; repeated identical rows are
+// dropped, conflicting ones fail the build.
+const CENSUS_TABLES_SHA = 'e5d766e4caa90631a38019c793f607ee35742ddd'
+const CENSUS_TABLES_ROOT = 'data/final-report-tables'
+const censusTableUrl = (folder) => `https://raw.githubusercontent.com/nuuuwan/lk_census_2024/${CENSUS_TABLES_SHA}/${CENSUS_TABLES_ROOT}/${folder}/data.json`
+const censusTableCitation = (tables) => `Department of Census and Statistics, Census of Population and Housing 2024 — Final Report, ${tables.length > 1 ? 'Tables' : 'Table'} ${tables.join(' and ')} (structured by nuuuwan/lk_census_2024)`
+const censusTableLink = (folder) => `https://github.com/nuuuwan/lk_census_2024/tree/${CENSUS_TABLES_SHA}/${CENSUS_TABLES_ROOT}/${folder}`
+const CENSUS_SOURCE = 'Dept. of Census & Statistics — Census 2024'
+
+/** district → { values, total } for one structured census table. */
+async function loadCensusDistricts(folder, id) {
+  const rows = (await fetchJson(censusTableUrl(folder))).filter((r) => r.region_ent_type === 'district')
+  const byDistrict = {}
+  const seen = new Map()
+  for (const r of rows) {
+    const district = placeRow(r.region_name, 'district', id)
+    if (!district) continue
+    const signature = JSON.stringify([r.values, r.total_value ?? null])
+    if (seen.has(district)) {
+      if (seen.get(district) !== signature) throw new Error(`${id}: two different rows for ${district}`)
+      continue
+    }
+    seen.set(district, signature)
+    byDistrict[district] = { values: r.values ?? {}, total: r.total_value ?? null }
+  }
+  const missing = DISTRICTS.filter((d) => !(d in byDistrict))
+  if (missing.length) throw new Error(`${id}: no row for ${missing.join(', ')}`)
+  return byDistrict
+}
+
+const YEARS_LAST = (unit) => ({ kind: 'rate', unit, scale: 1, additive: false, annualRollup: 'last' })
+const STOCK = (unit) => COUNT(unit, 'last')
+/** A published one-decimal percentage, recovered from a structured count and its base. */
+const share = (count, base) => (Number.isFinite(count) && Number.isFinite(base) && base > 0 ? round((count / base) * 100, 1) : null)
+/** A structured fraction (0.411) as the published percentage (41.1). */
+const pct = (fraction) => (Number.isFinite(fraction) ? round(fraction * 100, 1) : null)
+const int = (v) => (Number.isFinite(v) ? Math.round(v) : null)
+
+/** Fail when a district's category shares do not add up to the whole. */
+function sharesAddUp(id, district, year, cell, names, tolerance = 0.6) {
+  const sum = names.reduce((s, n) => s + (cell[n] ?? 0), 0)
+  if (Math.abs(sum - 100) > tolerance) throw new Error(`${id}: ${district} ${year} shares sum to ${round(sum, 1)}`)
+}
+
+const PERCENTS = (names) => Object.fromEntries(names.map((n) => [n, PERCENT('last')]))
+
+/**
+ * One census dataset. `tables` are { number, folder } (several when one
+ * dataset joins tables on the same base); `cell(rows, district, year)` returns
+ * the metric → value object for a district-year, where rows[i] is table i's
+ * { values, total } for that district.
+ */
+function censusDataset({ id, name, description, tables, years = [2024], metrics, metricMeasures, tags, cell, check }) {
+  datasets.push({
+    manifest: {
+      id,
+      name,
+      description,
+      secondarySource: CENSUS_SOURCE,
+      level: 'district',
+      metrics,
+      measure: metricMeasures[metrics[0]],
+      metricMeasures,
+      citation: censusTableCitation(tables.map((t) => t.number)),
+      citationUrl: censusTableLink(tables[0].folder),
+      tags: ['local', 'census', 'district', ...years.map(String), ...tags],
+    },
+    async parse() {
+      const loaded = await Promise.all(tables.map((t) => loadCensusDistricts(t.folder, id)))
+      const valuesByLocation = {}
+      for (const district of DISTRICTS) {
+        const rows = loaded.map((byDistrict) => byDistrict[district])
+        for (const year of years) {
+          const raw = cell(rows, district, year)
+          const out = Object.fromEntries(Object.entries(raw).filter(([, v]) => Number.isFinite(v)))
+          if (Object.keys(out).length === 0) continue
+          check?.(district, year, out, rows)
+          ;(valuesByLocation[district] ??= {})[year] = out
+        }
+      }
+      return { level: 'district', metrics, valuesByLocation }
+    },
+  })
+}
+
+// 11) Labour force and unemployment (Table 8.10: published counts).
+censusDataset({
+  id: 'census-2024-labour-force',
+  name: 'Labour Force and Unemployment by District (Census 2024)',
+  description: 'Unemployment rate (% of the labour force), labour force and unemployed persons by district, from the 2024 census. The rate is computed from the published counts and matches the published one-decimal rate.',
+  tables: [{ number: '8.10', folder: CENSUS_2024_TABLES['8.10'] }],
+  metrics: ['Unemployment rate', 'Labour force', 'Unemployed'],
+  metricMeasures: { 'Unemployment rate': PERCENT('last'), 'Labour force': STOCK('persons'), Unemployed: STOCK('persons') },
+  tags: ['labour', 'employment'],
+  cell: ([t]) => ({ 'Unemployment rate': share(t.values.unemployed, t.total), 'Labour force': int(t.total), Unemployed: int(t.values.unemployed) }),
+  check: (district, _year, _cell, [t]) => {
+    if (t.values.employed + t.values.unemployed !== t.total) throw new Error(`census-2024-labour-force: ${district} employed + unemployed ≠ labour force`)
+  },
+})
+
+// 12) Drinking water (Table 11.10: percentage distribution of households).
+const WATER = ['Within the housing unit', 'Within the premises', 'Outside the premises']
+censusDataset({
+  id: 'census-2024-drinking-water',
+  name: 'Drinking Water Access by District (Census 2024)',
+  description: 'Share of households by where their drinking water is available (within the housing unit, within the premises, outside the premises), and the number of households, from the 2024 census.',
+  tables: [{ number: '11.10', folder: CENSUS_2024_TABLES['11.10'] }],
+  metrics: [...WATER, 'Households'],
+  metricMeasures: { ...PERCENTS(WATER), Households: STOCK('households') },
+  tags: ['housing', 'water'],
+  cell: ([t]) => ({
+    'Within the housing unit': share(t.values.within_housing_unit, t.total),
+    'Within the premises': share(t.values.within_premises, t.total),
+    'Outside the premises': share(t.values.outside_premises, t.total),
+    Households: int(t.total),
+  }),
+  check: (district, year, cell) => sharesAddUp('census-2024-drinking-water', district, year, cell, WATER),
+})
+
+// 13) Cooking fuel, 2012 and 2024 (Table 11.12: percentages).
+censusDataset({
+  id: 'census-2024-cooking-fuel',
+  name: 'Firewood and Gas for Cooking by District (Census 2012 and 2024)',
+  description: 'Share of households using firewood, and using gas, as the main source of energy for cooking, in the 2012 and 2024 censuses.',
+  tables: [{ number: '11.12', folder: CENSUS_2024_TABLES['11.12'] }],
+  years: [2012, 2024],
+  metrics: ['Firewood', 'Gas'],
+  metricMeasures: PERCENTS(['Firewood', 'Gas']),
+  tags: ['housing', 'energy'],
+  cell: ([t], _d, year) => ({ Firewood: pct(t.values[`p_firewood_${year}`]), Gas: pct(t.values[`p_gas_${year}`]) }),
+})
+
+// 14) Toilets (Table 11.16: percentages).
+const TOILETS = ['Water-sealed', 'Not water-sealed', 'Other']
+censusDataset({
+  id: 'census-2024-toilets',
+  name: 'Toilet Type Used by Households by District (Census 2024)',
+  description: 'Share of households by the type of toilet they use (water-sealed, not water-sealed, other), from the 2024 census.',
+  tables: [{ number: '11.16', folder: CENSUS_2024_TABLES['11.16'] }],
+  metrics: TOILETS,
+  metricMeasures: PERCENTS(TOILETS),
+  tags: ['housing', 'sanitation'],
+  cell: ([t]) => ({ 'Water-sealed': pct(t.values.p_water_sealed), 'Not water-sealed': pct(t.values.p_not_water_sealed), Other: pct(t.values.p_other) }),
+  check: (district, year, cell) => sharesAddUp('census-2024-toilets', district, year, cell, TOILETS),
+})
+
+// 15) Housing tenure (Table 11.4: percentages).
+const TENURE = ['Owned by a household member', 'Rented from government', 'Rented privately', 'Rent-free', 'Encroached', 'Other']
+censusDataset({
+  id: 'census-2024-housing-tenure',
+  name: 'Housing Tenure by District (Census 2024)',
+  description: 'Share of occupied housing units by tenure: owned by a household member, rented or leased from government, rented or leased privately, occupied free of rent, encroached, or other, from the 2024 census.',
+  tables: [{ number: '11.4', folder: CENSUS_2024_TABLES['11.4'] }],
+  metrics: TENURE,
+  metricMeasures: PERCENTS(TENURE),
+  tags: ['housing', 'tenure'],
+  cell: ([t]) => ({
+    'Owned by a household member': pct(t.values.p_owned_by_a_household_member),
+    'Rented from government': pct(t.values.p_rent_or_lease_government_owned),
+    'Rented privately': pct(t.values.p_rent_or_lease_privately_owned),
+    'Rent-free': pct(t.values.p_rent_or_lease_free_of_rent),
+    Encroached: pct(t.values.p_encroached),
+    Other: pct(t.values.p_other),
+  }),
+  check: (district, year, cell) => sharesAddUp('census-2024-housing-tenure', district, year, cell, TENURE),
+})
+
+// 16) Housing units, 2012 and 2024 (Table 11.2: published counts).
+censusDataset({
+  id: 'census-2024-housing-units',
+  name: 'Occupied and Vacant Housing Units by District (Census 2012 and 2024)',
+  description: 'Occupied housing units, and units permanently closed or vacant, with the closed or vacant share of all units, in the 2012 and 2024 censuses.',
+  tables: [{ number: '11.2', folder: CENSUS_2024_TABLES['11.2'] }],
+  years: [2012, 2024],
+  metrics: ['Closed or vacant %', 'Occupied units', 'Closed or vacant units'],
+  metricMeasures: { 'Closed or vacant %': PERCENT('last'), 'Occupied units': STOCK('housing units'), 'Closed or vacant units': STOCK('housing units') },
+  tags: ['housing'],
+  cell: ([t], _d, year) => {
+    const occupied = t.values[`occupied_${year}`]
+    const vacant = t.values[`permanently_closed_or_vacant_${year}`]
+    return { 'Closed or vacant %': share(vacant, occupied + vacant), 'Occupied units': int(occupied), 'Closed or vacant units': int(vacant) }
+  },
+})
+
+// 17) Household type (Table 10.2: percentage distribution of households).
+const HOUSEHOLD_TYPES = ['One person', 'Nuclear', 'Extended', 'Composite']
+censusDataset({
+  id: 'census-2024-household-type',
+  name: 'Households by Type by District (Census 2024)',
+  description: 'Share of households that are one-person, nuclear, extended or composite, and the number of households, from the 2024 census.',
+  tables: [{ number: '10.2', folder: CENSUS_2024_TABLES['10.2'] }],
+  metrics: [...HOUSEHOLD_TYPES, 'Households'],
+  metricMeasures: { ...PERCENTS(HOUSEHOLD_TYPES), Households: STOCK('households') },
+  tags: ['households'],
+  cell: ([t]) => ({
+    'One person': share(t.values.one_person, t.total),
+    Nuclear: share(t.values.nuclear, t.total),
+    Extended: share(t.values.extended, t.total),
+    Composite: share(t.values.composite, t.total),
+    Households: int(t.total),
+  }),
+  check: (district, year, cell) => sharesAddUp('census-2024-household-type', district, year, cell, HOUSEHOLD_TYPES),
+})
+
+// 18) Heads of household (Tables 10.5 sex and age, 10.9 education).
+const HEAD_EDUCATION = ['Never attended school', 'Passed grade 1–5', 'Passed grade 6–10', 'G.C.E. (O/L) or equivalent', 'G.C.E. (A/L) and over']
+censusDataset({
+  id: 'census-2024-household-heads',
+  name: 'Heads of Household by District (Census 2024)',
+  description: 'Share of households headed by a woman and by someone aged 65 or over, and household heads by highest educational qualification, from the 2024 census.',
+  tables: [
+    { number: '10.5', folder: CENSUS_2024_TABLES['10.5'] },
+    { number: '10.9', folder: CENSUS_2024_TABLES['10.9'] },
+  ],
+  metrics: ['Female-headed', 'Head aged 65 and over', ...HEAD_EDUCATION],
+  metricMeasures: PERCENTS(['Female-headed', 'Head aged 65 and over', ...HEAD_EDUCATION]),
+  tags: ['households', 'gender', 'education'],
+  cell: ([sexAge, edu]) => ({
+    'Female-headed': share(sexAge.values.female, sexAge.values.total_households),
+    'Head aged 65 and over': share(sexAge.values.age_65_above, sexAge.values.total_households),
+    'Never attended school': share(edu.values.no_schooling, edu.total),
+    'Passed grade 1–5': share(edu.values.passed_1_5_years, edu.total),
+    'Passed grade 6–10': share(edu.values.passed_6_10_years, edu.total),
+    'G.C.E. (O/L) or equivalent': share(edu.values.gce_ol, edu.total),
+    'G.C.E. (A/L) and over': share(edu.values.gce_al, edu.total),
+  }),
+  check: (district, year, cell, [sexAge, edu]) => {
+    if (sexAge.values.total_households !== edu.total) throw new Error(`census-2024-household-heads: ${district} tables 10.5 and 10.9 count different households`)
+    if (sexAge.values.male + sexAge.values.female !== sexAge.values.total_households) throw new Error(`census-2024-household-heads: ${district} male + female heads ≠ households`)
+    sharesAddUp('census-2024-household-heads', district, year, cell, HEAD_EDUCATION)
+  },
+})
+
+// 19) Urban, rural and estate sectors (Table 3.6: published counts).
+const SECTORS = ['Urban', 'Estate (urban)', 'Rural', 'Estate (rural)']
+censusDataset({
+  id: 'census-2024-sector',
+  name: 'Population by Sector by District (Census 2024)',
+  description: 'Share of each district’s population living in the urban, estate (urban), rural and estate (rural) sectors, from the 2024 census.',
+  tables: [{ number: '3.6', folder: CENSUS_2024_TABLES['3.6'] }],
+  metrics: SECTORS,
+  metricMeasures: PERCENTS(SECTORS),
+  tags: ['urbanisation', 'sector'],
+  cell: ([t]) => ({
+    Urban: share(t.values.urban, t.total),
+    'Estate (urban)': share(t.values.estate_urban, t.total),
+    Rural: share(t.values.rural, t.total),
+    'Estate (rural)': share(t.values.estate_rural, t.total),
+  }),
+  check: (district, year, cell) => sharesAddUp('census-2024-sector', district, year, cell, SECTORS),
+})
+
+// 20) Religion, 2012 and 2024 (Tables 6.1.14 and 6.1.15: published counts).
+const RELIGIONS = ['Buddhist', 'Hindu', 'Islam', 'Roman Catholic', 'Other Christian', 'Other']
+censusDataset({
+  id: 'census-2024-religion',
+  name: 'Population by Religion by District (Census 2012 and 2024)',
+  description: 'Share of each district’s population by religion in the 2012 and 2024 censuses.',
+  tables: [
+    { number: '6.1.14', folder: CENSUS_2024_TABLES['6.1.14'] },
+    { number: '6.1.15', folder: CENSUS_2024_TABLES['6.1.15'] },
+  ],
+  years: [2012, 2024],
+  metrics: RELIGIONS,
+  metricMeasures: PERCENTS(RELIGIONS),
+  tags: ['religion'],
+  cell: ([y2012, y2024], _d, year) => {
+    const t = year === 2012 ? y2012 : y2024
+    return {
+      Buddhist: share(t.values.buddhist, t.total),
+      Hindu: share(t.values.hindu, t.total),
+      Islam: share(t.values.islam, t.total),
+      'Roman Catholic': share(t.values.roman_catholic, t.total),
+      'Other Christian': share(t.values.other_christian, t.total),
+      Other: share(t.values.other, t.total),
+    }
+  },
+  check: (district, year, cell) => sharesAddUp('census-2024-religion', district, year, cell, RELIGIONS),
+})
+
+// 21) Ethnic group, 2012 and 2024 (Table 6.1.11: published counts).
+const ETHNIC = ['Sinhalese', 'Sri Lankan Tamil', 'Indian Tamil', 'Sri Lankan Moor', 'Burgher', 'Malay', 'Other']
+censusDataset({
+  id: 'census-2024-ethnicity',
+  name: 'Population by Ethnic Group by District (Census 2012 and 2024)',
+  description: 'Share of each district’s population by ethnic group in the 2012 and 2024 censuses. "Indian Tamil" is the census’s Indian and Malaiyaga Tamil group.',
+  tables: [{ number: '6.1.11', folder: CENSUS_2024_TABLES['6.1.11'] }],
+  years: [2012, 2024],
+  metrics: ETHNIC,
+  metricMeasures: PERCENTS(ETHNIC),
+  tags: ['ethnicity'],
+  cell: ([t], _d, year) => {
+    const v = (k) => t.values[`${k}_${year}`]
+    const total = v('total')
+    return {
+      Sinhalese: share(v('sinhalese'), total),
+      'Sri Lankan Tamil': share(v('sl_tamil'), total),
+      'Indian Tamil': share(v('ind_and_malaiyaga_tamil'), total),
+      'Sri Lankan Moor': share(v('sl_moor'), total),
+      Burgher: share(v('burgher'), total),
+      Malay: share(v('malay'), total),
+      Other: share(v('other'), total),
+    }
+  },
+  check: (district, year, cell) => sharesAddUp('census-2024-ethnicity', district, year, cell, ETHNIC),
+})
+
+// 22) Education of adults, 2012 and 2024 (Table 7.7: percentages).
+const ADULT_EDUCATION = ['No schooling', 'Passed grade 1–5', 'Passed grade 6–10', 'G.C.E. (O/L) or equivalent', 'G.C.E. (A/L) or over']
+censusDataset({
+  id: 'census-2024-adult-education',
+  name: 'Educational Attainment of Adults by District (Census 2012 and 2024)',
+  description: 'Share of the population aged 25 and over by highest level of education, in the 2012 and 2024 censuses, with the number of people aged 25 and over.',
+  tables: [{ number: '7.7', folder: CENSUS_2024_TABLES['7.7'] }],
+  years: [2012, 2024],
+  metrics: [...ADULT_EDUCATION, 'Population aged 25 and over'],
+  metricMeasures: { ...PERCENTS(ADULT_EDUCATION), 'Population aged 25 and over': STOCK('persons') },
+  tags: ['education'],
+  cell: ([t], _d, year) => {
+    const v = (k) => t.values[`${k}_${year}`]
+    return {
+      'No schooling': pct(v('p_no_schooling')),
+      'Passed grade 1–5': pct(v('p_passed_1_5_years')),
+      'Passed grade 6–10': pct(v('p_passed_6_10_years')),
+      'G.C.E. (O/L) or equivalent': pct(v('p_gce_ol')),
+      'G.C.E. (A/L) or over': pct(v('p_gce_al')),
+      'Population aged 25 and over': int(v('total_value')),
+    }
+  },
+  check: (district, year, cell) => sharesAddUp('census-2024-adult-education', district, year, cell, ADULT_EDUCATION),
+})
+
+// 23) Literacy (Tables 7.10 language literacy, aged 10+; 7.13 computer and digital literacy, aged 5+).
+const LANGUAGES = ['At least one language', 'Sinhala', 'Tamil', 'English']
+censusDataset({
+  id: 'census-2024-literacy',
+  name: 'Language, Computer and Digital Literacy by District (Census 2024)',
+  description: 'Literacy rates from the 2024 census: in at least one language, in Sinhala, in Tamil and in English (population aged 10 and over), and computer and digital literacy (population aged 5 and over). Not comparable with Literacy Rate by District, which is the 2012 rate for people aged 15 and over.',
+  tables: [
+    { number: '7.10', folder: CENSUS_2024_TABLES['7.10'] },
+    { number: '7.13', folder: CENSUS_2024_TABLES['7.13'] },
+  ],
+  metrics: [...LANGUAGES, 'Computer literacy', 'Digital literacy'],
+  metricMeasures: PERCENTS([...LANGUAGES, 'Computer literacy', 'Digital literacy']),
+  tags: ['education', 'language-literacy', 'digital'],
+  cell: ([lang, digital]) => ({
+    'At least one language': share(lang.values.at_least_one_language, lang.total),
+    Sinhala: share(lang.values.sinhala, lang.total),
+    Tamil: share(lang.values.tamil, lang.total),
+    English: share(lang.values.english, lang.total),
+    'Computer literacy': Number.isFinite(digital.values.computer_literacy_rate) ? round(digital.values.computer_literacy_rate, 1) : null,
+    'Digital literacy': Number.isFinite(digital.values.digital_literacy_rate) ? round(digital.values.digital_literacy_rate, 1) : null,
+  }),
+})
+
+// 24) Preschool attendance (Table 7.4: percentages).
+const PRESCHOOL = ['Age 3', 'Age 4', 'Age 5']
+censusDataset({
+  id: 'census-2024-preschool',
+  name: 'Children in Preschool by District (Census 2024)',
+  description: 'Share of children aged 3, 4 and 5 receiving preschool education, from the 2024 census.',
+  tables: [{ number: '7.4', folder: CENSUS_2024_TABLES['7.4'] }],
+  metrics: PRESCHOOL,
+  metricMeasures: PERCENTS(PRESCHOOL),
+  tags: ['education', 'children'],
+  cell: ([t]) => ({ 'Age 3': pct(t.values.p_3_years), 'Age 4': pct(t.values.p_4_years), 'Age 5': pct(t.values.p_5_years) }),
+})
+
+// 25) Non-communicable diseases (Table 6.3.4: prevalence, % of the population).
+const NCD = ['Diabetes', 'High cholesterol', 'High blood pressure', 'Heart disease', 'Kidney disease', 'Thalassemia', 'Cancer', 'Stroke', 'Asthma', 'Epilepsy']
+const NCD_KEYS = ['diabetes', 'high_cholesterol', 'high_blood_pressure', 'heart_disease', 'kidney_disease', 'thalassemia', 'cancer', 'stroke', 'asthma', 'epilepsy']
+censusDataset({
+  id: 'census-2024-ncd',
+  name: 'Non-Communicable Disease Prevalence by District (Census 2024)',
+  description: 'Share of the population reporting each non-communicable disease in the 2024 census. The figures are self-reported, so undiagnosed cases are not counted.',
+  tables: [{ number: '6.3.4', folder: CENSUS_2024_TABLES['6.3.4'] }],
+  metrics: NCD,
+  metricMeasures: PERCENTS(NCD),
+  tags: ['health'],
+  cell: ([t]) => Object.fromEntries(NCD.map((n, i) => [n, share(t.values[NCD_KEYS[i]], t.total)])),
+})
+
+// 26) Lifetime and recent migration (Tables 5.1.2 and 5.1.5: published counts).
+const MIGRATION = ['Net lifetime migration', 'Lifetime in-migrants', 'Lifetime out-migrants', 'Net migration', 'In-migration', 'Out-migration']
+censusDataset({
+  id: 'census-2024-migration',
+  name: 'Internal Migration by District (Census 2024)',
+  description: 'People born elsewhere who live in the district (lifetime in-migrants), people born in the district who live elsewhere (lifetime out-migrants) and the net of the two; and in-, out- and net migration by previous district of residence, from the 2024 census.',
+  tables: [
+    { number: '5.1.2', folder: CENSUS_2024_TABLES['5.1.2'] },
+    { number: '5.1.5', folder: CENSUS_2024_TABLES['5.1.5'] },
+  ],
+  metrics: MIGRATION,
+  metricMeasures: Object.fromEntries(MIGRATION.map((m) => [m, STOCK('persons')])),
+  tags: ['migration'],
+  cell: ([life, recent]) => ({
+    'Net lifetime migration': int(life.values.in_migrants - life.values.out_migrants),
+    'Lifetime in-migrants': int(life.values.in_migrants),
+    'Lifetime out-migrants': int(life.values.out_migrants),
+    'Net migration': int(recent.values.in_migrants - recent.values.out_migrants),
+    'In-migration': int(recent.values.in_migrants),
+    'Out-migration': int(recent.values.out_migrants),
+  }),
+})
+
+// 27) People temporarily abroad (Tables 5.2.1 by sex: published counts; 5.2.3 by reason).
+const ABROAD_REASONS = ['For employment', 'For education', 'Accompanying family', 'Other reason']
+censusDataset({
+  id: 'census-2024-living-abroad',
+  name: 'Population Temporarily Living Abroad by District (Census 2024)',
+  description: 'Usual residents temporarily living abroad at the 2024 census, in total and by sex, and the share abroad for employment, for education, accompanying a family member, or for another reason.',
+  tables: [
+    { number: '5.2.1', folder: CENSUS_2024_TABLES['5.2.1'] },
+    { number: '5.2.3', folder: CENSUS_2024_TABLES['5.2.3'] },
+  ],
+  metrics: ['Living abroad', 'Men', 'Women', ...ABROAD_REASONS],
+  metricMeasures: { 'Living abroad': STOCK('persons'), Men: STOCK('persons'), Women: STOCK('persons'), ...PERCENTS(ABROAD_REASONS) },
+  tags: ['migration', 'abroad'],
+  cell: ([bySex, byReason]) => ({
+    'Living abroad': int(bySex.total),
+    Men: int(bySex.values.male),
+    Women: int(bySex.values.female),
+    'For employment': share(byReason.values.employment, byReason.total),
+    'For education': share(byReason.values.education, byReason.total),
+    'Accompanying family': share(byReason.values.accompanying_family_member_in_need, byReason.total),
+    'Other reason': share(byReason.values.other, byReason.total),
+  }),
+  check: (district, year, cell, [bySex, byReason]) => {
+    if (bySex.total !== byReason.total) throw new Error(`census-2024-living-abroad: ${district} tables 5.2.1 and 5.2.3 count different people`)
+    if (bySex.values.male + bySex.values.female !== bySex.total) throw new Error(`census-2024-living-abroad: ${district} men + women ≠ total`)
+    sharesAddUp('census-2024-living-abroad', district, year, cell, ABROAD_REASONS)
+  },
+})
+
+// 28) Mean age at marriage, 2012 and 2024 (Table 9.10).
+censusDataset({
+  id: 'census-2024-age-at-marriage',
+  name: 'Mean Age at Marriage by District (Census 2012 and 2024)',
+  description: 'Mean age at marriage of women and of men, by district of usual residence, in the 2012 and 2024 censuses.',
+  tables: [{ number: '9.10', folder: CENSUS_2024_TABLES['9.10'] }],
+  years: [2012, 2024],
+  metrics: ['Women', 'Men'],
+  metricMeasures: { Women: YEARS_LAST('years'), Men: YEARS_LAST('years') },
+  tags: ['marriage'],
+  cell: ([t], _d, year) => ({ Women: t.values[`avg_age_female_${year}`], Men: t.values[`avg_age_male_${year}`] }),
+})
+
 // ---------------------------------------------------------------------------
 // Run
 // ---------------------------------------------------------------------------
@@ -898,9 +1396,19 @@ function withDecimals(measure, values) {
   return { ...measure, sourceDecimals: inferSourceDecimals(values) }
 }
 
+// --only a,b (or --only=a,b) rebuilds just those datasets and keeps every other committed entry.
+const onlyAt = process.argv.findIndex((a) => a === '--only' || a.startsWith('--only='))
+const only = onlyAt === -1
+  ? null
+  : new Set((process.argv[onlyAt].includes('=') ? process.argv[onlyAt].split('=')[1] : process.argv[onlyAt + 1] ?? '').split(',').map((x) => x.trim()).filter(Boolean))
+if (only) {
+  const unknown = [...only].filter((id) => !datasets.some((ds) => ds.manifest.id === id))
+  if (only.size === 0 || unknown.length) throw new Error(`--only: give known dataset ids (unknown: ${JSON.stringify(unknown)})`)
+}
+
 const manifest = []
 let failures = 0
-for (const ds of datasets) {
+for (const ds of only ? datasets.filter((d) => only.has(d.manifest.id)) : datasets) {
   try {
     const parsed = await ds.parse()
     const locations = Object.keys(parsed.valuesByLocation)
@@ -955,6 +1463,13 @@ for (const ds of datasets) {
 if (failures > 0) {
   console.error(`\n${failures} dataset(s) failed; manifest NOT written.`)
   process.exit(1)
+}
+if (only) {
+  // Every dataset not rebuilt keeps its committed entry, in build order.
+  const committed = new Map(JSON.parse(fs.readFileSync(path.join(OUT_DIR, 'manifest.json'), 'utf8')).map((entry) => [entry.id, entry]))
+  const rebuilt = new Map(manifest.map((entry) => [entry.id, entry]))
+  const merged = datasets.map((ds) => rebuilt.get(ds.manifest.id) ?? committed.get(ds.manifest.id)).filter(Boolean)
+  manifest.splice(0, manifest.length, ...merged)
 }
 fs.writeFileSync(path.join(OUT_DIR, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
 console.log(`\nwrote manifest with ${manifest.length} local dataset(s) -> public/data/local/manifest.json`)

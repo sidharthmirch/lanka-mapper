@@ -4,11 +4,11 @@
     "public/data/snapshots/ldflk-tree.json": "116f70ac7662cf5a",
     "public/data/snapshots/nuuuwan-all.json": "fab7f6d19be11e5a",
     "public/data/snapshots/cbsl-mid-year-population.json": "6aa826387fe6ee50",
-    "public/data/local/manifest.json": "4914d71793a41e2d",
-    "src/data/source-notes.json": "3c2e49bb4b11342d",
+    "public/data/local/manifest.json": "5a84a93a1c7a2310",
+    "src/data/source-notes.json": "03f7d99c3e03173d",
     "public/data/nada-catalog.json": "e3b61c53dd2d8c4d",
-    "src/data/denominators.json": "2f52272e5f79a013",
-    "src/data/data-quality.json#entries": "c4e4d0c6311416e0",
+    "src/data/denominators.json": "85832a927f612e91",
+    "src/data/data-quality.json#entries": "bed5969f20229c3e",
     "scripts/source-inventory/upstream-listings.json": "d22e4a4bb5cdd5be"
   },
   "localDatasetSources": {
@@ -21,7 +21,25 @@
     "unemployment-by-district": "data-gov-lk",
     "labour-force-participation-by-district": "data-gov-lk",
     "household-expenditure-by-district": "data-gov-lk",
-    "poverty-by-district": "cbsl-ess"
+    "poverty-by-district": "cbsl-ess",
+    "census-2024-labour-force": "dcs-census",
+    "census-2024-drinking-water": "dcs-census",
+    "census-2024-cooking-fuel": "dcs-census",
+    "census-2024-toilets": "dcs-census",
+    "census-2024-housing-tenure": "dcs-census",
+    "census-2024-housing-units": "dcs-census",
+    "census-2024-household-type": "dcs-census",
+    "census-2024-household-heads": "dcs-census",
+    "census-2024-sector": "dcs-census",
+    "census-2024-religion": "dcs-census",
+    "census-2024-ethnicity": "dcs-census",
+    "census-2024-adult-education": "dcs-census",
+    "census-2024-literacy": "dcs-census",
+    "census-2024-preschool": "dcs-census",
+    "census-2024-ncd": "dcs-census",
+    "census-2024-migration": "dcs-census",
+    "census-2024-living-abroad": "dcs-census",
+    "census-2024-age-at-marriage": "dcs-census"
   },
   "sources": [
     {
@@ -97,17 +115,16 @@
       "listingNote": "all.json is the repository's complete series index (4,346 rows at commit c3adb49). Not pulled = rows the catalogue grouping leaves out (rule named per entry) plus the 160 rows the snapshot drops for having no usable point (listed from the upstream file at the same commit).",
       "listingAsOf": "2026-11-21T18:16:24.000Z",
       "counts": {
-        "pulled": 331,
-        "withheld": 130,
-        "notPulled": 176
+        "pulled": 348,
+        "withheld": 131,
+        "notPulled": 159
       },
       "notPulledByReason": {
-        "no-usable-values": 159,
-        "single-series": 17
+        "no-usable-values": 159
       },
       "withheldByAction": {
         "flag": 14,
-        "note": 6,
+        "note": 7,
         "parse-drop": 77,
         "purge": 1,
         "withhold": 32
@@ -161,7 +178,7 @@
         "basis": "no licence on the pages fetched; we cite the source (docs/data/population-sources.md)"
       },
       "fetch": {
-        "method": "Table 3.21 (mid-year population by district) is snapshotted daily by the pipeline and feeds the population denominators. Table 2.13 (poverty by district, 2025 edition) was downloaded once by scripts/build-local-datasets.mjs.",
+        "method": "Table 3.21 (mid-year population by district) is snapshotted daily by the pipeline and feeds the population denominators. Table 2.13 (poverty by district) is read from the 2026 edition by scripts/build-local-datasets.mjs, including its 2019 figures at the updated poverty line; the 2026 figures are identical to the 2025 edition.",
         "upstream": [
           "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/"
         ],
@@ -181,11 +198,11 @@
       "counts": {
         "pulled": 2,
         "withheld": 1,
-        "notPulled": 174
+        "notPulled": 173
       },
       "notPulledByReason": {
         "unparseable-format": 1,
-        "not-yet-reviewed": 173
+        "not-yet-reviewed": 172
       },
       "withheldByAction": {
         "parse-drop": 1
@@ -202,7 +219,7 @@
         "basis": "docs/data/population-sources.md; repository licences in the upstream listing"
       },
       "fetch": {
-        "method": "scripts/build-local-datasets.mjs reads pinned commits of the nuuuwan census repositories and the data.gov.lk census-years CSV, and commits the result to public/data/local/.",
+        "method": "scripts/build-local-datasets.mjs reads pinned commits of the nuuuwan census repositories and the data.gov.lk census-years CSV, and commits the result to public/data/local/. The Census 2024 district tables it pulls are listed in scripts/lib/census-2024-tables.mjs; where DCS published a percentage distribution, the shares are kept and the counts back-calculated from them are not.",
         "upstream": [
           "https://github.com/nuuuwan/lk_census_2024",
           "https://github.com/nuuuwan/lk_census_2001",
@@ -213,19 +230,40 @@
         ],
         "snapshots": [
           "public/data/local/population-by-district-census.json",
-          "public/data/local/population-change-by-district-2012-2024.json"
+          "public/data/local/population-change-by-district-2012-2024.json",
+          "public/data/local/census-2024-labour-force.json",
+          "public/data/local/census-2024-drinking-water.json",
+          "public/data/local/census-2024-cooking-fuel.json",
+          "public/data/local/census-2024-toilets.json",
+          "public/data/local/census-2024-housing-tenure.json",
+          "public/data/local/census-2024-housing-units.json",
+          "public/data/local/census-2024-household-type.json",
+          "public/data/local/census-2024-household-heads.json",
+          "public/data/local/census-2024-sector.json",
+          "public/data/local/census-2024-religion.json",
+          "public/data/local/census-2024-ethnicity.json",
+          "public/data/local/census-2024-adult-education.json",
+          "public/data/local/census-2024-literacy.json",
+          "public/data/local/census-2024-preschool.json",
+          "public/data/local/census-2024-ncd.json",
+          "public/data/local/census-2024-migration.json",
+          "public/data/local/census-2024-living-abroad.json",
+          "public/data/local/census-2024-age-at-marriage.json"
         ]
       },
       "upstreamListing": "partial",
       "listingNote": "Table folders of nuuuwan/lk_census_2024 (155) and nuuuwan/lk_census_2001 (45) listed from their git trees (fetched 2026-11-25). Partial: these repositories structure part of the DCS census reports; DCS's own publication list (statistics.gov.lk) was not enumerated.",
       "listingAsOf": "2026-11-25T22:30:26.865Z",
       "counts": {
-        "pulled": 2,
+        "pulled": 20,
         "withheld": 0,
-        "notPulled": 198
+        "notPulled": 175
       },
       "notPulledByReason": {
-        "not-yet-reviewed": 198
+        "unparseable-format": 1,
+        "duplicate-of": 1,
+        "failed-quality-audit": 2,
+        "not-yet-reviewed": 171
       },
       "withheldByAction": {},
       "detail": "data/source-inventory/dcs-census.json"
