@@ -23,6 +23,8 @@ import RankingsChart from '@/components/tabs/RankingsChart'
 import MapTimeToolbar, { type MapPlaybackSpeed } from '@/components/map/MapTimeToolbar'
 import MapColorLegend, { PlantLegend } from '@/components/map/MapColorLegend'
 import CebLivePanel from '@/components/map/CebLivePanel'
+import MapLayersPanel from '@/components/map/MapLayersPanel'
+import LayersIcon from '@mui/icons-material/Layers'
 import FloatingPanel from '@/components/map/FloatingPanel'
 import {
   buildPlaybackSchedule,
@@ -45,6 +47,9 @@ import { displayTitle, shownAsSuffix, SUSPECT_LEGEND_CAPTION, symbolRMax } from 
 import { readUrlState, useUrlSync } from '@/hooks/useUrlSync'
 import { rankingScale } from '@/lib/rankingScale'
 import { summarizeRanking } from '@/lib/viewSummary'
+import { compatibleWithTab, matchesFilters } from '@/lib/datasetFilters'
+import { datasetRecency } from '@/lib/datasetRecency'
+import { activationHadShift, useShiftActivation } from '@/lib/shiftActivation'
 
 /** Set once the first-load map hint is dismissed (or a region is picked). */
 const MAP_HINT_KEY = 'lanka-mapper:map-hint-dismissed'
@@ -183,14 +188,20 @@ export default function HomePage() {
   const applyMapYearFromSeries = useAppStore((s) => s.applyMapYearFromSeries)
   const applyMapInterpolatedFrame = useAppStore((s) => s.applyMapInterpolatedFrame)
   const selectRegion = useAppStore((s) => s.selectRegion)
+  const toggleComparisonRegion = useAppStore((s) => s.toggleComparisonRegion)
+  useShiftActivation()
+  // Every view reports a region click here: Shift+click pins it for comparison, a plain click selects it.
+  const activateRegion = useCallback((name: string) => {
+    if (activationHadShift()) toggleComparisonRegion(name)
+    else selectRegion(name)
+  }, [selectRegion, toggleComparisonRegion])
   const setShowChoropleth = useAppStore((s) => s.setShowChoropleth)
   const setShowCentroids = useAppStore((s) => s.setShowCentroids)
   const setMapAdminLevel = useAppStore((s) => s.setMapAdminLevel)
-  const setShowRivers = useAppStore((s) => s.setShowRivers)
-  const setShowPlants = useAppStore((s) => s.setShowPlants)
-  const setShowGrid = useAppStore((s) => s.setShowGrid)
-  const setShowBasins = useAppStore((s) => s.setShowBasins)
   const setShowCebLive = useAppStore((s) => s.setShowCebLive)
+  const cebFloating = useAppStore((s) => s.cebFloating)
+  const layersPanelOpen = useAppStore((s) => s.layersPanelOpen)
+  const setLayersPanelOpen = useAppStore((s) => s.setLayersPanelOpen)
   const setSelectedMetric = useAppStore((s) => s.setSelectedMetric)
 
   const activeDataset = useActiveDataset()
@@ -250,6 +261,7 @@ export default function HomePage() {
     setPlaybackLinearYear(y)
   }, [])
   const isMobileLayout = useMediaQuery('(max-width: 767px)')
+  const contextLayerCount = [showRivers, showBasins, showPlants, showGrid, showCebLive].filter(Boolean).length
   const prefersDark = useMediaQuery('(prefers-color-scheme: dark)')
   const isDarkMode = themeMode === 'dark' || (themeMode === 'system' && prefersDark)
 
@@ -342,13 +354,13 @@ export default function HomePage() {
   // only when the inspector is out of view.
   const showSelectionChip = Boolean(selectedRegionName) && (!sidebarOpen || isMobileLayout)
 
-  // Random-pick candidates per tab.
+  // Random-pick candidates: what this view can show, within the catalog filter.
+  const datasetFilters = useAppStore((s) => s.datasetFilters)
   const randomCandidates = useMemo(() => {
-    if (currentTab === 'map') return datasetManifest.filter((d) => d.hasGeo)
-    if (currentTab === 'plots') return datasetManifest.filter((d) => d.hasTime)
-    if (currentTab === 'table') return datasetManifest
-    return []
-  }, [currentTab, datasetManifest])
+    if (currentTab === 'sources') return []
+    return datasetManifest.filter((d) => compatibleWithTab(currentTab, d) && matchesFilters(d, datasetFilters) && d.id !== currentDataset)
+  }, [currentTab, datasetManifest, datasetFilters, currentDataset])
+  const activeRecency = useMemo(() => (activeDataset ? datasetRecency(activeDataset) : null), [activeDataset])
 
   const stopPlayback = useCallback(() => {
     setMapPlaybackActive(false)
@@ -690,6 +702,7 @@ export default function HomePage() {
               onTabChange={setCurrentTab}
               datasetManifest={datasetManifest}
               onSelectDataset={handleToolbarDatasetSelect}
+              recency={activeRecency}
             />
           </div>
           <Box role="main" className="flex min-h-0 w-full flex-1 gap-2 p-2">
@@ -716,8 +729,8 @@ export default function HomePage() {
                       renderLevel={renderLevel}
                       selectedDistrict={selectedDistrict}
                       selectedProvince={selectedProvince}
-                      onDistrictSelect={selectRegion}
-                      onProvinceSelect={selectRegion}
+                      onDistrictSelect={activateRegion}
+                      onProvinceSelect={activateRegion}
                       showTooltips={showTooltips}
                       showChoropleth={showChoropleth}
                       showCentroids={showCentroids}
@@ -776,7 +789,7 @@ export default function HomePage() {
                           multiYear={sortedYears.length > 1 && Object.keys(displayed.series.values).length > 0}
                           title={shownTitle}
                           selected={selectedRegionName}
-                          onSelect={selectRegion}
+                          onSelect={activateRegion}
                           qualityAt={displayed.qualityAt}
                           playbackActive={mapPlaybackActive}
                           animationDurationMs={mapPlaybackFrameMs}
@@ -798,7 +811,7 @@ export default function HomePage() {
                           multiYear={sortedYears.length > 1 && Object.keys(displayed.series.values).length > 0}
                           title={shownTitle}
                           selected={selectedRegionName}
-                          onSelect={selectRegion}
+                          onSelect={activateRegion}
                           qualityAt={displayed.qualityAt}
                           playbackActive={mapPlaybackActive}
                           animationDurationMs={mapPlaybackFrameMs}
@@ -822,7 +835,7 @@ export default function HomePage() {
                     <div
                       className={isMobileLayout
                         ? 'pointer-events-none absolute bottom-[calc(var(--map-timeline-clearance)+0.75rem)] left-3 z-[var(--layer-map-overlay)] flex max-w-[calc(100%-5.5rem)] flex-col items-start gap-2'
-                        : 'pointer-events-none absolute right-[calc(var(--map-rail-clearance)+0.75rem)] top-3 z-[var(--layer-map-overlay)] flex max-w-[min(18rem,calc(100%-1.5rem))] flex-col items-end gap-2'}
+                        : `pointer-events-none absolute right-[calc(var(--map-rail-clearance)+0.75rem)] top-3 z-[var(--layer-map-overlay)] flex max-w-[min(18rem,calc(100%-1.5rem))] flex-col items-end gap-2 ${layersPanelOpen ? 'bottom-[calc(var(--map-timeline-clearance)+6.25rem)]' : ''}`}
                     >
                       {mapHasRegions && mapModel && (showChoropleth || displayed.display === 'symbols') && (
                         <MapColorLegend
@@ -846,20 +859,48 @@ export default function HomePage() {
                           compact={isMobileLayout}
                         />
                       )}
-                      {showPlants && <PlantLegend />}
+                      {showPlants && !layersPanelOpen && <PlantLegend />}
+                      {/* Opened on demand under the legend, never over it; it scrolls in the space left and can be dragged aside. */}
+                      {layersPanelOpen && (
+                        <FloatingPanel
+                          label="Map layers"
+                          onClose={() => setLayersPanelOpen(false)}
+                          overlayRole="layers-panel"
+                          className="pointer-events-auto flex min-h-0 w-[18rem] max-w-full flex-col"
+                        >
+                          <MapLayersPanel isDark={isDarkMode} />
+                        </FloatingPanel>
+                      )}
                       {showSelectionChip && !isMobileLayout && selectionReadout}
                     </div>
 
-                    {showCebLive && (
+                    {/* The generation mix starts docked in the layers panel; popped out, it floats here. */}
+                    {showCebLive && cebFloating && (
                       <FloatingPanel
                         label="CEB generation mix"
                         onClose={() => setShowCebLive(false)}
                         overlayRole="live-panel"
-                        className="absolute left-1/2 top-3 ml-[-136px]"
+                        className="absolute left-1/2 top-3 z-[var(--layer-map-overlay)] ml-[-136px]"
                       >
                         <CebLivePanel />
                       </FloatingPanel>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() => setLayersPanelOpen(!layersPanelOpen)}
+                      aria-pressed={layersPanelOpen}
+                      aria-label={contextLayerCount ? `Map layers, ${contextLayerCount} on` : 'Map layers'}
+                      title="Rivers, basins, power plants, grid and generation mix"
+                      data-map-overlay-role="layers-button"
+                      className={`absolute bottom-[calc(var(--map-timeline-clearance)+3.5rem)] right-[calc(var(--map-rail-clearance)+0.75rem)] z-[var(--layer-map-control)] flex h-9 min-w-9 items-center justify-center gap-1 rounded border px-1.5 shadow-float ${
+                        layersPanelOpen ? 'toggle-on' : 'border-rule-strong bg-surface text-ink hover:border-ink hover:bg-fill active:bg-rule'
+                      }`}
+                    >
+                      <LayersIcon sx={{ fontSize: 18 }} />
+                      {contextLayerCount > 0 && <span className="num text-s font-bold">{contextLayerCount}</span>}
+                    </button>
+
 
                     {activeDataset && (
                       <Box
@@ -887,7 +928,7 @@ export default function HomePage() {
                             <span>
                               {isMobileLayout
                                 ? `Tap a ${hintNoun} for details.`
-                                : `Hover a ${hintNoun} for its value. Click to select it in every tab; pin it from its profile to compare.`}
+                                : `Hover a ${hintNoun} for its value. Click to select it in every tab; Shift+click to pin more for side-by-side comparison.`}
                             </span>
                             <button
                               type="button"
@@ -936,7 +977,7 @@ export default function HomePage() {
                     currentYear={currentYear}
                     selectedRegion={selectedRegionName}
                     comparisonRegions={comparisonRegions}
-                    onSelectRegion={selectRegion}
+                    onSelectRegion={activateRegion}
                     onYearChange={handleYearChange}
                     onOpenTab={setCurrentTab}
                     isDark={isDarkMode}
@@ -956,7 +997,8 @@ export default function HomePage() {
                     years={sortedYears}
                     selectedRegion={selectedRegionName}
                     comparisonRegions={comparisonRegions}
-                    onSelectRegion={selectRegion}
+                    onSelectRegion={activateRegion}
+                    onTogglePin={toggleComparisonRegion}
                     onYearChange={handleYearChange}
                     onOpenTab={setCurrentTab}
                     loading={loading}
@@ -1021,11 +1063,6 @@ export default function HomePage() {
               onMetricChange={handleMetricChange}
               onToggleChoropleth={setShowChoropleth}
               onToggleCentroids={setShowCentroids}
-              onToggleRivers={setShowRivers}
-              onTogglePlants={setShowPlants}
-              onToggleGrid={setShowGrid}
-              onToggleBasins={setShowBasins}
-              onToggleCebLive={setShowCebLive}
               darkMode={isDarkMode}
               mapPlaybackActive={mapPlaybackActive}
               mapPlaybackFrameMs={mapPlaybackFrameMs}

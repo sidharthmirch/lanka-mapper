@@ -285,8 +285,12 @@ function MapLayoutInvalidate({ layoutEpoch }: { layoutEpoch: string }) {
   return null
 }
 
-/** Overlays the island is fitted around; the selection readout and live panel float in the same layer. */
-const FRAMING_OVERLAYS = ['rankings', 'legend', 'selection', 'live-panel', 'timeline'] as const
+/**
+ * Overlays the island is fitted around. Panels the reader opens on demand (map
+ * layers, the generation mix, the plant legend) are left out: opening one must
+ * not move the camera under the reader (it floats and can be dragged aside).
+ */
+const FRAMING_OVERLAYS = ['rankings', 'legend', 'selection', 'timeline'] as const
 const FRAMING_SELECTOR = FRAMING_OVERLAYS.map((role) => `[data-map-overlay-role="${role}"]`).join(', ')
 
 /** Every framing overlay as rendered, in map-container pixels. */

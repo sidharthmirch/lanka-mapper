@@ -43,7 +43,9 @@ const MEGAWATTS: MeasureSpec = { kind: 'quantity', unit: 'MW', scale: 1, additiv
  * reading time and warns once the latest day is more than 36 hours old
  * (computed here, not trusted from the job's own status).
  */
-export default function CebLivePanel() {
+/** `docked`: drawn inside the map's layers panel, without its own card. */
+export default function CebLivePanel({ docked = false }: { docked?: boolean }) {
+  const card = docked ? 'w-full' : 'pointer-events-auto w-[min(272px,calc(100vw-1.5rem))] rounded border bg-surface p-2.5 shadow-float'
   const [data, setData] = useState<CebData | null>(null)
   const [failed, setFailed] = useState(false)
   const { status: pipeline } = usePipelineStatus()
@@ -65,7 +67,7 @@ export default function CebLivePanel() {
 
   if (failed) {
     return (
-      <div className="pointer-events-auto w-[min(272px,calc(100vw-1.5rem))] rounded border border-rule bg-surface p-2.5 text-s text-ink-2 shadow-float">
+      <div className={`${card} border-rule text-s text-ink-2`}>
         <p className="text-m font-semibold text-ink">Generation mix unavailable</p>
         <p className="mt-1">The CEB snapshot could not be loaded. Close this panel and try again later.</p>
       </div>
@@ -86,11 +88,9 @@ export default function CebLivePanel() {
   return (
     <div
       data-freshness={freshness.state}
-      className={`pointer-events-auto w-[min(272px,calc(100vw-1.5rem))] rounded border bg-surface p-2.5 shadow-float ${
-        outOfDate ? 'border-warn' : 'border-rule'
-      }`}
+      className={`${card} ${outOfDate ? 'border-warn' : 'border-rule'}`}
     >
-      <h3 className="font-semi text-m font-bold text-ink">Generation mix</h3>
+      {!docked && <h3 className="font-semi text-m font-bold text-ink">Generation mix</h3>}
       <p className="num text-s text-ink-2">{readingText}</p>
       <p className={`mt-0.5 flex items-start gap-1 text-s ${outOfDate ? 'text-warn' : 'text-ink-2'}`}>
         {outOfDate && <WarningAmberOutlinedIcon aria-hidden sx={{ fontSize: 14, mt: '1px' }} />}

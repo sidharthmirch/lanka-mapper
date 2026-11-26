@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import CloseIcon from '@mui/icons-material/Close'
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
 import { Tooltip } from '@mui/material'
@@ -13,7 +13,8 @@ import {
   formatValue,
   formatValueParts,
 } from '@/lib/formatDataValue'
-import { useDistrictIndicators } from '@/hooks/useDistrictIndicators'
+import { domainSpecs, readIndicator, useDistrictIndicators, useIndicatorSnapshots, type DistrictIndicator } from '@/hooks/useDistrictIndicators'
+import { changeColor, changeScaleMax, changeToneOf } from '@/lib/changeTone'
 import { useAnimatedScalar } from '@/hooks/useAnimatedScalar'
 
 interface RegionProfileProps {
@@ -115,6 +116,13 @@ export default function RegionProfile({
   const domain = model?.domain ?? []
   const pinned = comparison.some((r) => r.toLowerCase() === name.toLowerCase())
   const { indicators, loading } = useDistrictIndicators(isDistrict ? name : null, manifest)
+  const activeEntry = useMemo(() => manifest.find((d) => d.id === datasetId) ?? null, [manifest, datasetId])
+  const domainSet = useMemo(() => domainSpecs(activeEntry, manifest, isDistrict ? 'district' : 'province'), [activeEntry, manifest, isDistrict])
+  const { snapshots: domainSnaps, loading: domainLoading } = useIndicatorSnapshots(domainSet.specs)
+  const toneMax = useMemo(
+    () => changeScaleMax((model?.rows ?? []).map((r) => changeToneOf(r.value, r.previous?.value, measure.kind)).filter((v): v is number => v !== null && Number.isFinite(v))),
+    [model, measure.kind],
+  )
   const noun = model?.level === 'province' ? 'provinces' : 'districts'
   const provinceMean = row?.province && model?.level === 'district' ? model.provinceMeans.get(row.province) : undefined
   const provinceSize = row?.province && model ? model.rows.filter((r) => r.province === row.province).length : 0
@@ -174,10 +182,12 @@ export default function RegionProfile({
                   label={`Change since ${row.previous.year}`}
                   footnote={/boundar/i.test(datasetNote ?? '') ? 'Boundaries can differ between observations. The dataset note lists where they do.' : undefined}
                 >
-                  {formatValue(row.value - row.previous.value, measure, 'delta', { domain })}
-                  {measure.kind !== 'percent' && row.previous.value !== 0 && (
-                    <span className="ml-1.5 font-normal text-ink-2">{formatRelativeChange(row.value / row.previous.value - 1)}</span>
-                  )}
+                  <span style={{ color: changeColor(changeToneOf(row.value, row.previous.value, measure.kind) ?? 0, toneMax) }}>
+                    {formatValue(row.value - row.previous.value, measure, 'delta', { domain })}
+                    {measure.kind !== 'percent' && row.previous.value !== 0 && (
+                      <span className="ml-1.5 font-normal">{formatRelativeChange(row.value / row.previous.value - 1)}</span>
+                    )}
+                  </span>
                 </Row>
               ) : (
                 <Row label="Change">
@@ -200,47 +210,83 @@ export default function RegionProfile({
         </div>
       </div>
 
+      {domainSet.specs.length > 0 && (
+        <IndicatorSection
+          title={`More in ${domainSet.label}`}
+          note={domainSet.total > domainSet.specs.length ? `newest ${domainSet.specs.length} of ${domainSet.total}` : '#1 = highest value'}
+          loading={domainLoading}
+          loadingText="Loading related datasets…"
+          indicators={domainSnaps.map((snap) => readIndicator(snap, name))}
+          datasetId={datasetId}
+          onSwitchDataset={onSwitchDataset}
+        />
+      )}
+
       {isDistrict && (
-        <div className="border-t border-rule px-3 pb-2 pt-2">
-          <div className="flex items-baseline justify-between gap-2">
-            <h4 className="label">Across indicators</h4>
-            <span className="text-s text-ink-3">rank 1 = highest value</span>
-          </div>
-          {loading ? (
-            <p className="mt-1.5 text-s text-ink-3">Loading district indicators…</p>
-          ) : (
-            <ul className="mt-1">
-              {indicators.map((ind) => {
-                const active = ind.datasetId === datasetId
-                return (
-                  <li key={ind.datasetId}>
-                    <button
-                      type="button"
-                      onClick={() => onSwitchDataset(ind.datasetId)}
-                      aria-current={active ? 'true' : undefined}
-                      disabled={active}
-                      className={`w-full rounded px-1.5 py-1 text-left ${
-                        active ? 'cursor-default bg-fill' : 'hover:bg-fill active:bg-rule'
-                      }`}
-                    >
-                      <span className="flex items-baseline justify-between gap-2">
-                        <span className={`min-w-0 truncate text-s text-ink ${active ? 'font-semibold' : ''}`}>{ind.label}</span>
-                        <span className="num text-s font-semibold text-ink">
-                          {formatValue(ind.value, ind.measure, 'tooltip', { domain: ind.domain })}
-                        </span>
-                      </span>
-                      <span className="flex items-baseline justify-between gap-2 text-s text-ink-3">
-                        <span className="num">{ind.year}{active ? ' · on screen' : ''}</span>
-                        <span className="num">{ind.rank !== null ? `rank ${ind.rank} of ${ind.count}` : 'not reported'}</span>
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
+        <IndicatorSection
+          title="Key district indicators"
+          note="#1 = highest value"
+          loading={loading}
+          loadingText="Loading district indicators…"
+          indicators={indicators}
+          datasetId={datasetId}
+          onSwitchDataset={onSwitchDataset}
+        />
       )}
     </section>
+  )
+}
+
+/**
+ * One region on a set of other datasets: value, # and year, each a link that
+ * switches the view to that dataset (with the region still selected).
+ */
+export function IndicatorSection({ title, note, loading, loadingText, indicators, datasetId, onSwitchDataset }: {
+  title: string
+  note: string
+  loading: boolean
+  loadingText: string
+  indicators: DistrictIndicator[]
+  datasetId: string | null
+  onSwitchDataset: (datasetId: string) => void
+}) {
+  return (
+    <div className="border-t border-rule px-3 pb-2 pt-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <h4 className="label min-w-0 truncate" title={title}>{title}</h4>
+        <span className="shrink-0 text-s text-ink-3">{note}</span>
+      </div>
+      {loading ? (
+        <p className="mt-1.5 text-s text-ink-3">{loadingText}</p>
+      ) : (
+        <ul className="mt-1">
+          {indicators.map((ind) => {
+            const active = ind.datasetId === datasetId
+            return (
+              <li key={ind.datasetId}>
+                <button
+                  type="button"
+                  onClick={() => onSwitchDataset(ind.datasetId)}
+                  aria-current={active ? 'true' : undefined}
+                  disabled={active}
+                  className={`w-full rounded px-1.5 py-1 text-left ${active ? 'cursor-default bg-fill' : 'hover:bg-fill active:bg-rule'}`}
+                >
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className={`min-w-0 truncate text-s text-ink ${active ? 'font-semibold' : ''}`} title={ind.label}>{ind.label}</span>
+                    <span className="num text-s font-semibold text-ink">
+                      {ind.value === null ? <span className="font-normal text-ink-3">no value</span> : formatValue(ind.value, ind.measure, 'tooltip', { domain: ind.domain })}
+                    </span>
+                  </span>
+                  <span className="flex items-baseline justify-between gap-2 text-s text-ink-3">
+                    <span className={`num ${ind.overdue ? 'text-warn' : ''}`} title={ind.overdue ? 'Not updated in a while' : undefined}>{ind.year}{active ? ' · on screen' : ''}</span>
+                    <span className="num">{ind.rank !== null ? `#${ind.rank} of ${ind.count}` : 'not reported'}</span>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
   )
 }

@@ -1,25 +1,32 @@
 'use client'
 
 import { memo, useEffect, useMemo, useState } from 'react'
-import { CircleMarker, GeoJSON, Tooltip } from 'react-leaflet'
-import type { Feature, FeatureCollection, Geometry, LineString, MultiPolygon, Point, Polygon } from 'geojson'
+import { CircleMarker, GeoJSON, Marker, Popup, Tooltip, useMap, useMapEvents } from 'react-leaflet'
+import L from 'leaflet'
+import type { Feature, FeatureCollection, Geometry, LineString, MultiLineString, MultiPolygon, Point, Polygon, Position } from 'geojson'
 import type { PathOptions } from 'leaflet'
+import { useShallow } from 'zustand/react/shallow'
 import type { MeasureSpec } from '@/types'
+import { useAppStore } from '@/store'
 import { formatValue } from '@/lib/formatDataValue'
 import { plantCategory, REFERENCE_LAYER_STYLE } from '@/lib/mapLayerPalette'
 import { themeTokens } from '@/lib/themeTokens'
+import { GEM_WIKI_ATTRIBUTION, gemWikiLink } from '@/lib/gemWiki'
 
 const MEGAWATTS: MeasureSpec = { kind: 'quantity', unit: 'MW', scale: 1, additive: true }
 /** Largest plant circle (px); circle area is proportional to capacity up to it (R8.1). */
 const PLANT_R_MAX = 16
 /** Smallest drawn circle, so mini-hydro plants stay visible and clickable. */
 const PLANT_R_MIN = 2.5
+/** Reference labels sit above the fills and lines, below plants and tooltips. */
+const LABEL_PANE = 'reference-labels'
 
 const PUBLIC_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 
-type RiverProps = { ord?: number }
+/** `tier` (1 = major named main stem) from the current build; `ord` from the older one. */
+type RiverProps = { name?: string | null; tier?: 1 | 2 | 3; lengthKm?: number; basin?: string | null; ord?: number }
 type GridProps = { kv?: number | null }
-type BasinProps = { name?: string; areaKm2?: number; named?: boolean }
+type BasinProps = { name?: string; areaKm2?: number; named?: boolean; rank?: number; labelLon?: number; labelLat?: number }
 type PlantProps = {
   name?: string
   segment?: 'hydro' | 'solar' | 'wind' | string
@@ -60,24 +67,153 @@ function useGeoLayer<T>(url: string, enabled: boolean): FeatureCollection<Geomet
   return data
 }
 
+function riverTier(p: RiverProps | undefined): 1 | 2 | 3 {
+  if (p?.tier) return p.tier
+  const ord = p?.ord ?? 4
+  return ord >= 6 ? 1 : ord >= 5 ? 2 : 3
+}
+
+function useZoom(): number {
+  const map = useMap()
+  const [zoom, setZoom] = useState(() => map.getZoom())
+  useMapEvents({ zoomend: () => setZoom(map.getZoom()) })
+  return zoom
+}
+
+function useLabelPane(): boolean {
+  const map = useMap()
+  const [ready, setReady] = useState(Boolean(map.getPane(LABEL_PANE)))
+  useEffect(() => {
+    if (!map.getPane(LABEL_PANE)) {
+      const pane = map.createPane(LABEL_PANE)
+      pane.style.zIndex = '450'
+      pane.style.pointerEvents = 'none'
+    }
+    setReady(true)
+  }, [map])
+  return ready
+}
+
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string)
+
+function labelIcon(text: string, kind: 'river' | 'basin', angle = 0): L.DivIcon {
+  return L.divIcon({
+    className: `map-label map-label-${kind}`,
+    html: `<span style="transform: translate(-50%, -50%) rotate(${angle.toFixed(1)}deg)">${escapeHtml(text)}</span>`,
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
+  })
+}
+
+/** The longest part of a (multi)line, and the point and screen angle at its middle. */
+function lineLabelPlacement(geometry: LineString | MultiLineString): { at: [number, number]; angle: number } | null {
+  const parts: Position[][] = geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates
+  let best: Position[] | null = null
+  let bestLength = 0
+  const segLength = (a: Position, b: Position) => Math.hypot((b[0] - a[0]) * Math.cos((a[1] * Math.PI) / 180), b[1] - a[1])
+  for (const part of parts) {
+    let len = 0
+    for (let i = 1; i < part.length; i += 1) len += segLength(part[i - 1], part[i])
+    if (len > bestLength) {
+      best = part
+      bestLength = len
+    }
+  }
+  if (!best || best.length < 2) return null
+  let walked = 0
+  for (let i = 1; i < best.length; i += 1) {
+    const step = segLength(best[i - 1], best[i])
+    if (walked + step >= bestLength / 2) {
+      const t = step > 0 ? (bestLength / 2 - walked) / step : 0
+      const [x0, y0] = best[i - 1]
+      const [x1, y1] = best[i]
+      // Read the angle over a wider window than one vertex, so a wiggle does not tip the label.
+      const a = best[Math.max(0, i - 4)]
+      const b = best[Math.min(best.length - 1, i + 3)]
+      let angle = (-Math.atan2(b[1] - a[1], (b[0] - a[0]) * Math.cos((y0 * Math.PI) / 180)) * 180) / Math.PI
+      if (angle > 90) angle -= 180
+      if (angle < -90) angle += 180
+      return { at: [y0 + (y1 - y0) * t, x0 + (x1 - x0) * t], angle }
+    }
+    walked += step
+  }
+  return null
+}
+
+function polygonFallbackPoint(geometry: Polygon | MultiPolygon): [number, number] {
+  const rings = geometry.type === 'Polygon' ? [geometry.coordinates[0]] : geometry.coordinates.map((p) => p[0])
+  const ring = rings.reduce((a, b) => (b.length > a.length ? b : a), rings[0])
+  const sum = ring.reduce((acc, [x, y]) => [acc[0] + x, acc[1] + y], [0, 0])
+  return [sum[1] / ring.length, sum[0] / ring.length]
+}
+
+/** Basins named at each zoom: the largest at island scale, more as the reader zooms in. */
+function basinRankLimit(zoom: number): number {
+  if (zoom <= 8) return 12
+  if (zoom <= 9) return 30
+  return Infinity
+}
+
 /**
- * Optional map data layers, each lazily fetched the first time it's switched on:
- * rivers (HydroRIVERS), the CEB transmission grid (OSM power=line), and CSE-listed
- * power plants by segment. Lines are non-interactive so they never steal hover from
- * the choropleth; plants are clickable points with a capacity tooltip.
+ * Optional reference layers, each fetched the first time it is switched on:
+ * rivers (major named rivers emphasised and labelled, minor streams only when
+ * zoomed in), river basins with their names, the CEB transmission grid, and
+ * power plants by type. Lines and labels never take pointer events, so the
+ * choropleth keeps hover and selection; plants show capacity on hover and,
+ * on click, details with a link to the plant's Global Energy Monitor page.
  */
 const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, showGrid, showBasins, isDark }: MapDataLayersProps) {
   const rivers = useGeoLayer<RiverProps>(`${PUBLIC_BASE_PATH}/data/sri-lanka-rivers.geojson`, showRivers)
   const grid = useGeoLayer<GridProps>(`${PUBLIC_BASE_PATH}/data/sri-lanka-grid.geojson`, showGrid)
   const plants = useGeoLayer<PlantProps>(`${PUBLIC_BASE_PATH}/data/sri-lanka-power-plants.geojson`, showPlants)
   const basins = useGeoLayer<BasinProps>(`${PUBLIC_BASE_PATH}/data/sri-lanka-basins.geojson`, showBasins)
+  const { plantCategories, showRiverLabels, showBasinLabels } = useAppStore(useShallow((s) => ({
+    plantCategories: s.plantCategories,
+    showRiverLabels: s.showRiverLabels,
+    showBasinLabels: s.showBasinLabels,
+  })))
+  const zoom = useZoom()
+  const labelPane = useLabelPane()
 
   const layer = isDark ? REFERENCE_LAYER_STYLE.dark : REFERENCE_LAYER_STYLE.light
+  const tokens = themeTokens(isDark)
   const riverColor = layer.river
   const gridColor = layer.grid
   const basinColor = layer.basin
   // A light rim in both themes keeps every plant class clear of the fill beneath.
-  const plantStroke = isDark ? themeTokens(true).ink : themeTokens(false).surface
+  const plantStroke = isDark ? tokens.ink : tokens.surface
+
+  const riverTiers = useMemo(() => {
+    const byTier: Record<1 | 2 | 3, Feature<LineString | MultiLineString, RiverProps>[]> = { 1: [], 2: [], 3: [] }
+    for (const f of (rivers as FeatureCollection<LineString | MultiLineString, RiverProps> | null)?.features ?? []) byTier[riverTier(f.properties)].push(f)
+    const fc = (features: Feature<LineString | MultiLineString, RiverProps>[]): FeatureCollection<LineString | MultiLineString, RiverProps> => ({ type: 'FeatureCollection', features })
+    return { 1: fc(byTier[1]), 2: fc(byTier[2]), 3: fc(byTier[3]) }
+  }, [rivers])
+
+  const riverLabels = useMemo(() => {
+    const seen = new Set<string>()
+    return riverTiers[1].features.flatMap((f) => {
+      const name = f.properties.name?.trim()
+      if (!name || seen.has(name)) return []
+      seen.add(name)
+      const place = lineLabelPlacement(f.geometry)
+      return place ? [{ name, ...place }] : []
+    })
+  }, [riverTiers])
+
+  const basinLabels = useMemo(() => {
+    const features = (basins as FeatureCollection<Polygon | MultiPolygon, BasinProps> | null)?.features ?? []
+    const named = features.filter((f) => f.properties.named !== false && f.properties.name)
+    const byArea = [...named].sort((a, b) => (b.properties.areaKm2 ?? 0) - (a.properties.areaKm2 ?? 0))
+    return byArea.map((f, i) => ({
+      name: f.properties.name as string,
+      rank: f.properties.rank ?? i + 1,
+      at: (f.properties.labelLat !== undefined && f.properties.labelLon !== undefined
+        ? [f.properties.labelLat, f.properties.labelLon]
+        : polygonFallbackPoint(f.geometry)) as [number, number],
+    }))
+  }, [basins])
+
   // One size scale for all plants: area proportional to capacity against the
   // largest plant, so a 900 MW plant is not drawn the size of a 75 MW one.
   const maxCapacity = useMemo(() => {
@@ -89,10 +225,12 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
     return max
   }, [plants])
 
-  const riverStyle = (feature?: Feature<Geometry, RiverProps>): PathOptions => {
-    const ord = feature?.properties?.ord ?? 4
-    return { color: riverColor, weight: ord >= 5 ? 1.8 : 1, opacity: 0.75, interactive: false }
-  }
+  // Zoom-aware weights: the main stems carry the picture at island scale; streams appear as the reader zooms in.
+  const zoomStep = Math.max(0, Math.min(3, zoom - 8))
+  const majorStyle: PathOptions = { color: riverColor, weight: 2 + 0.6 * zoomStep, opacity: 0.95, lineCap: 'round', lineJoin: 'round', interactive: false }
+  const casingStyle: PathOptions = { color: tokens.surface, weight: 2 + 0.6 * zoomStep + 2.5, opacity: isDark ? 0.35 : 0.8, lineCap: 'round', lineJoin: 'round', interactive: false }
+  const minorStyle: PathOptions = { color: riverColor, weight: 1 + 0.25 * zoomStep, opacity: 0.7, interactive: false }
+  const streamStyle: PathOptions = { color: riverColor, weight: 0.7, opacity: 0.45, interactive: false }
 
   // Basin boundaries are reference context, never an input layer. Keeping them
   // non-interactive means an invisible basin fill cannot steal region hover,
@@ -111,6 +249,12 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
     const weight = kv >= 220 ? 2.2 : kv >= 132 ? 1.5 : 1
     return { color: gridColor, weight, opacity: kv >= 132 ? 0.85 : 0.55, dashArray: '1 3', interactive: false }
   }
+
+  const visiblePlants = useMemo(
+    () => ((plants as FeatureCollection<Point, PlantProps> | null)?.features ?? []).filter((f) => plantCategories.includes(plantCategory(f.properties.segment).id)),
+    [plants, plantCategories],
+  )
+  const basinLimit = basinRankLimit(zoom)
 
   return (
     <>
@@ -133,15 +277,23 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
       )}
 
       {showRivers && rivers && (
-        <GeoJSON
-          key={`rivers-${isDark}`}
-          data={rivers as FeatureCollection<LineString, RiverProps>}
-          style={riverStyle as (f?: Feature<Geometry, Record<string, unknown>>) => PathOptions}
-          interactive={false}
-        />
+        <>
+          {zoom >= 9 && <GeoJSON key={`rivers-3-${isDark}`} data={riverTiers[3]} style={() => streamStyle} interactive={false} />}
+          <GeoJSON key={`rivers-2-${isDark}-${zoomStep}`} data={riverTiers[2]} style={() => minorStyle} interactive={false} />
+          <GeoJSON key={`rivers-1c-${isDark}-${zoomStep}`} data={riverTiers[1]} style={() => casingStyle} interactive={false} />
+          <GeoJSON key={`rivers-1-${isDark}-${zoomStep}`} data={riverTiers[1]} style={() => majorStyle} interactive={false} />
+        </>
       )}
 
-      {showPlants && plants && (plants as FeatureCollection<Point, PlantProps>).features.map((f, i) => {
+      {labelPane && showRivers && showRiverLabels && riverLabels.map((l) => (
+        <Marker key={`river-label-${l.name}`} position={l.at} icon={labelIcon(l.name, 'river', l.angle)} pane={LABEL_PANE} interactive={false} keyboard={false} />
+      ))}
+
+      {labelPane && showBasins && showBasinLabels && basinLabels.filter((b) => b.rank <= basinLimit).map((b) => (
+        <Marker key={`basin-label-${b.name}-${b.rank}`} position={b.at} icon={labelIcon(b.name, 'basin')} pane={LABEL_PANE} interactive={false} keyboard={false} />
+      ))}
+
+      {showPlants && visiblePlants.map((f, i) => {
         const [lon, lat] = f.geometry.coordinates
         const seg = f.properties.segment ?? 'hydro'
         const cap = f.properties.capMw
@@ -151,9 +303,10 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
         const r = maxCapacity > 0 && typeof cap === 'number' && cap > 0
           ? Math.max(PLANT_R_MIN, PLANT_R_MAX * Math.sqrt(cap / maxCapacity))
           : PLANT_R_MIN
+        const gem = gemWikiLink(f.properties.name)
         return (
           <CircleMarker
-            key={`plant-${i}`}
+            key={`plant-${f.properties.name ?? i}-${lat}-${lon}`}
             center={[lat, lon]}
             radius={approx ? Math.max(3, r * 0.8) : r}
             pane="markerPane"
@@ -169,19 +322,41 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
                   <span className="capitalize">{seg === category.id ? category.label : seg}</span>
                 </div>
                 <div className="mt-0.5 text-m font-semibold text-ink">{f.properties.name}</div>
-                {cap != null && (
-                  <div className="num mt-0.5 text-s text-ink">{formatValue(cap, MEGAWATTS, 'tooltip')}</div>
-                )}
-                {f.properties.firm && (
-                  <div className="mt-0.5 max-w-[200px] truncate text-s text-ink-3">{f.properties.firm}</div>
-                )}
-                {approx && (
-                  <div className="mt-1 text-s text-ink-3">
-                    Approximate location (town level{f.properties.confidence ? `, ${f.properties.confidence} confidence` : ''})
-                  </div>
-                )}
+                {cap != null && <div className="num mt-0.5 text-s text-ink">{formatValue(cap, MEGAWATTS, 'tooltip')}</div>}
+                <div className="mt-1 text-s text-ink-3">Click for details</div>
               </div>
             </Tooltip>
+            <Popup className="plant-popup" maxWidth={280} minWidth={220} autoPanPadding={[24, 24]}>
+              <div data-testid="plant-popup" className="space-y-1 px-3 py-2.5 text-s text-ink-2">
+                <div className="flex items-center gap-1.5">
+                  <span aria-hidden className="h-2.5 w-2.5 rounded-full border border-ink" style={{ background: color }} />
+                  <span className="capitalize">{seg === category.id ? category.label : seg}</span>
+                </div>
+                <div className="text-m font-semibold leading-snug text-ink">{f.properties.name}</div>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">
+                  {cap != null && (<><dt>Capacity</dt><dd className="num text-ink">{formatValue(cap, MEGAWATTS, 'tooltip')}</dd></>)}
+                  {f.properties.firm && (<><dt>Operator</dt><dd className="text-ink">{f.properties.firm}</dd></>)}
+                  {f.properties.river && (<><dt>River</dt><dd className="text-ink">{f.properties.river}</dd></>)}
+                  <dt>Location</dt>
+                  <dd className="text-ink">
+                    {approx ? `Approximate (town level${f.properties.confidence ? `, ${f.properties.confidence} confidence` : ''})` : 'Mapped site'}
+                    {f.properties.source ? <span className="block text-ink-3">{f.properties.source}</span> : null}
+                  </dd>
+                </dl>
+                {gem && (
+                  <a
+                    href={gem.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1 inline-block font-semibold text-link underline underline-offset-[3px]"
+                  >
+                    {gem.exact ? 'Global Energy Monitor wiki page' : 'Search the Global Energy Monitor wiki'}
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                )}
+                {gem && <p className="text-ink-3">Ownership, units and status are on {GEM_WIKI_ATTRIBUTION}.</p>}
+              </div>
+            </Popup>
           </CircleMarker>
         )
       })}

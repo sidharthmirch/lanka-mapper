@@ -5,7 +5,10 @@ import Fuse from 'fuse.js'
 import { Autocomplete, TextField } from '@mui/material'
 import SearchIcon from '@mui/icons-material/Search'
 import type { DatasetManifestEntry } from '@/types'
-import { sourceShortLabel } from '@/lib/sourceLabels'
+import { useAppStore } from '@/store'
+import { activeFilterCount, matchesFilters, publisherOf } from '@/lib/datasetFilters'
+import { datasetRecency } from '@/lib/datasetRecency'
+import { formatCount } from '@/lib/formatDataValue'
 
 interface DatasetSearchProps {
   datasetManifest: DatasetManifestEntry[]
@@ -25,14 +28,21 @@ function Tag({ children }: { children: string }) {
 /** Finds any dataset and applies it to the current view; lives on the rail. */
 export default function DatasetSearch({ datasetManifest, onSelectDataset, className }: DatasetSearchProps) {
   const [inputValue, setInputValue] = useState('')
+  const filters = useAppStore((s) => s.datasetFilters)
+  const filtering = activeFilterCount(filters) > 0
+  // Search covers the filtered catalog; the filter button beside it says what is filtered.
+  const pool = useMemo(
+    () => (filtering ? datasetManifest.filter((d) => matchesFilters(d, filters)) : datasetManifest),
+    [datasetManifest, filters, filtering],
+  )
 
   const sortedManifest = useMemo(
-    () => [...datasetManifest].sort((a, b) => a.name.localeCompare(b.name)),
-    [datasetManifest],
+    () => [...pool].sort((a, b) => a.name.localeCompare(b.name)),
+    [pool],
   )
 
   const fuse = useMemo(
-    () => new Fuse(datasetManifest, {
+    () => new Fuse(pool, {
       keys: [
         'name',
         'originalName',
@@ -45,7 +55,7 @@ export default function DatasetSearch({ datasetManifest, onSelectDataset, classN
       threshold: 0.32,
       ignoreLocation: true,
     }),
-    [datasetManifest],
+    [pool],
   )
 
   const searchOptions = useMemo(() => {
@@ -77,14 +87,17 @@ export default function DatasetSearch({ datasetManifest, onSelectDataset, classN
       getOptionLabel={(option) => option.name}
       componentsProps={{ popper: { sx: { zIndex: 1400 } } }}
       ListboxProps={{ sx: { maxHeight: 360, p: 0 } }}
-      renderOption={(props, option) => (
+      noOptionsText={filtering ? 'No dataset matches the search and the filters' : 'No dataset matches'}
+      renderOption={(props, option) => {
+        const recency = datasetRecency(option)
+        return (
         <li {...props} key={option.id} className={`${props.className ?? ''} !border-b !border-rule !px-3 !py-2`}>
           <div className="flex w-full min-w-0 items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <div className="truncate text-m font-semibold text-ink" title={option.originalName ?? option.name}>{option.name}</div>
               <div className="truncate text-s text-ink-3">
                 {option.category ? `${option.category} · ` : ''}
-                {sourceShortLabel(option.source)}
+                {publisherOf(option).label}
                 {' · '}
                 <span className="num">
                   {option.years[0]}
@@ -96,16 +109,20 @@ export default function DatasetSearch({ datasetManifest, onSelectDataset, classN
               <Tag>{LEVEL_LABEL[option.level]}</Tag>
               {option.hasGeo && <Tag>Map</Tag>}
               {option.hasTime && <Tag>Plot</Tag>}
+              {recency.overdue && recency.latestYear !== null && (
+                <span title={`Newest data is from ${recency.latestYear}`} className="rounded border border-warn px-1 text-s font-semibold text-warn">Old data</span>
+              )}
             </div>
           </div>
         </li>
-      )}
+        )
+      }}
       renderInput={(params) => (
         <TextField
           {...params}
-          placeholder="Search all datasets"
+          placeholder={filtering ? `Search ${formatCount(pool.length)} filtered datasets` : 'Search all datasets'}
           variant="outlined"
-          inputProps={{ ...params.inputProps, 'aria-label': 'Search all datasets' }}
+          inputProps={{ ...params.inputProps, 'aria-label': filtering ? `Search ${pool.length} filtered datasets` : 'Search all datasets' }}
           InputProps={{
             ...params.InputProps,
             startAdornment: <SearchIcon aria-hidden sx={{ fontSize: 18, color: 'var(--rail-ink-2)', ml: 0.25 }} />,

@@ -489,17 +489,9 @@ export function formatRelativeChange(ratio: number | null | undefined): string {
   return `${pct > 0 && !/^0(?:\.0+)?$/.test(body) ? '+' : ''}${body}%`
 }
 
-/** 1 → "1st", 22 → "22nd", 13 → "13th". */
-function ordinal(n: number): string {
-  const mod100 = n % 100
-  if (mod100 >= 11 && mod100 <= 13) return `${n}th`
-  const suffix = n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th'
-  return `${n}${suffix}`
-}
-
-/** "3rd of 25". */
+/** "#3 of 25": position in a ranking, where #1 is the highest value. */
 export function formatRank(rank: number, total: number): string {
-  return `${ordinal(rank)} of ${total}`
+  return `#${rank} of ${total}`
 }
 
 /** A plain count of things the app itself lists (datasets, rows): "1,234". */

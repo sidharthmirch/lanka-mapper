@@ -8,6 +8,9 @@
 - Province and district tags are capitalized in the search UI and in the sidebar where those labels appear.
 - When the sidebar is collapsed, it stays a narrow right rail with expand, random dataset, and map layer toggles—reopening does not rely on a bottom-right FAB that would overlap Leaflet zoom.
 - Sidebar width changes use a tweened layout transition rather than a spring so expand/collapse feels less bouncy.
+- Opening a panel or switching a layer on must never move the map camera; on-demand panels (map layers, generation mix) start docked rather than floating.
+- Change columns use a diverging scale: red for decreases, grey near zero, green for increases, keeping the +/− sign. Rank is written "#" (#1 = highest).
+- New interactions are justified against the DSCI 320 rules (task, findability, worth the space); the record is `docs/design/interaction-tasks.md`.
 
 ## Learned Workspace Facts
 
@@ -18,5 +21,12 @@
 - Province choropleth uses `public/data/sri-lanka-provinces.geojson`, built from districts via `scripts/build-province-geojson.mjs` (`npm run build-provinces`); expanded province rows carry `originalName` for province keys during playback and coloring.
 - On provincial datasets, province polygon tooltips show province-level values only; district names appear on centroid tooltips when centroids are enabled. Rankings dedupe to one row per province when `currentDatasetLevel === 'province'`.
 - Leaflet needs `invalidateSize()` when the shell resizes (sidebar open/close); combining a ResizeObserver on the map wrapper with staggered invalidates after toggle avoids blank untiled strips.
-- `formatMetricValue` takes `compact` for map tooltips and `comfortable` for sidebar/charts; units that already imply magnitude (e.g. Mn., Bn.) must not get an extra K/M suffix on the number; grouping uses `en-US` for consistent display.
-- Sidebar map stats order: highest-value region card first, then max/average, then the aggregate total with a level-based caption (`Total, all districts` / `Total, all provinces` / `Total, national`).
+- Every number in every view goes through `formatValue(value, measure, context)` in `src/lib/formatDataValue.ts`; never call `toLocaleString`/`toFixed` in components. Precision comes from the dataset's `MeasureSpec` (`src/types/index.ts`), which the data layer resolves in `src/lib/measure.ts`; contexts are headline/inline/tooltip/axis/legend/table/delta. Non-additive measures never show a regional total.
+- Selection, year, dataset and tab are one shared store model mirrored to the URL (`src/hooks/useUrlSync.ts`); map, plots, table and region profile all react to it.
+- Region names are canonical (`src/lib/regions.ts`); totals/subtotal rows and placeholder zero runs are excluded and reported via `getParseDiagnostics()`.
+- Data checks: `npm run validate` (offline, runs before every deploy) and `npm run validate:upstream` (daily in `data-refresh.yml`). Pipelines and the freshness file `public/data/pipeline-status.json` are documented in `scripts/pipeline/README.md`.
+- Tests follow a small-suite policy: one table-driven test per rule, assert outcomes, every test must be able to fail; data-wide checks live in the validator, not unit tests.
+- One catalog filter (`datasetFilters` in the store, `src/lib/datasetFilters.ts`) drives toolbar search, the inspector's picker, related datasets and the random pool. Topics come from dataset names first (`src/lib/datasetDomains.ts`; upstream categories only as a fallback). A dataset is overdue when its latest observation is older than its usual gap plus a year (`src/lib/datasetRecency.ts`); fetch time never counts as an update.
+- Every view reports region clicks through `activateRegion` in `HomePage.tsx`: Shift+click pins (`src/lib/shiftActivation.ts`), a plain click selects. The inspector's Compare toggle widens it to `RegionCompare` (selection plus pins side by side).
+- Map context layers (rivers, basins, plants, grid, generation mix) live in `MapLayersPanel`, docked under the legend. Only permanent overlays are in `FRAMING_OVERLAYS` (`SriLankaMap.tsx`), so on-demand panels never refit the island. Turning plants on also turns the grid on. Plant popups link to Global Energy Monitor wiki pages from `src/data/gem-wiki-links.json` (link only; the wiki text is GFDL/CC BY-NC-SA).
+- nuuuwan's `all.json` reorders rows between runs (80 series appear as both annual and quarterly tables); the snapshot sorts rows (`scripts/pipeline/lib/nuuuwan.mjs`) so a reordering is not an update.

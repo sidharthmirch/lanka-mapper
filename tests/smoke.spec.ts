@@ -37,8 +37,11 @@ test('table tab ranks regions for the shared year', async ({ page }) => {
   const table = page.getByTestId('region-table')
   await expect(table.locator('tbody tr')).toHaveCount(25)
   await expect(table.locator('tbody tr').first()).toContainText('Colombo')
-  // Grouped full precision, never compact or ungrouped, in the table.
-  await expect(table.locator('tbody tr').first().locator('td').nth(2)).toHaveText(/^\d{1,3}(?:,\d{3}){2}$/)
+  // Grouped full precision, never compact or ungrouped, in the table (#, District, Province, value).
+  await expect(table.locator('tbody tr').first().locator('td').nth(3)).toHaveText(/^\d{1,3}(?:,\d{3}){2}$/)
+  // Sorting by Province groups the districts under one subtotal row per province.
+  await table.getByRole('button', { name: 'Province' }).click()
+  await expect(table.getByTestId('table-province-group')).toHaveCount(9)
 })
 
 test('hovering a region shows its readout and leaving hides it', async ({ page }) => {
@@ -81,7 +84,7 @@ test('a region selected on the map is selected in the plot and the table', async
   await page.setViewportSize({ width: 1440, height: 900 })
   await openTimeMapDataset(page)
   await page.getByTestId('ranking-row').filter({ hasText: 'Gampaha' }).click()
-  await expect(page.getByTestId('region-profile')).toContainText(/\d+(?:st|nd|rd|th) of 25/)
+  await expect(page.getByTestId('region-profile')).toContainText(/#\d+ of 25/)
 
   await page.getByRole('tab', { name: 'Plots' }).click()
   await expect(page.getByRole('button', { name: /^Gampaha/, pressed: true })).toBeVisible()

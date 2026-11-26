@@ -23,6 +23,8 @@ import { defaultPlotSeries as defaultPlotSeriesFor } from '@/lib/seriesOrder'
 import { canonicalProvinceName, provinceOfDistrict } from '@/lib/regionNames'
 import type { ValueMode } from '@/lib/displayedValues'
 import type { SourceView } from '@/lib/sourceInventory'
+import { NO_FILTERS, type DatasetFilters } from '@/lib/datasetFilters'
+import { PLANT_CATEGORIES } from '@/lib/mapLayerPalette'
 
 interface LoadDatasetOptions {
   forceRefresh?: boolean
@@ -123,6 +125,21 @@ interface AppState {
   showBasins: boolean
   /** Live CEB generation-mix panel. */
   showCebLive: boolean
+  /** The generation mix floats over the map; otherwise it is docked in the layers panel. */
+  cebFloating: boolean
+  /** Grid was switched on by turning plants on and not touched since: plants off takes it off too. */
+  gridFollowsPlants: boolean
+  /** Plant categories drawn (PLANT_CATEGORIES ids). */
+  plantCategories: string[]
+  /** Names on major rivers and on basins. */
+  showRiverLabels: boolean
+  showBasinLabels: boolean
+  /** The map's floating layers panel. */
+  layersPanelOpen: boolean
+  /** Catalog filter shared by search, the picker, related datasets and the random pick. */
+  datasetFilters: DatasetFilters
+  /** Inspector widened to show the selection and pinned regions side by side. */
+  inspectorCompare: boolean
   currentTab: AppTab
   showTooltips: boolean
   themeMode: ThemeMode
@@ -160,6 +177,14 @@ interface AppState {
   setShowGrid: (show: boolean) => void
   setShowBasins: (show: boolean) => void
   setShowCebLive: (show: boolean) => void
+  setCebFloating: (floating: boolean) => void
+  setPlantCategories: (ids: string[]) => void
+  setShowRiverLabels: (show: boolean) => void
+  setShowBasinLabels: (show: boolean) => void
+  setLayersPanelOpen: (open: boolean) => void
+  setDatasetFilters: (patch: Partial<DatasetFilters>) => void
+  clearDatasetFilters: () => void
+  setInspectorCompare: (on: boolean) => void
   setCurrentTab: (tab: AppTab) => void
   setPlotYearRange: (range: [number, number]) => void
   setPlotSeriesSelection: (names: string[]) => void
@@ -319,6 +344,14 @@ export const useAppStore = create<AppState>()(
         showGrid: false,
         showBasins: false,
         showCebLive: false,
+        cebFloating: false,
+        gridFollowsPlants: false,
+        plantCategories: PLANT_CATEGORIES.map((c) => c.id),
+        showRiverLabels: true,
+        showBasinLabels: true,
+        layersPanelOpen: false,
+        datasetFilters: NO_FILTERS,
+        inspectorCompare: false,
         currentTab: 'map',
         showTooltips: true,
         themeMode: 'light',
@@ -658,10 +691,23 @@ export const useAppStore = create<AppState>()(
         setShowCentroids: (show) => set({ showCentroids: show }),
         setMapAdminLevel: (level) => set({ mapAdminLevel: level }),
         setShowRivers: (show) => set({ showRivers: show }),
-        setShowPlants: (show) => set({ showPlants: show }),
-        setShowGrid: (show) => set({ showGrid: show }),
+        // Plants are read against the grid that carries their power, so turning
+        // plants on brings the grid with them; the grid switch stays independent.
+        setShowPlants: (show) => set((state) => {
+          if (show) return state.showGrid ? { showPlants: true } : { showPlants: true, showGrid: true, gridFollowsPlants: true }
+          return state.gridFollowsPlants ? { showPlants: false, showGrid: false, gridFollowsPlants: false } : { showPlants: false }
+        }),
+        setShowGrid: (show) => set({ showGrid: show, gridFollowsPlants: false }),
         setShowBasins: (show) => set({ showBasins: show }),
-        setShowCebLive: (show) => set({ showCebLive: show }),
+        setShowCebLive: (show) => set(show ? { showCebLive: true } : { showCebLive: false, cebFloating: false }),
+        setCebFloating: (floating) => set({ cebFloating: floating }),
+        setPlantCategories: (ids) => set({ plantCategories: ids }),
+        setShowRiverLabels: (show) => set({ showRiverLabels: show }),
+        setShowBasinLabels: (show) => set({ showBasinLabels: show }),
+        setLayersPanelOpen: (open) => set({ layersPanelOpen: open }),
+        setDatasetFilters: (patch) => set((state) => ({ datasetFilters: { ...state.datasetFilters, ...patch } })),
+        clearDatasetFilters: () => set({ datasetFilters: NO_FILTERS }),
+        setInspectorCompare: (on) => set({ inspectorCompare: on }),
         setCurrentTab: (tab) => {
           set({ currentTab: tab })
           const { currentDataset, currentYear, selectedMetric } = get()
@@ -716,7 +762,7 @@ export const useAppStore = create<AppState>()(
       }),
       {
         name: 'sri-lanka-visualizer',
-        version: 11,
+        version: 12,
         migrate: (persistedState: unknown, version: number) => {
           const state = persistedState as Record<string, unknown>
           if (version === 0) {
@@ -758,6 +804,11 @@ export const useAppStore = create<AppState>()(
             delete state.accentTone
             if (!isGradientPresetId(state.gradientPresetId)) state.gradientPresetId = DEFAULT_GRADIENT_ID
           }
+          if (version < 12) {
+            // Catalog filters and layer preferences start from their defaults.
+            state.datasetFilters = NO_FILTERS
+            state.plantCategories = PLANT_CATEGORIES.map((c) => c.id)
+          }
           return state as unknown as AppState
         },
         partialize: (state) => ({
@@ -769,6 +820,10 @@ export const useAppStore = create<AppState>()(
           themeMode: state.themeMode,
           currentDataset: state.currentDataset,
           gradientPresetId: state.gradientPresetId,
+          datasetFilters: state.datasetFilters,
+          plantCategories: state.plantCategories,
+          showRiverLabels: state.showRiverLabels,
+          showBasinLabels: state.showBasinLabels,
         }),
       },
     ),

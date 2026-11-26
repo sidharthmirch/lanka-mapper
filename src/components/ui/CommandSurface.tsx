@@ -7,7 +7,10 @@ import LightModeOutlinedIcon from '@mui/icons-material/LightModeOutlined'
 import TabBar from '@/components/tabs/TabBar'
 import CatalogHealthMenu from '@/components/ui/CatalogHealthMenu'
 import DatasetSearch from '@/components/ui/DatasetSearch'
+import DatasetFiltersControl from '@/components/ui/DatasetFiltersControl'
+import UpdateDisabledIcon from '@mui/icons-material/UpdateDisabled'
 import type { AppTab, DatasetManifestEntry, DatasetSource } from '@/types'
+import type { DatasetRecency } from '@/lib/datasetRecency'
 import { sourceShortLabel } from '@/lib/sourceLabels'
 
 export interface CommandSurfaceProps {
@@ -30,6 +33,8 @@ export interface CommandSurfaceProps {
   onTabChange: (tab: AppTab) => void
   datasetManifest: DatasetManifestEntry[]
   onSelectDataset: (dataset: DatasetManifestEntry) => void
+  /** The active dataset's recency; flagged beside the year when overdue. */
+  recency?: DatasetRecency | null
 }
 
 /**
@@ -53,7 +58,9 @@ export default function CommandSurface({
   onTabChange,
   datasetManifest,
   onSelectDataset,
+  recency = null,
 }: CommandSurfaceProps) {
+  const stale = recency?.overdue && recency.latestYear !== null && recency.ageYears !== null ? recency : null
   const sourceLabel = source ? sourceShortLabel(source) : null
 
   return (
@@ -90,8 +97,9 @@ export default function CommandSurface({
             )}
           </div>
 
-          <div className="order-4 basis-full md:order-3 md:basis-auto">
-            <DatasetSearch datasetManifest={datasetManifest} onSelectDataset={onSelectDataset} className="w-full md:w-[min(360px,30vw)]" />
+          <div className="order-4 flex basis-full items-center gap-1.5 md:order-3 md:basis-auto">
+            <DatasetSearch datasetManifest={datasetManifest} onSelectDataset={onSelectDataset} className="min-w-0 flex-1 md:w-[min(360px,30vw)] md:flex-none" />
+            <DatasetFiltersControl manifest={datasetManifest} currentTab={currentTab} />
           </div>
 
           <div data-testid="command-meta" className="order-2 ml-auto flex shrink-0 items-center gap-1 md:order-4 md:ml-0">
@@ -135,6 +143,22 @@ export default function CommandSurface({
               <CloseIcon sx={{ fontSize: 14 }} />
             </button>
           </span>
+        )}
+        {stale && (
+          <Tooltip
+            title={`The newest figures are from ${stale.latestYear}, ${stale.ageYears} years ago. This series is ${stale.cadenceYears === 1 ? 'usually updated yearly' : `usually updated every ${stale.cadenceYears} years`}, so newer data is overdue. Filters › Latest data narrows the catalog to recent data.`}
+          >
+            <span
+              data-testid="context-stale"
+              tabIndex={0}
+              className="flex shrink-0 items-center gap-1 rounded border border-warn bg-warn-fill px-1.5 py-0.5 text-s font-semibold text-warn"
+            >
+              <UpdateDisabledIcon aria-hidden sx={{ fontSize: 14 }} />
+              <span className="hidden sm:inline">Data ends</span>
+              <span className="num">{stale.latestYear}</span>
+              <span className="sr-only">, {stale.ageYears} years old</span>
+            </span>
+          </Tooltip>
         )}
         {year !== null && (
           <span data-testid="context-year" className="plate plate-current shrink-0" title="Year shown in every view">

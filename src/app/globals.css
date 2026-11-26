@@ -313,6 +313,53 @@ a {
   border-bottom-color: var(--ink) !important;
 }
 
+/* Reference labels (rivers, basins): never take the pointer, carry a halo in the surface colour. */
+.map-label {
+  pointer-events: none;
+  background: none;
+  border: 0;
+}
+
+.map-label > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+  font-style: italic;
+  line-height: 1;
+  text-shadow: 0 0 2px var(--surface), 0 0 2px var(--surface), 0 0 3px var(--surface), 0 0 4px var(--surface);
+}
+
+/* Water features: italic in the river colour (the cartographic convention). */
+.map-label-river > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #1f5f8b;
+}
+
+[data-theme='dark'] .map-label-river > span {
+  color: #8cc4e6;
+}
+
+/* Areas: spaced capitals, quieter, so they read as regions rather than lines. */
+.map-label-basin > span {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #24685e;
+  opacity: 0.9;
+}
+
+[data-theme='dark'] .map-label-basin > span {
+  color: #8fd3c7;
+}
+
+.plant-popup .leaflet-popup-content {
+  padding: 0;
+}
+
 .leaflet-bar {
   border: 1px solid var(--rule-strong) !important;
   border-radius: var(--radius) !important;

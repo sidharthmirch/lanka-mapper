@@ -19,6 +19,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import ShuffleIcon from '@mui/icons-material/Shuffle'
 import LayersIcon from '@mui/icons-material/Layers'
+import WaterIcon from '@mui/icons-material/Water'
 import CloseIcon from '@mui/icons-material/Close'
 import type { AppTab, MapAdminLevel } from '@/types'
 import { useAppStore } from '@/store'
@@ -26,11 +27,14 @@ import { useActiveDataset, useActiveMeasure, usePlotSeriesSelection, useRegionMo
 import { useDisplayedValues } from '@/hooks/useDisplayedValues'
 import { compactShowAsLabels, showAsHelp, valueModeForChoice, type ShowAsChoice } from '@/lib/displayedValues'
 import { GRADIENT_PRESETS, REGION_SHADING_GRADIENT_CSS, swatchStops } from '@/lib/uiThemePresets'
-import { PLANT_CATEGORIES, REFERENCE_LAYER_STYLE } from '@/lib/mapLayerPalette'
+import { REFERENCE_LAYER_STYLE } from '@/lib/mapLayerPalette'
 import type { MapViewportPlacement } from '@/lib/mapViewport'
 import PlotSeriesPicker from '@/components/tabs/PlotSeriesPicker'
 import DatasetSummary from '@/components/inspector/DatasetSummary'
 import RegionProfile from '@/components/inspector/RegionProfile'
+import RegionCompare from '@/components/inspector/RegionCompare'
+import ViewColumnIcon from '@mui/icons-material/ViewColumn'
+import { formatValue } from '@/lib/formatDataValue'
 import SnapshotStats from '@/components/inspector/SnapshotStats'
 
 interface SidebarProps {
@@ -59,11 +63,6 @@ interface SidebarProps {
   onMetricChange: (metric: string) => void
   onToggleChoropleth: (show: boolean) => void
   onToggleCentroids: (show: boolean) => void
-  onToggleRivers: (show: boolean) => void
-  onTogglePlants: (show: boolean) => void
-  onToggleGrid: (show: boolean) => void
-  onToggleBasins: (show: boolean) => void
-  onToggleCebLive: (show: boolean) => void
   darkMode: boolean
   mapPlaybackActive?: boolean
   mapPlaybackFrameMs?: number
@@ -279,11 +278,6 @@ export default function Sidebar({
   onMetricChange,
   onToggleChoropleth,
   onToggleCentroids,
-  onToggleRivers,
-  onTogglePlants,
-  onToggleGrid,
-  onToggleBasins,
-  onToggleCebLive,
   darkMode,
   mapPlaybackActive = false,
   mapPlaybackFrameMs = 450,
@@ -320,6 +314,8 @@ export default function Sidebar({
     setValueMode,
     gradientPresetId,
     setGradientPresetId,
+    inspectorCompare,
+    setInspectorCompare,
   } = useAppStore(useShallow((s) => ({
     manifest: s.datasetManifest,
     year: s.currentYear,
@@ -334,7 +330,29 @@ export default function Sidebar({
     setValueMode: s.setValueMode,
     gradientPresetId: s.gradientPresetId,
     setGradientPresetId: s.setGradientPresetId,
+    inspectorCompare: s.inspectorCompare,
+    setInspectorCompare: s.setInspectorCompare,
   })))
+  // The selection and the pinned regions, once each: the columns of the side-by-side view.
+  const compareNames = useMemo(() => {
+    const seen = new Set<string>()
+    return [selected, ...comparison].filter((n): n is string => {
+      if (!n || seen.has(n.toLowerCase())) return false
+      seen.add(n.toLowerCase())
+      return true
+    })
+  }, [selected, comparison])
+  const canCompare = compareNames.length >= 2
+  const compareMode = inspectorCompare && canCompare
+  const [viewportWidth, setViewportWidth] = useState(1280)
+  useEffect(() => {
+    const update = () => setViewportWidth(window.innerWidth)
+    update()
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
+  // Wide enough for every column up to about three fifths of the window; the grid scrolls past that.
+  const compareWidth = Math.max(360, Math.min(Math.round(viewportWidth * 0.62), 180 + 150 * compareNames.length))
   // The picker lists what the Plots tab draws (the rate when one is shown).
   const plotSeries = displayed.option ? displayed.series.values : seriesData
   const plotSeriesSelection = usePlotSeriesSelection(plotSeries)
@@ -379,7 +397,10 @@ export default function Sidebar({
       : [new Date().getFullYear(), new Date().getFullYear()]
 
   const seriesNames = useMemo(() => Object.keys(seriesData).sort((a, b) => a.localeCompare(b)), [seriesData])
-  const enabledLayerCount = [showChoropleth, showCentroids && !markers.disabled, showRivers, showBasins, showPlants, showGrid, showCebLive].filter(Boolean).length
+  const contextLayerCount = [showRivers, showBasins, showPlants, showGrid, showCebLive].filter(Boolean).length
+  const enabledLayerCount = [showChoropleth, showCentroids && !markers.disabled].filter(Boolean).length + contextLayerCount
+  const layersPanelOpen = useAppStore((s) => s.layersPanelOpen)
+  const setLayersPanelOpen = useAppStore((s) => s.setLayersPanelOpen)
   const showRandom = currentTab !== 'sources' && Boolean(onRandomPick)
 
   // Focus moves into the sheet only when a person opened it, so the first-load
@@ -428,6 +449,19 @@ export default function Sidebar({
       <Skeleton variant="rectangular" height={44} className="rounded" />
       <Skeleton variant="rectangular" height={132} className="rounded" />
     </Box>
+  ) : compareMode ? (
+    <RegionCompare
+      names={compareNames}
+      selected={selected}
+      model={model}
+      measure={measure}
+      datasetId={active?.id ?? null}
+      datasetName={active?.name ?? 'This dataset'}
+      manifest={manifest}
+      onSelect={selectRegion}
+      onUnpin={toggleComparisonRegion}
+      onSwitchDataset={onDatasetChange}
+    />
   ) : selected ? (
     <RegionProfile
       name={selected}
@@ -483,6 +517,7 @@ export default function Sidebar({
         aria-modal={isMobile && open ? true : undefined}
         aria-label={isMobile && open ? 'Dataset inspector' : undefined}
         onKeyDown={trapMobileDialogFocus}
+        style={open && compareMode && !isMobile ? { width: compareWidth } : undefined}
         onKeyDownCapture={(event) => {
           if (isMobile && open && event.key === 'Escape') {
             event.preventDefault()
@@ -539,11 +574,41 @@ export default function Sidebar({
                 </button>
               </Tooltip>
             )}
+            {currentTab === 'map' && (
+              <Tooltip title={layersPanelOpen ? 'Close map layers' : 'Rivers, basins, plants and grid'} placement="left" disableFocusListener disableTouchListener>
+                <button
+                  type="button"
+                  data-touch-target
+                  aria-pressed={layersPanelOpen}
+                  aria-label="Map layers panel"
+                  onClick={() => setLayersPanelOpen(!layersPanelOpen)}
+                  className={`flex h-11 w-11 items-center justify-center gap-0.5 rounded border sm:h-9 sm:w-9 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${
+                    layersPanelOpen ? 'plate-ink' : 'border-rule-strong bg-surface text-ink-2 hover:border-ink hover:text-ink'
+                  }`}
+                >
+                  <WaterIcon fontSize="small" aria-hidden />
+                </button>
+              </Tooltip>
+            )}
           </Box>
         ) : (
           <>
             <Box className="flex items-center justify-between gap-2 border-b border-rule px-3 py-2">
               <h2 className="font-semi text-l font-bold text-ink">Inspector</h2>
+              {canCompare && (
+                <Tooltip title={compareMode ? 'Back to one region' : 'Selection and pinned regions side by side'}>
+                  <button
+                    type="button"
+                    aria-pressed={compareMode}
+                    data-testid="inspector-compare-toggle"
+                    onClick={() => setInspectorCompare(!inspectorCompare)}
+                    className={`ml-auto flex min-h-[30px] items-center gap-1 rounded border px-2 text-s font-semibold ${compareMode ? 'toggle-on' : 'border-rule-strong bg-surface text-ink hover:border-ink hover:bg-fill'}`}
+                  >
+                    <ViewColumnIcon aria-hidden sx={{ fontSize: 16 }} />
+                    Compare {compareNames.length}
+                  </button>
+                </Tooltip>
+              )}
               <IconButton data-sidebar-close onClick={onClose} size="small" aria-label="Collapse sidebar" className="shrink-0 bg-fill hover:bg-rule active:bg-rule-strong">
                 <ChevronRightIcon />
               </IconButton>
@@ -569,21 +634,41 @@ export default function Sidebar({
 
               {comparison.length > 0 && (
                 <section aria-labelledby="pinned-heading" className="space-y-1.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <h3 id="pinned-heading" className="label">Pinned for comparison</h3>
-                    <button type="button" onClick={clearComparisonRegions} className="min-h-[28px] text-s text-link underline hover:text-ink">
-                      Clear
-                    </button>
+                    <span className="flex items-center gap-2">
+                      {canCompare && (
+                        <button
+                          type="button"
+                          aria-pressed={inspectorCompare}
+                          onClick={() => setInspectorCompare(!inspectorCompare)}
+                          className={`flex min-h-[28px] items-center gap-1 rounded border px-2 text-s font-semibold ${inspectorCompare ? 'toggle-on' : 'border-rule-strong bg-surface text-ink hover:border-ink hover:bg-fill'}`}
+                        >
+                          <ViewColumnIcon aria-hidden sx={{ fontSize: 15 }} />
+                          Side by side
+                        </button>
+                      )}
+                      <button type="button" onClick={clearComparisonRegions} className="min-h-[28px] text-s text-link underline hover:text-ink">
+                        Clear
+                      </button>
+                    </span>
                   </div>
+                  {!canCompare && <p className="text-s text-ink-3">Select a region or Shift+click another to compare them side by side.</p>}
                   <ul className="flex flex-wrap gap-1.5">
-                    {comparison.map((name) => (
+                    {comparison.map((name) => {
+                      const row = model?.byName.get(name.toLowerCase()) ?? null
+                      return (
                       <li key={name} className="flex items-center gap-1 rounded border border-dashed border-ink py-0.5 pl-2 pr-0.5 text-s font-semibold">
-                        <button type="button" onClick={() => selectRegion(name)} className="hover:underline">{name}</button>
+                        <button type="button" onClick={() => selectRegion(name)} className="hover:underline">
+                          {name}
+                          {row && model && <span className="num ml-1 font-normal text-ink-2">{formatValue(row.value, measure, 'tooltip', { domain: model.domain })} · #{row.rank}</span>}
+                        </button>
                         <button type="button" aria-label={`Unpin ${name}`} onClick={() => toggleComparisonRegion(name)} className="flex h-5 w-5 items-center justify-center rounded text-ink-3 hover:bg-fill hover:text-ink active:bg-rule">
                           <CloseIcon aria-hidden sx={{ fontSize: 14 }} />
                         </button>
                       </li>
-                    ))}
+                      )
+                    })}
                   </ul>
                 </section>
               )}
@@ -716,11 +801,22 @@ export default function Sidebar({
                       disabled={markers.disabled}
                       onChange={onToggleCentroids}
                     />
-                    <LayerRow swatch={<span className="h-[3px] w-4 rounded-full" style={{ background: refLayers.river }} />} label="Rivers" checked={showRivers} onChange={onToggleRivers} />
-                    <LayerRow swatch={<span className="h-3 w-4 rounded border border-dashed" style={{ borderColor: refLayers.basin }} />} label="River basins" hint="HydroBASINS watersheds; not clickable" checked={showBasins} onChange={onToggleBasins} />
-                    <LayerRow swatch={<span className="flex gap-0.5">{PLANT_CATEGORIES.slice(0, 3).map((c) => <span key={c.id} className="h-1.5 w-1.5 rounded-full" style={{ background: c.color }} />)}</span>} label="Power plants" hint="CSE-listed plants by type, sized by capacity" checked={showPlants} onChange={onTogglePlants} />
-                    <LayerRow swatch={<span className="h-0 w-4 border-t-2 border-dashed" style={{ borderColor: refLayers.grid }} />} label="CEB grid" hint="Transmission lines from OpenStreetMap" checked={showGrid} onChange={onToggleGrid} />
-                    <LayerRow swatch={<span className="flex h-2.5 w-4 overflow-hidden rounded border border-rule-strong"><span className="w-1/2 bg-ink-3" /><span className="w-1/2 bg-ink-2" /></span>} label="CEB generation mix" hint="National snapshot; shows its reading time" checked={showCebLive} onChange={onToggleCebLive} />
+                    {/* Context layers live on the map, beside what they explain; this row opens them. */}
+                    <button
+                      type="button"
+                      onClick={() => setLayersPanelOpen(!layersPanelOpen)}
+                      aria-pressed={layersPanelOpen}
+                      className="mt-1 flex w-full items-center justify-between gap-2 rounded border border-rule-strong bg-surface px-2 py-1.5 text-left hover:border-ink hover:bg-fill active:bg-rule"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span aria-hidden className="flex w-4 shrink-0 justify-center"><span className="h-[3px] w-4 rounded-full" style={{ background: refLayers.river }} /></span>
+                        <span className="min-w-0">
+                          <span className="block text-m font-semibold text-ink">Rivers, basins, plants, grid</span>
+                          <span className="block text-s text-ink-3">{contextLayerCount ? `${contextLayerCount} on · ` : ''}{layersPanelOpen ? 'Panel open on the map' : 'Open the layers panel on the map'}</span>
+                        </span>
+                      </span>
+                      <LayersIcon fontSize="small" aria-hidden />
+                    </button>
                   </Disclosure>
                 </>
               )}

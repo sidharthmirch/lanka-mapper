@@ -134,10 +134,8 @@ describe('isAdditiveMeasure', () => {
 
 describe('derived readouts', () => {
   it.each<[string, string]>([
-    [formatRank(1, 25), '1st of 25'],
-    [formatRank(3, 25), '3rd of 25'],
-    [formatRank(12, 25), '12th of 25'],
-    [formatRank(22, 25), '22nd of 25'],
+    [formatRank(1, 25), '#1 of 25'],
+    [formatRank(22, 25), '#22 of 25'],
     [formatShare(0.114), '11.4%'],
     [formatShare(0.0004), '0.04%'],
     [formatRelativeChange(0.02197), '+2.20%'],

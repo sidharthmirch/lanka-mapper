@@ -31,7 +31,8 @@ export default function FloatingPanel({ className, onClose, label, overlayRole, 
 
   const clampOffset = useCallback((next: { x: number; y: number }, current: { x: number; y: number }) => {
     const panel = panelRef.current
-    const container = panel?.parentElement
+    // Clamp to the map canvas, not the parent: a panel docked in an overlay column can still be dragged anywhere on the map.
+    const container = panel?.closest<HTMLElement>('#main-content') ?? panel?.parentElement
     if (!panel || !container) return next
 
     const panelRect = panel.getBoundingClientRect()
@@ -66,7 +67,8 @@ export default function FloatingPanel({ className, onClose, label, overlayRole, 
 
   useEffect(() => {
     const panel = panelRef.current
-    const container = panel?.parentElement
+    // Clamp to the map canvas, not the parent: a panel docked in an overlay column can still be dragged anywhere on the map.
+    const container = panel?.closest<HTMLElement>('#main-content') ?? panel?.parentElement
     if (!panel || !container) return
 
     const keepPanelReachable = () => {
@@ -126,7 +128,7 @@ export default function FloatingPanel({ className, onClose, label, overlayRole, 
       className={className}
       style={offset.x || offset.y ? { transform: `translate(${offset.x}px, ${offset.y}px)` } : undefined}
     >
-      <div className="map-overlay-handle mb-1 flex items-center justify-between gap-1 rounded border border-rule bg-surface px-0.5 shadow-float">
+      <div className="map-overlay-handle mb-1 flex shrink-0 items-center justify-between gap-1 rounded border border-rule bg-surface px-0.5 shadow-float">
         <button
           type="button"
           aria-label={`Drag ${label}`}

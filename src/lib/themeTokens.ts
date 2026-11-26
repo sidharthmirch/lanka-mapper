@@ -33,6 +33,9 @@ export interface ThemeTokens {
   /** Warnings, suspect values, errors. Nothing else. */
   warn: string
   warnFill: string
+  /** Ends of the diverging change scale (increase, decrease); the middle is ink3. Text-safe on surface. */
+  up: string
+  down: string
   link: string
   focus: string
   /** Map background (sea); muted so the thematic fill leads. */
@@ -69,6 +72,8 @@ export const THEME_TOKENS: Record<ThemeName, ThemeTokens> = {
     plateEdge: '#8a6c00',
     warn: '#b3261e',
     warnFill: '#fbeae8',
+    up: '#17753a',
+    down: '#c22b4c',
     link: '#0b4fb3',
     focus: '#0b4fb3',
     sea: '#dde3ea',
@@ -99,6 +104,8 @@ export const THEME_TOKENS: Record<ThemeName, ThemeTokens> = {
     plateEdge: '#ffcd00',
     warn: '#ff8f84',
     warnFill: '#3a1d22',
+    up: '#5ccf8a',
+    down: '#ff8aa4',
     link: '#8fb5ff',
     focus: '#8fb5ff',
     sea: '#16202f',

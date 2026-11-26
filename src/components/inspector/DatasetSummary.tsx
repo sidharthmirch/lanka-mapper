@@ -1,6 +1,8 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
+import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { Box, Chip, FormControl, MenuItem, Select, Typography } from '@mui/material'
 import type { AppTab, DatasetManifestEntry, MeasureSpec } from '@/types'
 import { sourceFullLabel, sourceShortLabel } from '@/lib/sourceLabels'
@@ -10,6 +12,10 @@ import { getParseDiagnostics } from '@/services/dataService'
 import { datasetQualityEntries } from '@/lib/qualityRegister'
 import { getSource, sourceIdForDataset } from '@/lib/sourceInventory'
 import { useAppStore } from '@/store'
+import { activeFilterCount, ALL_PUBLISHERS, compatibleWithTab, describeFilters, matchesFilters } from '@/lib/datasetFilters'
+import { domainById, primaryDomain, relatedDatasets } from '@/lib/datasetDomains'
+import { cadenceLabel, datasetRecency } from '@/lib/datasetRecency'
+import { formatAge } from '@/lib/freshness'
 
 const MAX_OPTIONS = 180
 
@@ -45,11 +51,8 @@ function yearsLabel(years: number[]): string {
   return `${sorted.length} years, ${sorted[0]}–${sorted[sorted.length - 1]}`
 }
 
-function compatibleWith(tab: AppTab, d: DatasetManifestEntry): boolean {
-  if (tab === 'map') return d.hasGeo
-  if (tab === 'plots') return d.hasTime
-  return true
-}
+const compatibleWith = compatibleWithTab
+const RELATED_PREVIEW = 5
 
 /**
  * What is on screen and where it comes from: the compatible-dataset picker,
@@ -77,12 +80,36 @@ export default function DatasetSummary({
     store.setSourceView({ id: inventorySource.id })
     store.setCurrentTab('sources')
   }
+  const filters = useAppStore((s) => s.datasetFilters)
+  const clearFilters = useAppStore((s) => s.clearDatasetFilters)
+  const filtering = activeFilterCount(filters) > 0
+  const [relatedOpen, setRelatedOpen] = useState(false)
+  // The picker lists what this view can show, narrowed by the catalog filter (the active dataset always stays).
+  const pool = useMemo(
+    () => manifest.filter((d) => compatibleWith(currentTab, d) && matchesFilters(d, filters)),
+    [manifest, currentTab, filters],
+  )
   const options = useMemo(() => {
-    const compatible = manifest.filter((d) => compatibleWith(currentTab, d))
-    const list = active ? [active, ...compatible.filter((d) => d.id !== active.id)] : compatible
+    const list = active ? [active, ...pool.filter((d) => d.id !== active.id)] : pool
     return list.slice(0, MAX_OPTIONS)
-  }, [manifest, active, currentTab])
-  const compatibleCount = manifest.filter((d) => compatibleWith(currentTab, d)).length
+  }, [pool, active])
+  const compatibleCount = pool.length
+  const filterText = filtering
+    ? describeFilters(filters, {
+      publisher: (id) => ALL_PUBLISHERS.find((p) => p.id === id)?.label ?? id,
+      domain: (id) => domainById(id).label,
+    })
+    : ''
+  // Same-topic datasets this view can show, for stepping through a domain without searching.
+  const domain = active ? primaryDomain(active) : null
+  const related = useMemo(() => (active ? relatedDatasets(active, pool) : []), [active, pool])
+  const ring = useMemo(() => (active ? [active, ...related].sort((a, b) => a.name.localeCompare(b.name)) : []), [active, related])
+  const ringIndex = active ? ring.findIndex((d) => d.id === active.id) : -1
+  const step = (delta: number) => {
+    if (ring.length < 2) return
+    onDatasetChange(ring[(ringIndex + delta + ring.length) % ring.length].id)
+  }
+  const recency = active ? datasetRecency(active) : null
   const pickerLabel = currentTab === 'map' ? 'Map-compatible datasets' : currentTab === 'plots' ? 'Datasets with a time series' : 'All datasets'
 
   // Rows the data layer left out of this year's regions (totals, unknown labels).
@@ -150,8 +177,52 @@ export default function DatasetSummary({
       </FormControl>
       <p className="text-s text-ink-3">
         {pickerLabel}: {compatibleCount > MAX_OPTIONS ? `first ${MAX_OPTIONS} of ${compatibleCount}. ` : `${compatibleCount}. `}
-        Search above finds any dataset.
+        {filtering ? (
+          <>
+            Filtered to {filterText}.{' '}
+            <button type="button" onClick={clearFilters} className="font-semibold text-link underline underline-offset-[3px]">Clear filters</button>
+          </>
+        ) : 'Search above finds any dataset.'}
       </p>
+
+      {active && domain && (
+        <section aria-labelledby="related-heading" data-testid="related-datasets" className="rounded border border-rule">
+          <div className="flex items-center gap-1 px-2 py-1">
+            <h3 id="related-heading" className="label min-w-0 flex-1 truncate" title={domain.label}>
+              {domain.label}
+              <span className="num ml-1 font-normal text-ink-3">{ring.length > 1 ? `${ringIndex + 1} of ${ring.length}` : 'no others in this view'}</span>
+            </h3>
+            <button type="button" aria-label={`Previous dataset in ${domain.label}`} disabled={ring.length < 2} onClick={() => step(-1)} className="flex h-7 w-7 items-center justify-center rounded text-ink-2 hover:bg-fill hover:text-ink active:bg-rule disabled:opacity-40">
+              <ChevronLeftIcon sx={{ fontSize: 18 }} />
+            </button>
+            <button type="button" aria-label={`Next dataset in ${domain.label}`} disabled={ring.length < 2} onClick={() => step(1)} className="flex h-7 w-7 items-center justify-center rounded text-ink-2 hover:bg-fill hover:text-ink active:bg-rule disabled:opacity-40">
+              <ChevronRightIcon sx={{ fontSize: 18 }} />
+            </button>
+          </div>
+          {related.length > 0 && (
+            <ul className="border-t border-rule py-0.5">
+              {(relatedOpen ? related : related.slice(0, RELATED_PREVIEW)).map((d) => {
+                const r = datasetRecency(d)
+                return (
+                  <li key={d.id}>
+                    <button type="button" onClick={() => onDatasetChange(d.id)} className="flex w-full items-baseline justify-between gap-2 px-2 py-1 text-left hover:bg-fill active:bg-rule">
+                      <span className="min-w-0 truncate text-s text-ink" title={d.name}>{d.name}</span>
+                      <span className={`num shrink-0 text-s ${r.overdue ? 'text-warn' : 'text-ink-3'}`} title={r.overdue ? 'Not updated in a while' : undefined}>
+                        {d.level === 'national' ? 'national' : d.level} · {r.latestYear ?? '—'}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {related.length > RELATED_PREVIEW && (
+            <button type="button" onClick={() => setRelatedOpen((v) => !v)} aria-expanded={relatedOpen} className="w-full border-t border-rule px-2 py-1 text-left text-s font-semibold text-link hover:bg-fill">
+              {relatedOpen ? 'Show fewer' : `Show all ${related.length} in ${domain.label}`}
+            </button>
+          )}
+        </section>
+      )}
 
       {metrics.length > 1 && (
         <FormControl fullWidth size="small" variant="outlined">
@@ -183,10 +254,11 @@ export default function DatasetSummary({
             {unit ? <> · <span className="num">{unit}</span> ({KIND_LABEL[measure.kind]})</> : ` · ${KIND_LABEL[measure.kind]}`}
           </p>
           {(latest || fetched) && (
-            <p className="text-ink-3">
+            <p className={recency?.overdue ? 'text-warn' : 'text-ink-3'} data-testid="summary-recency">
               {latest ? <>Latest observation <span className="num">{latest}</span></> : null}
+              {recency?.overdue && recency.ageYears !== null ? <>, <span className="num">{formatAge(recency.ageYears * 365.25 * 86_400_000)}</span> old ({cadenceLabel(recency, active.tags?.includes('census'))})</> : null}
               {latest && fetched ? ' · ' : null}
-              {fetched ? <>fetched <span className="num">{formatDataTime(fetched, false)}</span></> : null}
+              {fetched ? <span className="text-ink-3">fetched <span className="num">{formatDataTime(fetched, false)}</span></span> : null}
             </p>
           )}
           {diagnostics && (diagnostics.totals.length > 0 || diagnostics.dropped.length > 0) && (
