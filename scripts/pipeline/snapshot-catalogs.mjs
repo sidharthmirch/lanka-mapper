@@ -26,6 +26,7 @@ import { SNAPSHOT_DIR, SNAPSHOT_MANIFEST_PATH, prettyJson, readJson, relativeToR
 import { FetchError, fetchGitHubJson, fetchJson, formatDiag } from './lib/http.mjs'
 import { recordRun } from './lib/status.mjs'
 import { countLdflkDatasets, validateLdflkTree, validateNuuuwanSeries } from './lib/validators.mjs'
+import { canonicalNuuuwanOrder } from './lib/nuuuwan.mjs'
 
 /** One series per line: diffable in git and cheap to delta-compress. */
 const jsonLines = (items) => (items.length ? `[\n${items.map((item) => JSON.stringify(item)).join(',\n')}\n]\n` : '[]\n')
@@ -52,7 +53,8 @@ const CATALOGS = {
         timeoutMs: 90_000,
       })
       if (!Array.isArray(data)) throw new Error('nuuuwan all.json: not an array')
-      const kept = data.filter((s) => s && Object.entries(s.cleaned_data ?? {}).some(([k, v]) => usablePoint(k, v)))
+      // Upstream reorders rows between runs; a stable order means a reordering is not an update (lib/nuuuwan.mjs).
+      const kept = canonicalNuuuwanOrder(data.filter((s) => s && Object.entries(s.cleaned_data ?? {}).some(([k, v]) => usablePoint(k, v))))
       const errors = validateNuuuwanSeries(kept, { previousRecords: previous?.records })
       return { commit, text: jsonLines(kept), errors, stats: { records: kept.length, droppedRecords: data.length - kept.length } }
     },

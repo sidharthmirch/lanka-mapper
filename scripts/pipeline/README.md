@@ -23,7 +23,7 @@ Every run writes `public/data/pipeline-status.json` (`PipelineStatus` in `src/ty
 
 The population snapshot feeds `src/data/denominators.json`, which the pipeline does not rebuild, because that needs `npm ci`. When a new CBSL edition lands, `npm run validate` warns until someone runs `npm run build-denominators` (docs/data/population-sources.md).
 
-Unchanged data never churns git. Status timestamps for an unchanged verdict are refreshed at most every 20 h, which works as a heartbeat. In practice that's one or two commits, and deploys, a day.
+Unchanged data never churns git. nuuuwan's `data` branch commits about twice an hour, but almost all of those commits only touch `update.log` or the timestamps in `summary.json`. `all.json` changes a few times a week, and some of those changes only reorder rows (80 CBSL series appear twice, as an annual and a quarterly table). The snapshot sorts rows into a fixed order (`lib/nuuuwan.mjs`), so a reordering writes identical bytes. Replaying 21 Oct–21 Nov 2026, 15 upstream changes would have given 15 snapshot commits before this and give 9 now, all of them carrying new or revised values. Status timestamps for an unchanged verdict are refreshed at most every 20 h, which works as a heartbeat. In practice that's one or two commits, and deploys, a day.
 
 **Trigger chain to deploy:** On GitHub, `data-refresh.yml` pushes with `GITHUB_TOKEN`, which never fires `on: push`. Its `deploy` job therefore calls `nextjs.yml` through `workflow_call`, passing the pushed SHA. From a VPS or Mac, the push uses a deploy key, so `nextjs.yml` runs on `push` as normal. `nextjs.yml` runs `validate.mjs` before every build.
 
