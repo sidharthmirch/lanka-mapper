@@ -425,6 +425,8 @@ const KNOWN_SERIES_UNITS: Array<{ re: RegExp; kind: MeasureKind; unit: string }>
   { re: /\bpaddy production\b/i, kind: 'quantity', unit: 'tonnes' },
   // CEB/CBSL electricity sales "Units" are GWh.
   { re: /\belectricity\b.*\bunits\b|\bunits\b.*\belectricity\b/i, kind: 'quantity', unit: 'GWh' },
+  // LDFLK publishes these two tourism tables as a "Percentage" column summing to 100, not head counts.
+  { re: /^tourist arrivals by (?:sex|age)\b/i, kind: 'percent', unit: '%' },
 ]
 
 function exchangeRateUnit(name: string): string {

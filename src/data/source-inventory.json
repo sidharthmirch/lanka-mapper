@@ -8,7 +8,7 @@
     "src/data/source-notes.json": "3c2e49bb4b11342d",
     "public/data/nada-catalog.json": "e3b61c53dd2d8c4d",
     "src/data/denominators.json": "2f52272e5f79a013",
-    "src/data/data-quality.json#entries": "34e05601854f7b0c",
+    "src/data/data-quality.json#entries": "c4e4d0c6311416e0",
     "scripts/source-inventory/upstream-listings.json": "d22e4a4bb5cdd5be"
   },
   "localDatasetSources": {
@@ -54,7 +54,7 @@
       "listingAsOf": "2026-10-20T08:37:47.000Z",
       "counts": {
         "pulled": 57,
-        "withheld": 5,
+        "withheld": 6,
         "notPulled": 57
       },
       "notPulledByReason": {
@@ -63,6 +63,7 @@
         "not-yet-reviewed": 2
       },
       "withheldByAction": {
+        "flag": 1,
         "note": 1,
         "purge": 4
       },
@@ -97,7 +98,7 @@
       "listingAsOf": "2026-11-21T18:16:24.000Z",
       "counts": {
         "pulled": 331,
-        "withheld": 126,
+        "withheld": 130,
         "notPulled": 176
       },
       "notPulledByReason": {
@@ -109,7 +110,7 @@
         "note": 6,
         "parse-drop": 77,
         "purge": 1,
-        "withhold": 28
+        "withhold": 32
       },
       "detail": "data/source-inventory/nuuuwan.json"
     },

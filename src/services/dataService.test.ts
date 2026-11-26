@@ -10,6 +10,7 @@ import {
   fetchProvinceData,
   normalizeDistrict,
   normalizeProvince,
+  seriesRowsFromTable,
 } from './dataService'
 
 const geojsonNames = (file: string): string[] =>
@@ -164,6 +165,19 @@ describe('LDFLK tables', () => {
     expect(Object.fromEntries(rows2023.map((r) => [r.name, r.value]))).toEqual({ Ampara: 10409, Moneragala: 2100 })
     const rows2024 = await fetchDistrictData(2024, slbfe.path, slbfe.defaultMetric)
     expect(Object.fromEntries(rows2024.map((r) => [r.name, r.value]))).toEqual({ Ampara: 17519, Moneragala: 2929 })
+  })
+})
+
+describe('national table rows become named series', () => {
+  it.each([
+    ['a label column names each row', ['Sex', 'Percentage'], [['Male', 51], ['Female', 49]], undefined, { Male: 51, Female: 49 }],
+    ['one all-numeric row: each column is a series', ['Male', 'Female'], [[186674, 128112]], undefined, { Male: 186674, Female: 128112 }],
+    ['a numbered first column is not the label', ['Ref. No.', 'Division Activities', '(Rs)'], [[1, 'Recovery by Litigation', 1590000], [2, 'Fines Imposed', 1640000]], undefined, { 'Recovery by Litigation': 1590000, 'Fines Imposed': 1640000 }],
+    ['two currencies: keeps the dataset currency', ['Middle East (Rs. Million)', 'Middle East (US$ Million)'], [[1279095, 3916]], 'US$', { 'Middle East (US$ Million)': 3916 }],
+    ['two currencies, none declared: keeps rupees', ['Value in Rupees(Mn)', 'Value in USD(Mn)'], [[677360.3, 2067.9]], undefined, { 'Value in Rupees(Mn)': 677360.3 }],
+  ] as const)('%s', (_label, columns, rows, currency, expected) => {
+    const out = seriesRowsFromTable([...columns], rows.map((r) => [...r]), currency)
+    expect(Object.fromEntries(out.map((r) => [r.name, r.value]))).toEqual(expected)
   })
 })
 

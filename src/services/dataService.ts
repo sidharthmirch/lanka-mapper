@@ -1800,20 +1800,7 @@ async function fetchSeriesPoints(
       }
 
       const tabular = await fetchDataset(year, dataset.path, options)
-      const labelColumnIndex = tabular.columns.findIndex((column) =>
-        ['district', 'province', 'name', 'category', 'item', 'indicator'].some((keyword) => column.toLowerCase().includes(keyword)),
-      )
-      const safeLabelIndex = labelColumnIndex !== -1 ? labelColumnIndex : 0
-      const numericColumnIndex = tabular.columns.findIndex((column, index) => index !== safeLabelIndex && /value|total|count|number|amount|index/i.test(column))
-      const safeValueIndex = numericColumnIndex !== -1 ? numericColumnIndex : Math.max(1, tabular.columns.length - 1)
-
-      const rows = tabular.rows
-        .filter((row) => row[safeLabelIndex] !== undefined && row[safeLabelIndex] !== null)
-        .map((row) => ({
-          name: String(row[safeLabelIndex]),
-          value: parseNumericCell(row[safeValueIndex]),
-        }))
-        .filter((row): row is { name: string; value: number } => Boolean(row.name.trim()) && row.value !== null && !isTotalLabel(row.name))
+      const rows = seriesRowsFromTable(tabular.columns, tabular.rows, dataset.measure?.currency)
 
       return { year, rows }
     },
@@ -1828,6 +1815,51 @@ async function fetchSeriesPoints(
   })
 
   return Array.from(byName.values())
+}
+
+const LABEL_COLUMN_RE = /district|province|name|category|item|indicator/i
+const VALUE_COLUMN_RE = /value|total|count|number|amount|index/i
+const USD_COLUMN_RE = /us\s*\$|\busd\b/i
+const RS_COLUMN_RE = /\brs\b|\blkr\b|rupees?/i
+
+/**
+ * One year of a national table as named values.
+ *
+ * Long tables name each row in a label column. Wide tables publish one row
+ * whose columns are the series ("Male", "Female"): each column is a series.
+ * A wide table that states its figures in two currencies keeps one of them
+ * (the dataset's, else rupees) so one chart never mixes units.
+ */
+export function seriesRowsFromTable(
+  columns: string[],
+  tableRows: unknown[][],
+  currency?: 'Rs' | 'US$',
+): Array<{ name: string; value: number }> {
+  const isNumericColumn = (index: number) => tableRows.every((row) => parseNumericCell(row[index]) !== null)
+  const keep = (row: { name: string; value: number | null }): row is { name: string; value: number } =>
+    Boolean(row.name.trim()) && row.value !== null && !isTotalLabel(row.name)
+
+  if (tableRows.length === 1 && columns.length > 0 && columns.every((_, index) => isNumericColumn(index))) {
+    const usd = columns.filter((c) => USD_COLUMN_RE.test(c))
+    const rs = columns.filter((c) => RS_COLUMN_RE.test(c) && !USD_COLUMN_RE.test(c))
+    const wanted = usd.length > 0 && rs.length > 0 ? new Set(currency === 'US$' ? usd : rs) : null
+    return columns
+      .map((name, index) => ({ name, value: parseNumericCell(tableRows[0][index]) }))
+      .filter((row) => !wanted || wanted.has(row.name))
+      .filter(keep)
+  }
+
+  // A numbered first column ("Ref. No.") is not a label: prefer a named label column, then the first text column.
+  const keyword = columns.findIndex((column) => LABEL_COLUMN_RE.test(column))
+  const firstText = columns.findIndex((_, index) => !isNumericColumn(index))
+  const labelIndex = keyword !== -1 ? keyword : firstText !== -1 ? firstText : 0
+  const named = columns.findIndex((column, index) => index !== labelIndex && VALUE_COLUMN_RE.test(column))
+  const valueIndex = named !== -1 ? named : Math.max(1, columns.length - 1)
+
+  return tableRows
+    .filter((row) => row[labelIndex] !== undefined && row[labelIndex] !== null)
+    .map((row) => ({ name: String(row[labelIndex]), value: parseNumericCell(row[valueIndex]) }))
+    .filter(keep)
 }
 
 export async function inferDatasetLevel(year: number, datasetPath: string, options: FetchOptions = {}): Promise<'district' | 'province' | 'national'> {

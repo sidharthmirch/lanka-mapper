@@ -106,6 +106,7 @@ describe('resolveMeasure', () => {
     ['Metric Tonne', 'Port Services - Cargo handled', [9169513], 'Transport-Port Services', { kind: 'quantity', unit: 'tonnes', additive: true, annualRollup: 'sum' }],
     ['Index Value', 'Wearing apparel', [94.1], 'Industry and Housing-Index of Industrial Production', { kind: 'index', additive: false, annualRollup: 'mean' }],
     ['kWh', 'Electricity - Per capita electricity consumption', [56.78], 'Electricity-Electricity', { kind: 'rate', additive: false }],
+    ['', 'Tourist Arrivals by Sex', [51.9, 48.1], '', { kind: 'percent', unit: '%', additive: false }],
     // magnitudes the scale string omits but the source conventions state
     [' ', 'Mid Year Population-Uva', [1376, 1400], 'Population Statistics-Mid-Year Population by Province', { kind: 'count', unit: 'persons', scale: 1e3, additive: true, annualRollup: 'last' }],
     [' ', 'Labour Statistics-Employment-Industrial Category-Services', [4061], 'Labour Force and Employment-Employment', { kind: 'count', scale: 1e3 }],

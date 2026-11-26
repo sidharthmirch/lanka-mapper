@@ -536,6 +536,54 @@
       "evidence": "estimates are rebased on the 2012 census, so 2011 to 2012 is not a real change (Central 2,727 to 2,582 thousand)",
       "reviewedAt": "2026-11-25",
       "origin": "manual"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-health-personel-national-count-1",
+      "region": "No.of School Dental Therapists",
+      "year": 2000,
+      "untilYear": 2004,
+      "kind": "placeholder-zero",
+      "action": "withhold",
+      "evidence": "0 for 2000–2004, then 416 in 2005 and 311–434 every year after",
+      "reviewedAt": "2026-11-25",
+      "origin": "manual"
+    },
+    {
+      "datasetId": "ldflk-datasets-slbfe-registration-by-country",
+      "region": "U.A.E.",
+      "year": 2019,
+      "kind": "spike",
+      "action": "flag",
+      "evidence": "328,690 in 2019 vs 10,714–35,563 in 2020–2022; the next largest country in 2019 is 43,073",
+      "reviewedAt": "2026-11-25",
+      "origin": "manual"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-labour-force-and-employment-employment-national-percent-1",
+      "region": "Labour Statistics-Employment Services (as a Pct. of Total Employment)",
+      "kind": "duplicate-series",
+      "action": "withhold",
+      "evidence": "repeats the Industrial Category Services share for 2022–2024 under a second name, so the three sector shares sum to 200",
+      "reviewedAt": "2026-11-25",
+      "origin": "manual"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-labour-force-and-employment-employment-national-percent-1",
+      "region": "Labour Statistics-Employment Industry (as a Pct. of Total Employment)",
+      "kind": "duplicate-series",
+      "action": "withhold",
+      "evidence": "repeats the Industrial Category Industry share for 2022–2024 under a second name, so the three sector shares sum to 200",
+      "reviewedAt": "2026-11-25",
+      "origin": "manual"
+    },
+    {
+      "datasetId": "nuuuwan-group-cbsl-labour-force-and-employment-employment-national-percent-1",
+      "region": "Labour Statistics-Employment Agriculture (as a Pct. of Total Employment)",
+      "kind": "duplicate-series",
+      "action": "withhold",
+      "evidence": "repeats the Industrial Category Agriculture share for 2022–2024 under a second name, so the three sector shares sum to 200",
+      "reviewedAt": "2026-11-25",
+      "origin": "manual"
     }
   ],
   "rejected": [
