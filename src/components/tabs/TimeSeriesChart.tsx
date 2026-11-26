@@ -510,15 +510,15 @@ export default function TimeSeriesChart({
 
   const headerTitle = (
     <div className="min-w-0">
-      <h2 className="truncate font-semi text-l font-bold text-ink" title={datasetName}>{datasetName}</h2>
-      <p data-testid="plot-subtitle" className="text-m text-ink-2">
+      {/* The rail already names the dataset; the card heads with what is plotted, over which years. */}
+      <h2 data-testid="plot-subtitle" className="font-semi text-m font-bold text-ink">
         {measureTitle}
         {shownLens === 'ranked'
           ? (shownYear !== undefined ? `, ${shownYear}` : '')
           : shownLens === 'slope' && slopeEnds
             ? `, ${slopeEnds[0]} and ${slopeEnds[1]}`
             : lensYears.length ? `, ${lensYears[0]}–${lensYears[lensYears.length - 1]}` : ''}
-      </p>
+      </h2>
       <p className="text-s text-ink-3">
         {provenance}
         {dataset?.citation && (

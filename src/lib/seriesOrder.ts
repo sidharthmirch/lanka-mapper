@@ -39,3 +39,27 @@ export function orderSeriesByMagnitude(
     return diff !== 0 ? diff : a.localeCompare(b)
   })
 }
+
+/** How many of the largest series the Plots tab opens on. */
+export const DEFAULT_PLOT_SERIES = 4
+
+/**
+ * The Plots tab's opening selection: the largest series by the values drawn
+ * (the rate when the view shows a rate, so the most populous districts do not
+ * win by size alone), then the selected and compared regions.
+ */
+export function defaultPlotSeries(
+  seriesData: Record<string, Record<number, number>>,
+  focus: ReadonlyArray<string | null | undefined> = [],
+  count: number = DEFAULT_PLOT_SERIES,
+): string[] {
+  const names = Object.keys(seriesData)
+  const picked = orderSeriesByMagnitude(seriesData, names).slice(0, count)
+  for (const name of focus) {
+    if (!name) continue
+    const lowered = name.toLowerCase()
+    const key = names.find((n) => n.toLowerCase() === lowered)
+    if (key && !picked.includes(key)) picked.push(key)
+  }
+  return picked
+}

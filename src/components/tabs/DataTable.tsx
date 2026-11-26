@@ -181,9 +181,9 @@ export default function DataTable({
 
   const sortHeader = (key: SortKey, label: string, align: 'left' | 'right' = 'right', title?: string) => (
     <th scope="col" aria-sort={ariaSort(key)} className={`border-b border-ink px-2 py-1.5 sm:px-3 ${align === 'right' ? 'text-right' : 'text-left'}`}>
-      <button type="button" title={title} onClick={() => toggleSort(key)} className={`label inline-flex items-center gap-1 hover:text-ink ${sort.key === key ? 'text-ink' : ''} ${align === 'right' ? 'flex-row-reverse' : ''}`}>
+      <button type="button" title={title} onClick={() => toggleSort(key)} className={`label inline-flex items-center gap-1 ${sort.key === key ? 'is-sorted' : ''} ${align === 'right' ? 'flex-row-reverse' : ''}`}>
         <span>{label}</span>
-        <span aria-hidden className="inline-flex w-3 text-ink">
+        <span aria-hidden className="inline-flex w-3">
           {sort.key === key ? (sort.dir === 'asc' ? <ArrowUpwardIcon sx={{ fontSize: 13 }} /> : <ArrowDownwardIcon sx={{ fontSize: 13 }} />) : null}
         </span>
       </button>
@@ -266,12 +266,19 @@ export default function DataTable({
       <div className="mx-auto flex h-full max-w-[1100px] flex-col rounded border border-rule bg-surface p-2 sm:p-3">
         <header className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className="mr-auto min-w-0">
-            <h2 className="truncate font-semi text-l font-bold text-ink" title={dataset?.name}>{dataset?.name ?? 'Data table'}</h2>
-            <p className="text-s text-ink-2">
-              {effectiveView === 'regions' && model
-                ? `${model.count} of ${model.expectedCount} ${noun}s reported · values in ${unit || 'source units'}`
-                : `${formatCount(rawRows.length)}${rawRows.length !== (tableData?.rows.length ?? 0) ? ` of ${formatCount(tableData?.rows.length ?? 0)}` : ''} rows as published`}
-            </p>
+            {/* The rail already names the dataset; the card heads with what the table holds. */}
+            <h2 className="flex flex-wrap items-baseline gap-x-2 font-semi text-m font-bold text-ink">
+              {effectiveView === 'regions' && model ? (
+                <>
+                  <span>{model.count} of {model.expectedCount} {noun}s reported</span>
+                  <span className="unit">values in {unit || 'source units'}</span>
+                </>
+              ) : (
+                <span>
+                  {formatCount(rawRows.length)}{rawRows.length !== (tableData?.rows.length ?? 0) ? ` of ${formatCount(tableData?.rows.length ?? 0)}` : ''} rows as published
+                </span>
+              )}
+            </h2>
             {effectiveView === 'regions' && rate && (
               <p data-testid="table-rate-note" className="text-s text-ink-3">
                 {isMobile ? 'Second figure' : 'Rate column'}: the published value {rate.label}, as the map shows it. Rank follows the rate{rate.denominator ? `. ${rate.denominator}` : ''}
@@ -288,7 +295,7 @@ export default function DataTable({
                   role="radio"
                   aria-checked={effectiveView === value}
                   onClick={() => setView(value)}
-                  className={`min-h-[28px] rounded border px-2.5 text-s font-semibold ${effectiveView === value ? 'border-plate-edge bg-plate text-plate-ink' : 'border-transparent text-ink-2 hover:bg-fill hover:text-ink active:bg-rule'}`}
+                  className={`min-h-[28px] rounded border px-2.5 text-s font-semibold ${effectiveView === value ? 'option-on' : 'border-transparent text-ink-2 hover:bg-fill hover:text-ink active:bg-rule'}`}
                 >
                   {label}
                 </button>
@@ -334,7 +341,7 @@ export default function DataTable({
                 })}
               </p>
               <table className="w-full border-collapse text-m" aria-label={`${dataset?.name ?? 'Values'} by ${noun}, ${year}`} aria-describedby={summaryId}>
-                <thead className="sticky top-0 z-10 bg-fill">
+                <thead className="table-head sticky top-0 z-10">
                   <tr>
                     {sortHeader('rank', 'Rank')}
                     {sortHeader('name', noun === 'province' ? 'Province' : 'District', 'left')}
@@ -463,7 +470,7 @@ export default function DataTable({
             className="min-h-0 flex-1 overflow-auto rounded border border-rule"
           >
             <table className="w-full min-w-[34rem] border-collapse text-m" aria-rowcount={rawRows.length + 1} aria-colcount={tableData.columns.length}>
-              <thead className="sticky top-0 z-10 bg-fill">
+              <thead className="table-head sticky top-0 z-10">
                 <tr>
                   {tableData.columns.map((column, i) => (
                     <th key={column} scope="col" className={`label border-b border-ink px-2 py-1.5 sm:px-3 ${rawColumnDomains[i] ? 'text-right' : 'text-left'}`}>

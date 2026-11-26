@@ -34,7 +34,7 @@ export default function PlotGrid(props: LensViewProps) {
     () => classifySeries(matrix.values, { level: matrix.rows.length > 9 ? 'district' : 'province', sourceDecimals: measure.sourceDecimals }),
     [matrix, measure.sourceDecimals],
   )
-  const colors = classification ? classColors(classification, getGradientScheme(gradientPresetId), isDark) : []
+  const colors = classification ? classColors(classification, getGradientScheme(gradientPresetId)) : []
   const fmtLegend = (v: number) => formatValue(v, measure, 'legend', { domain: matrix.values })
   const labels = classification ? classLabels(classification, fmtLegend) : []
   const rows = matrix.rows.slice(0, MAX_ROWS)

@@ -6,6 +6,7 @@ import { useAppStore } from '@/store'
 import type { DatasetManifestEntry, MeasureSpec } from '@/types'
 import { resolveMeasure } from '@/lib/formatDataValue'
 import { buildRegionModel, type RegionModel } from '@/lib/regionModel'
+import { defaultPlotSeries } from '@/lib/seriesOrder'
 
 export function useActiveDataset(): DatasetManifestEntry | null {
   const { manifest, id } = useAppStore(useShallow((s) => ({ manifest: s.datasetManifest, id: s.currentDataset })))
@@ -49,4 +50,22 @@ export function useRegionModel(): RegionModel | null {
 /** The selected region's name at the active level, or null. */
 export function useSelectedRegion(): string | null {
   return useAppStore((s) => s.selectedProvince ?? s.selectedDistrict)
+}
+
+/**
+ * The series the Plots tab draws. Until the reader picks series, the default
+ * comes from `drawn` (the values on screen: the rate when a rate is shown),
+ * plus the selected and compared regions; after that, the reader's list.
+ */
+export function usePlotSeriesSelection(drawn: Record<string, Record<number, number>>): string[] {
+  const { stored, auto, selected, compared } = useAppStore(useShallow((s) => ({
+    stored: s.plotSeriesSelection,
+    auto: s.plotSeriesAuto,
+    selected: s.selectedProvince ?? s.selectedDistrict,
+    compared: s.comparisonRegions,
+  })))
+  return useMemo(
+    () => (auto ? defaultPlotSeries(drawn, [selected, ...compared]) : stored),
+    [auto, drawn, selected, compared, stored],
+  )
 }

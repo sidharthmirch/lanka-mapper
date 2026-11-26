@@ -150,8 +150,8 @@ components:
     backgroundColor: "{colors.rule}"
     textColor: "{colors.ink}"
   option-selected:
-    backgroundColor: "{colors.plate}"
-    textColor: "{colors.plate-ink}"
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
   option-withheld:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink-3}"
@@ -177,9 +177,12 @@ components:
     rounded: "{rounded.DEFAULT}"
     padding: "8px 10px"
   table-header:
-    backgroundColor: "{colors.fill}"
-    textColor: "{colors.ink}"
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.ground}"
     padding: "6px 12px"
+  table-header-dark:
+    backgroundColor: "{colors.fill-dark}"
+    textColor: "{colors.ink-dark}"
 ---
 
 # Design System: Lanka Mapper
@@ -206,7 +209,7 @@ Cool white enamel and blue-black ink, one blue rail, one yellow signal, one red.
 
 ### Primary
 - **Transport Blue** (`rail`): the top bar only (product name, dataset title, search, theme toggle). `rail-hover` and `rail-rule` are its hover fill and divider; `rail-ink` / `rail-ink-2` its text.
-- **Signal Yellow** (`plate`, text `plate-ink`, rim `plate-edge`): the current or selected thing: active tab, current year, selected rank, selected option, the scrubber thumb, an engaged toggle, the map selection outline (3px yellow over a 5.5px `#0b0f14` companion stroke).
+- **Signal Yellow** (`plate`, text `plate-ink`, rim `plate-edge`): the current or selected thing: active tab, current year, the selected region (its rank, row, legend chip and map outline), the scrubber thumb. On the map the selection is a 3px yellow outline over a 5.5px `#0b0f14` companion stroke.
 
 ### Secondary
 - **Enamel Red** (`warn`, `warn-fill`): warnings, suspect values, stale-data notices and errors.
@@ -215,25 +218,25 @@ Cool white enamel and blue-black ink, one blue rail, one yellow signal, one red.
 ### Neutral
 - **Enamel Ground** (`ground`): the page behind every panel.
 - **White Enamel** (`surface`): panels, cards, menus, inputs.
-- **Well** (`fill`): hover fill, table header and footer bands, unselected option chips.
+- **Well** (`fill`): hover fill, the table footer band, unselected option chips, and the table header band at night.
 - **Paint Ink** (`ink`, `ink-2`, `ink-3`): primary text, secondary text, tertiary text and units.
 - **Hairline** (`rule`) and **Control Edge** (`rule-strong`): row and panel rules; control borders at 3:1 against the ground.
 - **Map neutrals** (`sea`, `boundary`, `no-data*`, `base-*`): sea, region boundaries, the hatched no-data fill, and base polygons under proportional symbols.
 
 ### Data palettes
 Rules and the list of schemes kept or removed are in `docs/design/colour.md`; the code is `src/lib/mapPalette.ts`, `seriesPalette.ts`, `mapLayerPalette.ts`, `uiThemePresets.ts`.
-- **Sequential** (rates, shares, magnitudes): ColorBrewer RdPu (default) or Greens, user-selectable. For k classes, the published (k+1)-class set without its palest stop.
+- **Sequential** (rates, shares, magnitudes): ColorBrewer RdPu (default) or Greens, user-selectable. For k classes, the published (k+1)-class set without its palest stop, light to dark in both themes.
 - **Diverging** (only with a declared midpoint): ColorBrewer BrBG, teal below, brown above, neutral `#f5f5f5` at the midpoint; same stops in both themes.
 - **Categorical**: Okabe-Ito without its yellow, deep blue and black. Plot series: five hues at most (`#56b4e9 #e69f00 #009e73 #cc79a7 #d55e00` dark; darkened to 3:1 on the surface in light). Power plants add Tableau grey `#bab0ac` for "Other".
 - **De-emphasis and reference**: unselected series go grey (`#b3bcc7` light, `#56637a` dark), not a faded hue; the current-year marker on plots is neutral ink, dashed.
 - **No data**: a hatched neutral from the theme tokens, never a palette colour.
 
 ### Named Rules
-**The Yellow Plate Rule.** Signal yellow means the current or selected thing and nothing else. It is never decoration, never a data colour, never a call to action.
+**The Yellow Plate Rule.** Signal yellow means the current or selected thing and nothing else: the current tab, the current year and the selected region. It is never decoration, never a data colour, never a call to action. A chosen option or an engaged toggle is state, not position, so it takes the white or ink plate instead.
 
 **The Red Is Doubt Rule.** Red means a warning, a suspect value or an error. No data ramp ends in red and no ordinary control uses it.
 
-**The Furthest From Ground Rule.** Sequential ramps run light to dark on the light board and the same stops dark to light on the night board, so "more" is always the end furthest from the ground.
+**The Darker Is More Rule.** Sequential ramps run light to dark on both boards, so a darker class always means more and a colour reads the same in either theme. On the night board the darkest class sits nearest the ground, so it must stay at least ΔE2000 20 from the ground, sea, boundaries and no-data fill (the published stops clear it by 25 or more). Reversing the ramp at night was tried and dropped: readers infer "lighter = more" on a dark ground only when the scale seems to fade into it (Schloss et al., 2019), and these ramps end in a saturated colour, not the ground.
 
 **The Published Stops Rule.** Every data colour is a published stop from a colour-blind-safe scheme. Nothing is hand-mixed or interpolated, and no data colour may read as rail blue or plate yellow (tests require CIEDE2000 >= 12 from both).
 
@@ -286,7 +289,7 @@ Flat. Panels sit on the ground separated by 1px rules, with no shadow. One shado
 
 Square-ish. One radius, 3px (`--radius`, Tailwind `rounded`, MUI `shape.borderRadius: 3`), on every control, card, plate, swatch and tooltip. The radius scale is `none`, the 3px default and `full` only; `full` is for round data marks (series dots, plant symbols, ranking dots), never for buttons or chips. Borders are 1px: `rule` around panels and between rows, `rule-strong` on controls, `ink` on white plates, hovered controls and the map tooltip. Sliders are a 4px square-ended rail with a 14px square thumb.
 
-Form carries state before hue: dashed strokes for compared series and approximate sites, a dashed border with struck-through text for withheld options, hatching for no data, reduced opacity for classes empty this year.
+Form carries state before hue: dashed strokes for compared series and approximate sites, a dashed border with struck-through text for withheld options, hatching for no data, a dashed zero plate for classes empty this year.
 
 ## Components
 
@@ -300,23 +303,23 @@ Flat plates mark position and sequence: rank, year, class counts. `.plate` is 1.
 Plain Semi Condensed 600 text in `ink-2`, 4px 12px padding, no underline indicator. Hover: `fill` background, `ink` text. Active tab: yellow plate, weight 700, `plate-edge` border.
 
 ### Option chips (lens switch, section switches)
-A radiogroup of 30px chips at `s`. Unselected: `fill` background, weight 600, `ink-2`. Hover: `rule` background. Selected: yellow plate, weight 700. Withheld: `surface`, dashed `rule-strong` border, struck-through `ink-3` text, with the reason as its description.
+A radiogroup of 30px chips at `s`. Unselected: `fill` background, weight 600, `ink-2`. Hover: `rule` background. Selected: a white plate (`.option-on`: `surface`, 1px `ink` edge, weight 700), so yellow stays for the current tab, year and region. Withheld: `surface`, dashed `rule-strong` border, struck-through `ink-3` text, with the reason as its description.
 
 ### Buttons
 - **Secondary (default):** `surface`, 1px `rule-strong`, weight 600 at `m`, min-height 32px. Hover: `ink` border and `fill`. Active: `rule`.
-- **Transport (icon):** 34px square, same treatment. An engaged toggle (loop on) takes the yellow plate.
+- **Transport (icon):** 34px square, same treatment. An engaged toggle (loop on, a pinned region) is ink-reversed (`.toggle-on`); at night it is the well with an `ink` edge.
 - **Play:** 40px, ink-reversed (`ink` background, `ground` icon); recedes to `fill` at night.
 - **Stepper:** a bordered group of minus, tabular value, plus (playback speed). Steppers are preferred over dropdowns for small ordered ranges.
 - All transitions are 150ms ease on background, border and text colour.
 
 ### Cards / overlays
-`surface`, 1px `rule`, 3px radius, `shadow-float` when floating over the map, 8px by 10px padding. Heading in Semi Condensed 700 at `m` with the unit beside it at `s`.
+`surface`, 1px `rule`, 3px radius, `shadow-float` when floating over the map, 8px by 10px padding. Heading in Semi Condensed 700 at `m` with the unit beside it at `s`. The rail names the dataset, so a card heads with what it shows (the plotted measure and years, the regions reported), never the dataset title again.
 
 ### Map legend
-Rows run highest class first: a 20 by 14px swatch, the class range in tabular figures, and the number of regions in that class on a white plate. Classes empty this year stay, dimmed. No data is a hatched swatch. Symbol maps show nested circles at rendered size.
+Rows run highest class first: a 20 by 14px swatch, the class range in tabular figures, and the number of regions in that class on a white plate. Classes empty this year stay, with the swatch at its exact map colour (a faded swatch would read as a lighter class) and the zero on a dashed plate (`.plate-empty`). No data is a hatched swatch. Symbol maps show nested circles at rendered size.
 
 ### Table
-Sticky header and footer bands in `fill`, header underlined with a 1px `ink` rule, rows separated by `rule`, row hover `fill`. Figures right-aligned in `.num`. The selected region's rank sits on a yellow plate.
+An ink-reversed sticky header band (`.table-head`: `ink` ground, `ground` lettering, `rule` for unsorted labels; the well at night), a sticky footer band in `fill`, rows separated by `rule`, row hover `fill`. Figures right-aligned in `.num`. The selected region's rank sits on a yellow plate.
 
 ### Charts
 Up to five coloured series, 2px lines; selected or hovered 3px; compared 2.25px dashed `6 3`; de-emphasised 1.25px grey. Grid is horizontal only, dotted `2 4`. The current year is a dashed neutral-ink reference line. Suspect points are ringed in `warn`. Names always sit beside the colour.
@@ -334,8 +337,8 @@ A `warn` icon or `warn` text beside the affected value; alert blocks use a `warn
 - **Do** put the yellow plate on the one current or selected thing in a group, and leave the others their own colour.
 - **Do** set figures in `.num` and show the unit once per context in `.unit`.
 - **Do** use the 3px radius on every control and container.
-- **Do** carry state by form first: dashed, hatched, struck, dimmed.
-- **Do** keep ramp direction tied to the ground: light to dark on the light board, dark to light at night.
+- **Do** carry state by form first: dashed, hatched, struck, outlined.
+- **Do** run sequential ramps light to dark in both themes: darker means more.
 - **Do** keep names beside every data colour in chips, legends and tooltips.
 - **Do** keep map time controls together in one bottom card, with steppers for speed.
 

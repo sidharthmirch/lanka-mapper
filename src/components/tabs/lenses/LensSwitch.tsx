@@ -83,7 +83,7 @@ export default function LensSwitch({ options, chosen, autoLens, autoReason, show
               onKeyDown={(e) => onKeyDown(e, i)}
               className={`min-h-[30px] rounded border px-2 text-s ${
                 checked
-                  ? 'border-plate-edge bg-plate font-bold text-plate-ink'
+                  ? 'option-on'
                   : it.available
                     ? 'border-transparent bg-fill font-semibold text-ink-2 hover:bg-rule hover:text-ink active:bg-rule-strong'
                     : 'cursor-not-allowed border-dashed border-rule-strong bg-surface text-ink-3 line-through decoration-1'

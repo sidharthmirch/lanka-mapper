@@ -200,7 +200,8 @@ function ActiveDatasetSource({ dataset, measure, agencyName, onOpenTab }: {
     <section aria-labelledby="active-source-heading" data-testid="active-source" className="rounded border border-rule bg-surface p-3 sm:p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id="active-source-heading" className="font-semi text-l font-bold text-ink">{dataset.name}</h2>
+          {/* The rail names the dataset; this card is its record. */}
+          <h2 id="active-source-heading" className="font-semi text-l font-bold text-ink">About this dataset</h2>
           {dataset.originalName && dataset.originalName !== dataset.name && (
             <p className="text-s text-ink-3">Catalog title: {dataset.originalName}</p>
           )}

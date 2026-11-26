@@ -181,6 +181,65 @@ body {
   color: var(--plate-ink);
 }
 
+/* Table header: an ink-reversed band, lettering on a dark plate. At night it
+   recedes to the well, as ink plates do, so the yellow plate stays brightest. */
+.table-head {
+  --head-ink: var(--ground);
+  --head-ink-2: var(--rule);
+  background: var(--ink);
+  color: var(--head-ink);
+}
+
+[data-theme='dark'] .table-head {
+  --head-ink: var(--ink);
+  --head-ink-2: var(--ink-2);
+  background: var(--fill);
+}
+
+.table-head .label,
+.table-head .unit {
+  color: var(--head-ink-2);
+}
+
+.table-head .is-sorted,
+.table-head button:hover {
+  color: var(--head-ink);
+}
+
+.table-head :focus-visible {
+  outline-color: var(--head-ink);
+}
+
+/* A count of zero (a legend class empty this year): a dashed, quiet plate. */
+.plate-empty {
+  border-style: dashed;
+  border-color: var(--rule-strong);
+  color: var(--ink-3);
+}
+
+/* A selected option (lens chips, segments) sits on a white plate: surface,
+   ink edge, bold. Yellow stays for the current tab, year and region. */
+.option-on {
+  background: var(--surface);
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* An engaged toggle (loop, pin) is ink-reversed; at night it keeps an ink
+   edge on the well instead, so the yellow plate stays the brightest. */
+.toggle-on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ground);
+}
+
+[data-theme='dark'] .toggle-on {
+  background: var(--fill);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
 ::selection {
   background: color-mix(in oklab, var(--plate) 55%, transparent);
   color: var(--ink);

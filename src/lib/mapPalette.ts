@@ -4,8 +4,9 @@
  *
  * - Sequential: for k classes, the scheme's published (k+1)-class set without
  *   its palest stop, so the lowest class stays clear of the map ground and the
- *   no-data hatch. Light theme: light to dark. Dark theme: the same stops dark
- *   to light, so "more" is still the end with the most contrast (R6.1).
+ *   no-data hatch. Both themes run light to dark, so darker always means more
+ *   and a colour means the same value in either theme; the darkest classes
+ *   stay well clear of the night ground (tested in mapPalette.test.ts).
  * - Diverging (only with a declared midpoint): ColorBrewer BrBG, teal below and
  *   brown above, the published neutral in the middle. Unequal arms take the
  *   symmetric set for the longer arm, so the same shade means the same distance
@@ -46,11 +47,10 @@ export function oklabDistance(x: string, y: string): number {
 }
 
 /** k sequential class colours, lowest first, from published stops. */
-function sequentialClassColors(scheme: SequentialScheme, k: number, dark: boolean): string[] {
+function sequentialClassColors(scheme: SequentialScheme, k: number): string[] {
   if (k <= 1) return [scheme.classes[3][1]]
   const published = scheme.classes[k + 1]
-  const stops = published ? published.slice(1) : [...scheme.classes[Math.min(k, 9)]]
-  return dark ? [...stops].reverse() : [...stops]
+  return published ? published.slice(1) : [...scheme.classes[Math.min(k, 9)]]
 }
 
 /** ColorBrewer BrBG by class count (3–11), brown to teal, as published. */
@@ -91,9 +91,8 @@ function divergingClassColors(sides: readonly ClassSide[]): string[] {
 export function classColors(
   c: { k: number; sides?: readonly ClassSide[] },
   scheme: SequentialScheme,
-  dark: boolean,
 ): string[] {
-  return c.sides && c.sides.length === c.k ? divergingClassColors(c.sides) : sequentialClassColors(scheme, c.k, dark)
+  return c.sides && c.sides.length === c.k ? divergingClassColors(c.sides) : sequentialClassColors(scheme, c.k)
 }
 
 const T = THEME_TOKENS

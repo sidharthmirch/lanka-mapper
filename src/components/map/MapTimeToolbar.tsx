@@ -276,11 +276,18 @@ export default function MapTimeToolbar({
           onClick={() => onLoopChange(!loopEnabled)}
           sx={loopEnabled
             ? {
+                // Engaged: ink-reversed (.toggle-on); at night the well with an ink edge.
                 ...transportButtonSx,
-                color: 'var(--plate-ink)',
-                borderColor: 'var(--plate-edge)',
-                backgroundColor: 'var(--plate)',
-                '&:hover': { backgroundColor: 'var(--plate)', borderColor: 'var(--ink)' },
+                color: 'var(--ground)',
+                borderColor: 'var(--ink)',
+                backgroundColor: 'var(--ink)',
+                '&:hover': { backgroundColor: 'var(--ink-2)', borderColor: 'var(--ink-2)' },
+                '[data-theme="dark"] &': {
+                  color: 'var(--ink)',
+                  borderColor: 'var(--ink)',
+                  backgroundColor: 'var(--fill)',
+                  '&:hover': { backgroundColor: 'var(--rule)' },
+                },
               }
             : transportButtonSx}
         >

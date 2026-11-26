@@ -22,7 +22,7 @@ import LayersIcon from '@mui/icons-material/Layers'
 import CloseIcon from '@mui/icons-material/Close'
 import type { AppTab, MapAdminLevel } from '@/types'
 import { useAppStore } from '@/store'
-import { useActiveDataset, useActiveMeasure, useRegionModel, useSelectedRegion } from '@/hooks/useAnalysis'
+import { useActiveDataset, useActiveMeasure, usePlotSeriesSelection, useRegionModel, useSelectedRegion } from '@/hooks/useAnalysis'
 import { useDisplayedValues } from '@/hooks/useDisplayedValues'
 import { compactShowAsLabels, showAsHelp, valueModeForChoice, type ShowAsChoice } from '@/lib/displayedValues'
 import { GRADIENT_PRESETS, REGION_SHADING_GRADIENT_CSS, swatchStops } from '@/lib/uiThemePresets'
@@ -137,17 +137,17 @@ function LayerRow({ swatch, label, hint, checked, onChange, disabled = false }: 
   )
 }
 
-/** Segment states shared by the inspector's choice groups: the selected option sits on a plate. */
+/** Segment states shared by the inspector's choice groups: the selected option sits on a white plate (.option-on). */
 function segmentSx(checked: boolean) {
   return {
-    color: checked ? 'var(--plate-ink)' : 'var(--ink-2)',
-    backgroundColor: checked ? 'var(--plate)' : 'var(--fill)',
+    color: checked ? 'var(--ink)' : 'var(--ink-2)',
+    backgroundColor: checked ? 'var(--surface)' : 'var(--fill)',
     border: '1px solid',
-    borderColor: checked ? 'var(--plate-edge)' : 'transparent',
+    borderColor: checked ? 'var(--ink)' : 'transparent',
     fontWeight: checked ? 700 : 600,
     transition: 'background-color 150ms ease, color 150ms ease',
-    '&:hover': { backgroundColor: checked ? 'var(--plate)' : 'var(--rule)', color: checked ? 'var(--plate-ink)' : 'var(--ink)' },
-    '&:active': { backgroundColor: checked ? 'var(--plate)' : 'var(--rule-strong)' },
+    '&:hover': { backgroundColor: checked ? 'var(--surface)' : 'var(--rule)', color: 'var(--ink)' },
+    '&:active': { backgroundColor: checked ? 'var(--fill)' : 'var(--rule-strong)' },
     '&.Mui-focusVisible': { outline: '2px solid var(--focus)', outlineOffset: '1px' },
     '&.Mui-disabled': { opacity: 0.45 },
   } as const
@@ -313,7 +313,6 @@ export default function Sidebar({
     metrics,
     seriesData,
     plotYearRange,
-    plotSeriesSelection,
     comparison,
     selectRegion,
     toggleComparisonRegion,
@@ -328,7 +327,6 @@ export default function Sidebar({
     metrics: s.availableMetrics,
     seriesData: s.seriesData,
     plotYearRange: s.plotYearRange,
-    plotSeriesSelection: s.plotSeriesSelection,
     comparison: s.comparisonRegions,
     selectRegion: s.selectRegion,
     toggleComparisonRegion: s.toggleComparisonRegion,
@@ -337,6 +335,9 @@ export default function Sidebar({
     gradientPresetId: s.gradientPresetId,
     setGradientPresetId: s.setGradientPresetId,
   })))
+  // The picker lists what the Plots tab draws (the rate when one is shown).
+  const plotSeries = displayed.option ? displayed.series.values : seriesData
+  const plotSeriesSelection = usePlotSeriesSelection(plotSeries)
   const refLayers = darkMode ? REFERENCE_LAYER_STYLE.dark : REFERENCE_LAYER_STYLE.light
 
   const selectedChoice: ShowAsChoice['id'] = displayed.option?.id ?? 'total'
@@ -617,7 +618,7 @@ export default function Sidebar({
                 <PlotSeriesPicker
                   seriesNames={seriesNames}
                   selected={plotSeriesSelection.filter((n) => seriesNames.includes(n))}
-                  seriesData={displayed.option ? displayed.series.values : seriesData}
+                  seriesData={plotSeries}
                   priority={[selected, ...comparison].filter((n): n is string => Boolean(n))}
                   onChange={onPlotSeriesSelectionChange}
                   isDark={darkMode}
@@ -700,7 +701,7 @@ export default function Sidebar({
                               className="min-h-7 flex-1 gap-1.5 rounded px-1.5 text-s"
                               sx={segmentSx(checked)}
                             >
-                              <span aria-hidden className="h-2.5 w-6 rounded border border-rule-strong" style={{ background: `linear-gradient(90deg, ${(darkMode ? [...swatchStops(preset)].reverse() : swatchStops(preset)).join(', ')})` }} />
+                              <span aria-hidden className="h-2.5 w-6 rounded border border-rule-strong" style={{ background: `linear-gradient(90deg, ${swatchStops(preset).join(', ')})` }} />
                               {preset.label}
                             </ButtonBase>
                           )

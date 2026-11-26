@@ -44,7 +44,7 @@ export const GRADIENT_PRESETS: readonly SequentialScheme[] = [
   },
 ]
 
-/** Default in both themes; the dark theme runs the same stops dark to light. */
+/** Default in both themes; both run the stops light to dark (darker = more). */
 export const DEFAULT_GRADIENT_ID = 'RdPu'
 
 export function isGradientPresetId(id: unknown): boolean {

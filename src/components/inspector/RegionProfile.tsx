@@ -75,7 +75,7 @@ function ActionButton({ children, onClick, pressed }: { children: ReactNode; onC
       aria-pressed={pressed}
       className={`min-h-[32px] rounded border px-2.5 text-s font-semibold active:bg-rule ${
         pressed
-          ? 'border-plate-edge bg-plate text-plate-ink'
+          ? 'toggle-on'
           : 'border-rule-strong bg-surface text-ink hover:border-ink hover:bg-fill'
       }`}
     >

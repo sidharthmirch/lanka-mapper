@@ -11,41 +11,41 @@ const CVD: Vision[] = ['deuteranope', 'protanope', 'tritanope']
 const tokens = (dark: boolean) => (dark ? THEME_TOKENS.dark : THEME_TOKENS.light)
 const scheme = (id: string) => GRADIENT_PRESETS.find((g) => g.id === id) as SequentialScheme
 const cases = GRADIENT_PRESETS.flatMap((g) => KS.flatMap((k) => REGISTERS.map((dark) => [g.id, k, dark] as const)))
-const colorsFor = (id: string, k: number, dark: boolean) => classColors({ k }, scheme(id), dark)
+// The register only changes the ground the classes are checked against: both themes run light to dark.
+const colorsFor = (id: string, k: number) => classColors({ k }, scheme(id))
 const dE = (a: string, b: string, v: Vision = 'normal') => deltaE2000(simulate(a, v), simulate(b, v))
 const published = (stops: Record<number, readonly string[]>) => new Set(Object.values(stops).flat())
 
 describe('sequential class palettes (D24–D28, R6.1, R6.4)', () => {
-  it.each(cases)('%s k=%i dark=%s uses only published ColorBrewer stops', (id, k, dark) => {
+  it.each(cases)('%s k=%i dark=%s uses only published ColorBrewer stops', (id, k) => {
     const stops = published(scheme(id).classes)
-    for (const c of colorsFor(id, k, dark)) expect(stops.has(c)).toBe(true)
+    for (const c of colorsFor(id, k)) expect(stops.has(c)).toBe(true)
   })
 
-  // Lightness is monotonic: light to dark on the light ground, dark to light on the dark ground.
-  it.each(cases)('%s k=%i dark=%s is lightness-ordered', (id, k, dark) => {
-    const L = colorsFor(id, k, dark).map((c) => hexToOklab(c).L)
-    for (let i = 1; i < k; i++) {
-      if (dark) expect(L[i]).toBeGreaterThan(L[i - 1] + 0.04)
-      else expect(L[i]).toBeLessThan(L[i - 1] - 0.04)
-    }
+  // Darker means more in both themes: lightness falls class by class.
+  it.each(cases)('%s k=%i dark=%s is lightness-ordered', (id, k) => {
+    const L = colorsFor(id, k).map((c) => hexToOklab(c).L)
+    for (let i = 1; i < k; i++) expect(L[i]).toBeLessThan(L[i - 1] - 0.04)
   })
 
-  it.each(cases)('%s k=%i dark=%s separates adjacent classes for normal and simulated vision', (id, k, dark) => {
-    const colors = colorsFor(id, k, dark)
+  it.each(cases)('%s k=%i dark=%s separates adjacent classes for normal and simulated vision', (id, k) => {
+    const colors = colorsFor(id, k)
     for (let i = 1; i < k; i++) {
       expect(dE(colors[i - 1], colors[i])).toBeGreaterThanOrEqual(7)
       for (const v of CVD) expect(dE(colors[i - 1], colors[i], v)).toBeGreaterThanOrEqual(5)
     }
   })
 
-  // R7.1 / R6.1: class 1 stands apart from the map ground and the no-data hatch, and the top class
-  // is the one furthest from the ground.
-  it.each(cases)('%s k=%i dark=%s keeps class 1 off the ground and the no-data fill', (id, k, dark) => {
+  // R7.1: neither end class blends into the map ground, the region boundaries or the no-data hatch.
+  // On the night board the darkest class sits nearest the ground, so it gets the wider margin.
+  it.each(cases)('%s k=%i dark=%s keeps both end classes off the ground and the no-data fill', (id, k, dark) => {
     const t = tokens(dark)
     const nd = dark ? NO_DATA_STYLE.dark : NO_DATA_STYLE.light
-    const colors = colorsFor(id, k, dark)
-    for (const bg of [t.sea, t.ground, nd.fill, nd.hatch]) expect(dE(colors[0], bg)).toBeGreaterThanOrEqual(8)
-    expect(oklabDistance(colors[k - 1], t.sea)).toBeGreaterThan(oklabDistance(colors[0], t.sea))
+    const colors = colorsFor(id, k)
+    for (const bg of [t.sea, t.ground, t.boundary, nd.fill, nd.hatch]) {
+      expect(dE(colors[0], bg)).toBeGreaterThanOrEqual(8)
+      expect(dE(colors[k - 1], bg)).toBeGreaterThanOrEqual(dark ? 20 : 8)
+    }
   })
 
   // D31: no class colour can be read as the rail blue or the plate yellow; warning and link colours are
@@ -53,7 +53,7 @@ describe('sequential class palettes (D24–D28, R6.1, R6.4)', () => {
   it.each(GRADIENT_PRESETS.flatMap((g) => REGISTERS.map((dark) => [g.id, dark] as const)))('%s dark=%s keeps clear of shell colours', (id, dark) => {
     const t = tokens(dark)
     for (const k of KS) {
-      for (const c of colorsFor(id, k, dark)) {
+      for (const c of colorsFor(id, k)) {
         for (const shell of [t.rail, t.plate]) expect(dE(c, shell)).toBeGreaterThanOrEqual(12)
         for (const text of [t.warn, t.link]) expect(dE(c, text)).toBeGreaterThanOrEqual(10)
       }
@@ -70,7 +70,7 @@ describe('diverging class palettes (D24, D28, R6.2)', () => {
     [['below', 'below', 'below', 'neutral', 'above', 'above'], false],
     [['below', 'above'], false],
   ])('%j dark=%s', (sides, dark) => {
-    const colors = classColors({ k: sides.length, sides }, GRADIENT_PRESETS[0], dark)
+    const colors = classColors({ k: sides.length, sides }, GRADIENT_PRESETS[0])
     for (const c of colors) expect(BRBG_STOPS.has(c)).toBe(true)
     // The arms sit apart on the blue–yellow axis, which survives red–green deficiency.
     const b = (side: ClassSide) => colors.filter((_, i) => sides[i] === side).map((c) => hexToOklab(c).b)
@@ -92,7 +92,7 @@ describe('diverging class palettes (D24, D28, R6.2)', () => {
     const neutral = k % 2 === 1
     const arm = Math.floor(k / 2)
     const sides: ClassSide[] = [...Array(arm).fill('below'), ...(neutral ? ['neutral'] : []), ...Array(arm).fill('above')]
-    const L = classColors({ k, sides }, GRADIENT_PRESETS[0], false).map((c) => hexToOklab(c).L)
+    const L = classColors({ k, sides }, GRADIENT_PRESETS[0]).map((c) => hexToOklab(c).L)
     for (let j = 0; j < arm; j++) expect(Math.abs(L[j] - L[k - 1 - j])).toBeLessThan(0.08)
   })
 })

@@ -100,8 +100,9 @@ function NestedCircles({ rawMax, rMax, measure, isDark, overlay }: {
 /**
  * Classed map key (R4, R7.2, R8.6). Rows run highest first: swatch, the class
  * range, and how many regions sit in that class this year on a count plate.
- * Classes empty this year still show, dimmed. Symbols get nested circles at
- * their rendered size.
+ * Classes empty this year still show: the swatch keeps its exact map colour
+ * (a faded swatch would read as a lighter class) and the zero sits on a dashed
+ * plate. Symbols get nested circles at their rendered size.
  */
 export default function MapColorLegend({
   display,
@@ -153,7 +154,7 @@ export default function MapColorLegend({
   )
 
   const countPlate = (count: number) => (
-    <span className={`plate ${count ? '' : 'opacity-50'}`}>{count}</span>
+    <span className={`plate ${count ? '' : 'plate-empty'}`}>{count}</span>
   )
 
   const rows = classification && (
@@ -168,7 +169,7 @@ export default function MapColorLegend({
         const count = counts[i] ?? 0
         return (
           <div role="row" key={i} className="contents">
-            <span role="cell" aria-hidden className="h-3.5 w-5 rounded border border-rule" style={{ background: colors[i], opacity: count ? 1 : 0.45 }} />
+            <span role="cell" aria-hidden className="h-3.5 w-5 rounded border border-rule" style={{ background: colors[i] }} />
             <span role="cell" className={`num text-m ${count ? 'text-ink' : 'text-ink-3'}`}>{label.text}</span>
             <span role="cell" className="text-right">{countPlate(count)}</span>
           </div>

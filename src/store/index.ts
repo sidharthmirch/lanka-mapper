@@ -19,7 +19,7 @@ import {
 } from '@/services/dataService'
 import { DEFAULT_GRADIENT_ID, isGradientPresetId } from '@/lib/uiThemePresets'
 import { buildMapDataInterpolated, PROVINCE_TO_DISTRICTS } from '@/lib/mapInterpolation'
-import { orderSeriesByMagnitude } from '@/lib/seriesOrder'
+import { defaultPlotSeries as defaultPlotSeriesFor } from '@/lib/seriesOrder'
 import { canonicalProvinceName, provinceOfDistrict } from '@/lib/regionNames'
 import type { ValueMode } from '@/lib/displayedValues'
 import type { SourceView } from '@/lib/sourceInventory'
@@ -93,6 +93,12 @@ interface AppState {
   /** Inclusive year range for the Plots tab (map tab uses currentYear). */
   plotYearRange: [number, number] | null
   plotSeriesSelection: string[]
+  /**
+   * True until the reader picks series. The Plots tab then opens on the
+   * default taken from the displayed values (rates when a rate is shown),
+   * through usePlotSeriesSelection, rather than on this raw-value list.
+   */
+  plotSeriesAuto: boolean
   /** Chart form on the Plots tab; null = the lens the data defaults to (src/lib/plotLens.ts). */
   plotLens: PlotLensId | null
   /** Sources tab: the source whose detail is open; null = the source list. URL-only, not persisted. */
@@ -298,6 +304,7 @@ export const useAppStore = create<AppState>()(
         seriesData: {},
         plotYearRange: null,
         plotSeriesSelection: [],
+        plotSeriesAuto: true,
         plotLens: null,
         sourceView: null,
         loading: false,
@@ -582,9 +589,9 @@ export const useAppStore = create<AppState>()(
               sortedDatasetYears[sortedDatasetYears.length - 1] ?? supportedYear,
             ]
 
-            // Default to the largest series so the plot opens on the most significant lines.
-            const orderedSeriesKeys = orderSeriesByMagnitude(seriesData, Object.keys(seriesData))
-            const defaultPlotSeries = orderedSeriesKeys.slice(0, Math.min(4, orderedSeriesKeys.length))
+            // A raw-value fallback: while plotSeriesAuto holds, the Plots tab
+            // re-derives the default from the displayed values (usePlotSeriesSelection).
+            const defaultPlotSeries = defaultPlotSeriesFor(seriesData)
 
             const latest = get()
             const keepPlotChoices = isSameSeries && latest.plotSeriesSelection.length > 0
@@ -602,6 +609,7 @@ export const useAppStore = create<AppState>()(
               seriesData,
               plotYearRange: keepPlotChoices && latest.plotYearRange ? latest.plotYearRange : defaultPlotRange,
               plotSeriesSelection,
+              plotSeriesAuto: keepPlotChoices ? latest.plotSeriesAuto : true,
               // A chosen lens belongs to the dataset it was chosen for (a link's lens is
               // hydrated before the first load, so the same dataset keeps it).
               plotLens: currentState.currentDataset === datasetId ? latest.plotLens : null,
@@ -662,7 +670,7 @@ export const useAppStore = create<AppState>()(
           }
         },
         setPlotYearRange: (range) => set({ plotYearRange: range }),
-        setPlotSeriesSelection: (names) => set({ plotSeriesSelection: names }),
+        setPlotSeriesSelection: (names) => set({ plotSeriesSelection: names, plotSeriesAuto: false }),
         setPlotLens: (lens) => set({ plotLens: lens }),
         setSourceView: (view) => set({ sourceView: view }),
         setThemeMode: (mode) => set({ themeMode: mode }),

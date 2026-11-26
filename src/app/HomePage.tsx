@@ -37,7 +37,7 @@ import { applyRegionShadingGradientCssVars, getGradientScheme, swatchStops } fro
 import { themeTokens } from '@/lib/themeTokens'
 import { formatRank, formatValue, measureUnitLabel } from '@/lib/formatDataValue'
 import type { MapViewportPlacement } from '@/lib/mapViewport'
-import { useActiveDataset, useActiveMeasure, useRegionModel } from '@/hooks/useAnalysis'
+import { useActiveDataset, useActiveMeasure, usePlotSeriesSelection, useRegionModel } from '@/hooks/useAnalysis'
 import { useDisplayedValues } from '@/hooks/useDisplayedValues'
 import { valueQuality } from '@/lib/qualityRegister'
 import { classColors as classColorsFor } from '@/lib/mapPalette'
@@ -129,7 +129,6 @@ export default function HomePage() {
     lastCatalogSync,
     catalogCounts,
     plotYearRange,
-    plotSeriesSelection,
     gradientPresetId,
   } = useAppStore(
     useShallow((s) => ({
@@ -165,7 +164,6 @@ export default function HomePage() {
       lastCatalogSync: s.lastCatalogSync,
       catalogCounts: s.catalogCounts,
       plotYearRange: s.plotYearRange,
-      plotSeriesSelection: s.plotSeriesSelection,
       gradientPresetId: s.gradientPresetId,
     })),
   )
@@ -207,6 +205,9 @@ export default function HomePage() {
     [activeDatasetId, selectedMetric, currentYear],
   )
   const mapModel = displayed.model
+  // The Plots tab draws the displayed series (the rate when one is shown) and opens on its largest.
+  const plotSeries = displayed.option ? displayed.series.values : seriesData
+  const plotSeriesSelection = usePlotSeriesSelection(plotSeries)
   const mapMeasure = displayed.measure
   // Rankings bars keep one scale over every year of the displayed series
   // (flagged values left out, as for the colour classes): D57, R8.3.
@@ -308,8 +309,8 @@ export default function HomePage() {
   )
 
   const mapClassColors = useMemo(
-    () => (displayed.classification ? classColorsFor(displayed.classification, getGradientScheme(gradientPresetId), isDarkMode) : []),
-    [displayed.classification, gradientPresetId, isDarkMode],
+    () => (displayed.classification ? classColorsFor(displayed.classification, getGradientScheme(gradientPresetId)) : []),
+    [displayed.classification, gradientPresetId],
   )
   /** What the map shows: "Crime by District per 100,000 residents". */
   const shownTitle = activeDataset ? displayTitle(activeDataset.name, displayed.option) : null
@@ -458,10 +459,9 @@ export default function HomePage() {
   }, [isDarkMode])
 
   useEffect(() => {
-    // Low to high, matching the map: the dark theme runs the stops dark to light.
-    const colors = swatchStops(getGradientScheme(gradientPresetId))
-    applyRegionShadingGradientCssVars(isDarkMode ? [...colors].reverse() : colors)
-  }, [gradientPresetId, isDarkMode])
+    // Low to high, matching the map: light to dark in both themes.
+    applyRegionShadingGradientCssVars(swatchStops(getGradientScheme(gradientPresetId)))
+  }, [gradientPresetId])
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -925,7 +925,7 @@ export default function HomePage() {
                 {currentTab === 'plots' && (
                   <TimeSeriesChart
                     years={years}
-                    seriesData={displayed.option ? displayed.series.values : seriesData}
+                    seriesData={plotSeries}
                     dataset={activeDataset}
                     measure={displayed.option ? mapMeasure : measure}
                     title={displayed.option && shownTitle ? shownTitle : null}

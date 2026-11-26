@@ -33,9 +33,14 @@ colour-blind safe (D26, D28). Nothing is hand-mixed or interpolated.
 - **Sequential** (ordered magnitudes, rates, shares): ColorBrewer, user-selectable in
   the inspector under Layers → Colour scheme. For k classes the scheme's published
   (k+1)-class set is used without its palest stop, so class 1 stays clear of the map
-  ground and the no-data hatch (R7.1). The light theme runs light → dark and the dark
-  theme runs the same stops dark → light, so "more" is always the end that contrasts
-  most with the ground (R6.1).
+  ground and the no-data hatch (R7.1). Both themes run light → dark, so a darker class
+  always means more and a colour reads the same in either theme. On the dark ground the
+  darkest class is held at least ΔE2000 20 from the ground, sea, boundaries and no-data
+  fill; the published stops clear it by 25 or more. A reversed night ramp (lighter =
+  more) was dropped on 2026-11-25: readers infer "lighter = more" on a dark background
+  only when the scale appears to fade into it (Schloss et al., 2019, IEEE TVCG 25(1)),
+  and these ramps end in a saturated colour rather than the ground; more saturated
+  colours also read as more (Schoenlein, Sidibe & Schloss, 2026).
 - **Diverging**: only for a measure with a declared midpoint (classification sides,
   R6.2). ColorBrewer BrBG, published stops, with teal below and brown above, and the
   published neutral `#f5f5f5` at the midpoint. When the arms are unequal, the
