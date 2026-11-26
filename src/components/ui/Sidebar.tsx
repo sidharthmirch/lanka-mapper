@@ -19,7 +19,8 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import ShuffleIcon from '@mui/icons-material/Shuffle'
 import LayersIcon from '@mui/icons-material/Layers'
-import WaterIcon from '@mui/icons-material/Water'
+import FormatColorFillIcon from '@mui/icons-material/FormatColorFill'
+import { onRadioGroupKeyDown } from '@/lib/radioGroupKeys'
 import CloseIcon from '@mui/icons-material/Close'
 import type { AppTab, MapAdminLevel } from '@/types'
 import { useAppStore } from '@/store'
@@ -182,6 +183,7 @@ function ShowAsControl({ choices, selected, help, disabled, onChoose }: {
       <Box
         role="radiogroup"
         aria-labelledby="show-as-heading"
+        onKeyDown={onRadioGroupKeyDown}
         className="grid gap-1"
         sx={{ gridTemplateColumns: rows ? '1fr' : `repeat(${segments.length}, minmax(0, 1fr))` }}
       >
@@ -570,7 +572,7 @@ export default function Sidebar({
                     showChoropleth ? 'plate-ink' : 'border-rule-strong bg-surface text-ink-2 hover:border-ink hover:text-ink'
                   }`}
                 >
-                  <LayersIcon fontSize="small" aria-hidden />
+                  <FormatColorFillIcon fontSize="small" aria-hidden />
                 </button>
               </Tooltip>
             )}
@@ -586,7 +588,7 @@ export default function Sidebar({
                     layersPanelOpen ? 'plate-ink' : 'border-rule-strong bg-surface text-ink-2 hover:border-ink hover:text-ink'
                   }`}
                 >
-                  <WaterIcon fontSize="small" aria-hidden />
+                  <LayersIcon fontSize="small" aria-hidden />
                 </button>
               </Tooltip>
             )}
@@ -663,7 +665,7 @@ export default function Sidebar({
                           {name}
                           {row && model && <span className="num ml-1 font-normal text-ink-2">{formatValue(row.value, measure, 'tooltip', { domain: model.domain })} · #{row.rank}</span>}
                         </button>
-                        <button type="button" aria-label={`Unpin ${name}`} onClick={() => toggleComparisonRegion(name)} className="flex h-5 w-5 items-center justify-center rounded text-ink-3 hover:bg-fill hover:text-ink active:bg-rule">
+                        <button type="button" data-touch-target aria-label={`Unpin ${name}`} onClick={() => toggleComparisonRegion(name)} className="flex h-6 w-6 items-center justify-center rounded text-ink-3 hover:bg-fill hover:text-ink active:bg-rule">
                           <CloseIcon aria-hidden sx={{ fontSize: 14 }} />
                         </button>
                       </li>
@@ -714,7 +716,7 @@ export default function Sidebar({
                 <>
                   <section aria-labelledby="framing-heading" className="border-t border-rule pt-2">
                     <h3 id="framing-heading" className="label mb-1.5">Map framing</h3>
-                    <Box role="radiogroup" aria-label="Map framing" className="grid grid-cols-4 gap-1">
+                    <Box role="radiogroup" aria-label="Map framing" onKeyDown={onRadioGroupKeyDown} className="grid grid-cols-4 gap-1">
                       {(['auto', 'left', 'center', 'right'] as const).map((placement) => {
                         const checked = mapViewportPlacement === placement
                         return (
@@ -774,7 +776,7 @@ export default function Sidebar({
                     <LayerRow swatch={<span className="h-3 w-4 rounded border border-rule-strong" style={{ background: REGION_SHADING_GRADIENT_CSS }} />} label="Region shading" hint="Colours regions by the selected year’s value" checked={showChoropleth} onChange={onToggleChoropleth} />
                     <div className="mb-1 px-2 pl-8">
                       <span className="label mb-1 block" id="ramp-label">Colour scheme (ColorBrewer)</span>
-                      <div role="radiogroup" aria-labelledby="ramp-label" className="flex gap-1">
+                      <div role="radiogroup" aria-labelledby="ramp-label" onKeyDown={onRadioGroupKeyDown} className="flex gap-1">
                         {GRADIENT_PRESETS.map((preset) => {
                           const checked = gradientPresetId === preset.id
                           return (

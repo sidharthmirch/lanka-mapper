@@ -60,7 +60,6 @@ describe('nice breaks (R4.1, R4.2)', () => {
     const c = classify(values, opts)!
     expect(c.min).toBe(Math.min(...values))
     expect(c.max).toBe(Math.max(...values))
-    expect(c.step).toBeDefined()
     expect(c.step!).toBeGreaterThanOrEqual(10 ** -(opts.sourceDecimals ?? 0) - 1e-12)
     expect([1, 2, 5]).toContain(Number((c.step! / 10 ** Math.floor(Math.log10(c.step!))).toFixed(6)))
     for (const b of c.breaks) {

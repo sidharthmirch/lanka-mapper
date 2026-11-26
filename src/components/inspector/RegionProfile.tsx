@@ -55,7 +55,8 @@ function Row({ label, children, hint, footnote }: { label: string; children: Rea
             <button
               type="button"
               aria-label={`Note: ${footnote}`}
-              className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded align-[-3px] text-ink-3 hover:text-link"
+              data-touch-target
+              className="ml-0.5 inline-flex h-6 min-w-6 items-center justify-center rounded align-[-3px] text-ink-3 hover:text-link"
             >
               <InfoOutlinedIcon sx={{ fontSize: 14 }} />
             </button>

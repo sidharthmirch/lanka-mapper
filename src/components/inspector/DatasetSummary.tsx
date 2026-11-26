@@ -6,7 +6,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { Box, Chip, FormControl, MenuItem, Select, Typography } from '@mui/material'
 import type { AppTab, DatasetManifestEntry, MeasureSpec } from '@/types'
 import { sourceFullLabel, sourceShortLabel } from '@/lib/sourceLabels'
-import { measureUnitLabel } from '@/lib/formatDataValue'
+import { measureUnitLabel, MISSING_VALUE } from '@/lib/formatDataValue'
 import { formatDataTime, formatObservationPeriod, parseDataTime } from '@/lib/freshness'
 import { getParseDiagnostics } from '@/services/dataService'
 import { datasetQualityEntries } from '@/lib/qualityRegister'
@@ -192,10 +192,10 @@ export default function DatasetSummary({
               {domain.label}
               <span className="num ml-1 font-normal text-ink-3">{ring.length > 1 ? `${ringIndex + 1} of ${ring.length}` : 'no others in this view'}</span>
             </h3>
-            <button type="button" aria-label={`Previous dataset in ${domain.label}`} disabled={ring.length < 2} onClick={() => step(-1)} className="flex h-7 w-7 items-center justify-center rounded text-ink-2 hover:bg-fill hover:text-ink active:bg-rule disabled:opacity-40">
+            <button type="button" aria-label={`Previous dataset in ${domain.label}`} disabled={ring.length < 2} onClick={() => step(-1)} className="flex h-7 w-7 items-center justify-center rounded text-ink-2 hover:bg-fill hover:text-ink active:bg-rule disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-2">
               <ChevronLeftIcon sx={{ fontSize: 18 }} />
             </button>
-            <button type="button" aria-label={`Next dataset in ${domain.label}`} disabled={ring.length < 2} onClick={() => step(1)} className="flex h-7 w-7 items-center justify-center rounded text-ink-2 hover:bg-fill hover:text-ink active:bg-rule disabled:opacity-40">
+            <button type="button" aria-label={`Next dataset in ${domain.label}`} disabled={ring.length < 2} onClick={() => step(1)} className="flex h-7 w-7 items-center justify-center rounded text-ink-2 hover:bg-fill hover:text-ink active:bg-rule disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink-2">
               <ChevronRightIcon sx={{ fontSize: 18 }} />
             </button>
           </div>
@@ -208,7 +208,7 @@ export default function DatasetSummary({
                     <button type="button" onClick={() => onDatasetChange(d.id)} className="flex w-full items-baseline justify-between gap-2 px-2 py-1 text-left hover:bg-fill active:bg-rule">
                       <span className="min-w-0 truncate text-s text-ink" title={d.name}>{d.name}</span>
                       <span className={`num shrink-0 text-s ${r.overdue ? 'text-warn' : 'text-ink-3'}`} title={r.overdue ? 'Not updated in a while' : undefined}>
-                        {d.level === 'national' ? 'national' : d.level} · {r.latestYear ?? '—'}
+                        {d.level === 'national' ? 'national' : d.level} · {r.latestYear ?? MISSING_VALUE}
                       </span>
                     </button>
                   </li>
@@ -244,9 +244,6 @@ export default function DatasetSummary({
 
       {active && (
         <div className="space-y-1.5 text-s">
-          {active.description && (
-            <p className="line-clamp-3 text-ink" title={active.description}>{active.description}</p>
-          )}
           <p className="text-ink-2">
             {agency}
             {' · '}{yearsLabel(active.years)}

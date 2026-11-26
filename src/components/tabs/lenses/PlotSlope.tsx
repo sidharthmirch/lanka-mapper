@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import { formatValue, measureUnitLabel, niceTicks } from '@/lib/formatDataValue'
 import { dodgeLabels, slopeEndpoints, slopePairs } from '@/lib/plotLens'
-import { clip, hoverHandlers, LensCaption, linear, mutedInk, omittedText, useElementSize, type LensViewProps } from './lensShared'
+import { clip, hoverHandlers, LensCaption, linear, mutedInk, omittedText, pressable, useElementSize, type LensViewProps } from './lensShared'
 
 const LABEL_GAP = 14
 
@@ -72,7 +72,7 @@ export default function PlotSlope(props: LensViewProps) {
               const isSelected = r.name === selectedKey
               const faded = Boolean(hoveredKey) && r.name !== hoveredKey && !isSelected
               return (
-                <g key={r.name} onClick={() => onSelectRegion(r.name)} {...hoverHandlers(r.name)} style={{ cursor: 'pointer' }}>
+                <g key={r.name} {...pressable(`Select ${r.name}`, () => onSelectRegion(r.name))} {...hoverHandlers(r.name)}>
                   <line x1={x0} x2={x1} y1={y(r.start)} y2={y(r.end)} stroke="transparent" strokeWidth={12} />
                   <line
                     x1={x0} x2={x1} y1={y(r.start)} y2={y(r.end)}

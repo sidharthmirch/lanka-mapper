@@ -712,7 +712,6 @@ export default function HomePage() {
                 transition={{ duration: prefersReducedMotion ? 0 : 0.3 }}
                 id="main-content"
                 className={`relative min-h-0 min-w-0 flex-1 overflow-hidden bg-ground ${currentTab === 'map' ? 'rounded border border-rule' : ''}`}
-                aria-label="Main content"
                 aria-busy={loading}
                 style={{
                   '--map-rail-clearance': isMobileLayout && !sidebarOpen ? '3.8rem' : '0px',
@@ -995,6 +994,7 @@ export default function HomePage() {
                     dataset={activeDataset}
                     year={currentYear}
                     years={sortedYears}
+                    valueSeries={seriesData}
                     selectedRegion={selectedRegionName}
                     comparisonRegions={comparisonRegions}
                     onSelectRegion={activateRegion}
@@ -1004,7 +1004,7 @@ export default function HomePage() {
                     loading={loading}
                     qualityAt={tableQualityAt}
                     rate={displayed.option && mapModel && displayed.display === 'normalized-choropleth'
-                      ? { model: mapModel, measure: mapMeasure, label: displayed.option.label, denominator: displayed.denominatorCaption }
+                      ? { model: mapModel, measure: mapMeasure, label: displayed.option.label, denominator: displayed.denominatorCaption, series: displayed.series.values }
                       : null}
                   />
                 )}

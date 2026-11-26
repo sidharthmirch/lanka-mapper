@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useEffect, useMemo, useState } from 'react'
+import { Fragment, memo, useEffect, useMemo, useState } from 'react'
 import { CircleMarker, GeoJSON, Marker, Popup, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
 import type { Feature, FeatureCollection, Geometry, LineString, MultiLineString, MultiPolygon, Point, Polygon, Position } from 'geojson'
@@ -9,7 +9,7 @@ import { useShallow } from 'zustand/react/shallow'
 import type { MeasureSpec } from '@/types'
 import { useAppStore } from '@/store'
 import { formatValue } from '@/lib/formatDataValue'
-import { plantCategory, REFERENCE_LAYER_STYLE } from '@/lib/mapLayerPalette'
+import { basinRankCap, gridLineShown, plantCategory, PLANT_RIM, REFERENCE_LAYER_STYLE, riverTiersFor } from '@/lib/mapLayerPalette'
 import { themeTokens } from '@/lib/themeTokens'
 import { GEM_WIKI_ATTRIBUTION, gemWikiLink } from '@/lib/gemWiki'
 
@@ -20,6 +20,11 @@ const PLANT_R_MAX = 16
 const PLANT_R_MIN = 2.5
 /** Reference labels sit above the fills and lines, below plants and tooltips. */
 const LABEL_PANE = 'reference-labels'
+/**
+ * Rivers, basins and the grid get their own canvas above the choropleth (400) and the
+ * hovered region's lift (420), so a region drawn or raised later can never cover them.
+ */
+export const LINE_PANE = 'reference-lines'
 
 const PUBLIC_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 
@@ -80,17 +85,17 @@ function useZoom(): number {
   return zoom
 }
 
-function useLabelPane(): boolean {
+function usePane(name: string, zIndex: number): boolean {
   const map = useMap()
-  const [ready, setReady] = useState(Boolean(map.getPane(LABEL_PANE)))
+  const [ready, setReady] = useState(Boolean(map.getPane(name)))
   useEffect(() => {
-    if (!map.getPane(LABEL_PANE)) {
-      const pane = map.createPane(LABEL_PANE)
-      pane.style.zIndex = '450'
+    if (!map.getPane(name)) {
+      const pane = map.createPane(name)
+      pane.style.zIndex = String(zIndex)
       pane.style.pointerEvents = 'none'
     }
     setReady(true)
-  }, [map])
+  }, [map, name, zIndex])
   return ready
 }
 
@@ -167,21 +172,24 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
   const grid = useGeoLayer<GridProps>(`${PUBLIC_BASE_PATH}/data/sri-lanka-grid.geojson`, showGrid)
   const plants = useGeoLayer<PlantProps>(`${PUBLIC_BASE_PATH}/data/sri-lanka-power-plants.geojson`, showPlants)
   const basins = useGeoLayer<BasinProps>(`${PUBLIC_BASE_PATH}/data/sri-lanka-basins.geojson`, showBasins)
-  const { plantCategories, showRiverLabels, showBasinLabels } = useAppStore(useShallow((s) => ({
+  const { plantCategories, showRiverLabels, showBasinLabels, riverDetail, basinDetail, gridDetail } = useAppStore(useShallow((s) => ({
     plantCategories: s.plantCategories,
     showRiverLabels: s.showRiverLabels,
     showBasinLabels: s.showBasinLabels,
+    riverDetail: s.riverDetail,
+    basinDetail: s.basinDetail,
+    gridDetail: s.gridDetail,
   })))
   const zoom = useZoom()
-  const labelPane = useLabelPane()
+  const labelPane = usePane(LABEL_PANE, 450)
+  const linePane = usePane(LINE_PANE, 430)
 
   const layer = isDark ? REFERENCE_LAYER_STYLE.dark : REFERENCE_LAYER_STYLE.light
   const tokens = themeTokens(isDark)
   const riverColor = layer.river
   const gridColor = layer.grid
   const basinColor = layer.basin
-  // A light rim in both themes keeps every plant class clear of the fill beneath.
-  const plantStroke = isDark ? tokens.ink : tokens.surface
+  const rim = isDark ? PLANT_RIM.dark : PLANT_RIM.light
 
   const riverTiers = useMemo(() => {
     const byTier: Record<1 | 2 | 3, Feature<LineString | MultiLineString, RiverProps>[]> = { 1: [], 2: [], 3: [] }
@@ -201,18 +209,33 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
     })
   }, [riverTiers])
 
-  const basinLabels = useMemo(() => {
+  // Every basin's rank by area, so "the largest 12" means the same basins for borders and names.
+  const basinsByArea = useMemo(() => {
     const features = (basins as FeatureCollection<Polygon | MultiPolygon, BasinProps> | null)?.features ?? []
-    const named = features.filter((f) => f.properties.named !== false && f.properties.name)
-    const byArea = [...named].sort((a, b) => (b.properties.areaKm2 ?? 0) - (a.properties.areaKm2 ?? 0))
-    return byArea.map((f, i) => ({
+    return [...features].sort((a, b) => (b.properties.areaKm2 ?? 0) - (a.properties.areaKm2 ?? 0))
+  }, [basins])
+  const basinCap = basinRankCap(basinDetail)
+  const shownBasins = useMemo<FeatureCollection<Polygon | MultiPolygon, BasinProps>>(
+    () => ({ type: 'FeatureCollection', features: basinsByArea.slice(0, Number.isFinite(basinCap) ? basinCap : undefined) }),
+    [basinsByArea, basinCap],
+  )
+
+  const basinLabels = useMemo(() => {
+    const named = basinsByArea.filter((f) => f.properties.named !== false && f.properties.name)
+    return named.map((f, i) => ({
       name: f.properties.name as string,
       rank: f.properties.rank ?? i + 1,
       at: (f.properties.labelLat !== undefined && f.properties.labelLon !== undefined
         ? [f.properties.labelLat, f.properties.labelLon]
         : polygonFallbackPoint(f.geometry)) as [number, number],
     }))
-  }, [basins])
+  }, [basinsByArea])
+
+  const shownGrid = useMemo<FeatureCollection<LineString, GridProps> | null>(() => {
+    const fc = grid as FeatureCollection<LineString, GridProps> | null
+    return fc ? { type: 'FeatureCollection', features: fc.features.filter((f) => gridLineShown(f.properties?.kv, gridDetail)) } : null
+  }, [grid, gridDetail])
+  const tiers = riverTiersFor(riverDetail)
 
   // One size scale for all plants: area proportional to capacity against the
   // largest plant, so a 900 MW plant is not drawn the size of a 75 MW one.
@@ -254,34 +277,37 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
     () => ((plants as FeatureCollection<Point, PlantProps> | null)?.features ?? []).filter((f) => plantCategories.includes(plantCategory(f.properties.segment).id)),
     [plants, plantCategories],
   )
-  const basinLimit = basinRankLimit(zoom)
+  // Names follow zoom, and never name a basin whose border is hidden.
+  const basinLimit = Math.min(basinRankLimit(zoom), basinCap)
 
   return (
     <>
-      {showBasins && basins && (
+      {linePane && showBasins && basins && (
         <GeoJSON
-          key={`basins-${isDark}`}
-          data={basins as FeatureCollection<Polygon | MultiPolygon, BasinProps>}
+          key={`basins-${isDark}-${basinDetail}`}
+          data={shownBasins}
           style={basinStyle as () => PathOptions}
+          pane={LINE_PANE}
           interactive={false}
         />
       )}
 
-      {showGrid && grid && (
+      {linePane && showGrid && shownGrid && (
         <GeoJSON
-          key={`grid-${isDark}`}
-          data={grid as FeatureCollection<LineString, GridProps>}
+          key={`grid-${isDark}-${gridDetail}`}
+          data={shownGrid}
           style={gridStyle as (f?: Feature<Geometry, Record<string, unknown>>) => PathOptions}
+          pane={LINE_PANE}
           interactive={false}
         />
       )}
 
-      {showRivers && rivers && (
+      {linePane && showRivers && rivers && (
         <>
-          {zoom >= 9 && <GeoJSON key={`rivers-3-${isDark}`} data={riverTiers[3]} style={() => streamStyle} interactive={false} />}
-          <GeoJSON key={`rivers-2-${isDark}-${zoomStep}`} data={riverTiers[2]} style={() => minorStyle} interactive={false} />
-          <GeoJSON key={`rivers-1c-${isDark}-${zoomStep}`} data={riverTiers[1]} style={() => casingStyle} interactive={false} />
-          <GeoJSON key={`rivers-1-${isDark}-${zoomStep}`} data={riverTiers[1]} style={() => majorStyle} interactive={false} />
+          {tiers.includes(3) && zoom >= 9 && <GeoJSON key={`rivers-3-${isDark}`} data={riverTiers[3]} style={() => streamStyle} pane={LINE_PANE} interactive={false} />}
+          {tiers.includes(2) && <GeoJSON key={`rivers-2-${isDark}-${zoomStep}`} data={riverTiers[2]} style={() => minorStyle} pane={LINE_PANE} interactive={false} />}
+          <GeoJSON key={`rivers-1c-${isDark}-${zoomStep}`} data={riverTiers[1]} style={() => casingStyle} pane={LINE_PANE} interactive={false} />
+          <GeoJSON key={`rivers-1-${isDark}-${zoomStep}`} data={riverTiers[1]} style={() => majorStyle} pane={LINE_PANE} interactive={false} />
         </>
       )}
 
@@ -304,16 +330,25 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
           ? Math.max(PLANT_R_MIN, PLANT_R_MAX * Math.sqrt(cap / maxCapacity))
           : PLANT_R_MIN
         const gem = gemWikiLink(f.properties.name)
+        const radius = approx ? Math.max(3, r * 0.8) : r
         return (
+          <Fragment key={`plant-${f.properties.name ?? i}-${lat}-${lon}`}>
+          {/* The halo, drawn first: it separates the plant from a region of the same hue. */}
           <CircleMarker
-            key={`plant-${f.properties.name ?? i}-${lat}-${lon}`}
             center={[lat, lon]}
-            radius={approx ? Math.max(3, r * 0.8) : r}
+            radius={radius}
+            pane="markerPane"
+            interactive={false}
+            pathOptions={{ color: rim.halo, weight: approx ? 4 : 3.5, fill: false, opacity: 0.95 }}
+          />
+          <CircleMarker
+            center={[lat, lon]}
+            radius={radius}
             pane="markerPane"
             /* Approximate (town-level) plants are hollow and dashed so they read as estimates. */
             pathOptions={approx
-              ? { color, weight: 1.4, fillColor: color, fillOpacity: 0.12, dashArray: '2 2' }
-              : { color: plantStroke, weight: 1, fillColor: color, fillOpacity: 0.92 }}
+              ? { color, weight: 1.6, fillColor: color, fillOpacity: 0.12, dashArray: '2 2' }
+              : { color: rim.keyline, weight: 0.75, fillColor: color, fillOpacity: 0.95 }}
           >
             <Tooltip direction="top" offset={[0, -2]} opacity={1} className="custom-leaflet-tooltip">
               <div className="px-3 py-2">
@@ -358,6 +393,7 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
               </div>
             </Popup>
           </CircleMarker>
+          </Fragment>
         )
       })}
     </>

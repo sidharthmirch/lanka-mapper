@@ -15,6 +15,9 @@
 
 import type { DatasetManifestEntry, MeasureKind, MeasureSpec } from '@/types'
 
+/** Shown where a value is missing or cannot be computed. */
+export const MISSING_VALUE = '–'
+
 /** Lowercase tokens treated as "no real unit" — do not append to numbers. */
 const NON_DISPLAY_UNITS = new Set([
   '',
@@ -410,7 +413,7 @@ export function formatValueParts(
   options: FormatOptions = {},
 ): FormattedValueParts {
   if (value === null || value === undefined || !Number.isFinite(value)) {
-    return { prefix: '', number: '—', unit: '', text: '—' }
+    return { prefix: '', number: MISSING_VALUE, unit: '', text: MISSING_VALUE }
   }
   const useGrouping = options.useGrouping !== false
   const withUnit = options.withUnit ?? attachesUnitByDefault(context)
@@ -470,7 +473,7 @@ export function formatValue(
 
 /** A share of a whole (0–1) as a percent: 0.114 → "11.4%". */
 export function formatShare(fraction: number | null | undefined, decimals = 1): string {
-  if (fraction === null || fraction === undefined || !Number.isFinite(fraction)) return '—'
+  if (fraction === null || fraction === undefined || !Number.isFinite(fraction)) return MISSING_VALUE
   const pct = fraction * 100
   const d = Math.abs(pct) > 0 && Math.abs(pct) < 0.1 ? 2 : decimals
   return `${groupNumber(pct, d, true)}%`
@@ -483,7 +486,7 @@ export function formatShare(fraction: number | null | undefined, decimals = 1): 
  * the same change read from a published series render identically.
  */
 export function formatRelativeChange(ratio: number | null | undefined): string {
-  if (ratio === null || ratio === undefined || !Number.isFinite(ratio)) return '—'
+  if (ratio === null || ratio === undefined || !Number.isFinite(ratio)) return MISSING_VALUE
   const pct = ratio * 100
   const body = groupNumber(pct, Math.abs(pct) >= 100 ? 0 : 2, true)
   return `${pct > 0 && !/^0(?:\.0+)?$/.test(body) ? '+' : ''}${body}%`

@@ -4,7 +4,7 @@ import { useMemo, type ReactNode } from 'react'
 import CloseIcon from '@mui/icons-material/Close'
 import type { DatasetManifestEntry, MeasureSpec } from '@/types'
 import type { RegionModel } from '@/lib/regionModel'
-import { formatRelativeChange, formatShare, formatValue } from '@/lib/formatDataValue'
+import { formatRelativeChange, formatShare, formatValue, MISSING_VALUE } from '@/lib/formatDataValue'
 import { changeColor, changeScaleMax, changeToneOf } from '@/lib/changeTone'
 import {
   curatedDistrictSpecs,
@@ -95,7 +95,7 @@ function IndicatorRows({ title, note, indicatorsByRegion, loading, datasetId, on
             best={highestIndex(values)}
             cells={indicatorsByRegion.map((list, i) => {
               const cell = list[row]
-              if (!cell || cell.value === null) return <span key={i} className="font-normal text-ink-3">—</span>
+              if (!cell || cell.value === null) return <span key={i} className="font-normal text-ink-3">{MISSING_VALUE}</span>
               return (
                 <span key={i} className="block">
                   {formatValue(cell.value, cell.measure, 'tooltip', { domain: cell.domain })}
@@ -168,7 +168,7 @@ export default function RegionCompare({
                 {n === selected ? <span className="plate plate-current px-1 text-m">{n}</span> : n}
               </button>
               {n !== selected && (
-                <button type="button" aria-label={`Unpin ${n}`} onClick={() => onUnpin(n)} className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-ink-3 hover:bg-fill hover:text-ink">
+                <button type="button" data-touch-target aria-label={`Unpin ${n}`} onClick={() => onUnpin(n)} className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-ink-3 hover:bg-fill hover:text-ink active:bg-rule">
                   <CloseIcon aria-hidden sx={{ fontSize: 14 }} />
                 </button>
               )}
@@ -177,16 +177,16 @@ export default function RegionCompare({
 
           <GridRow label="Value" best={highestIndex(values)} cells={rows.map((r, i) => (r ? <span key={i}>{fmt(r.value)}</span> : <span key={i} className="font-normal text-ink-3">no value</span>))} />
           {model && (
-            <GridRow label="#" sub={`#1 = highest of ${model.count} ${noun}`} cells={rows.map((r, i) => <span key={i}>{r ? `#${r.rank}` : '—'}</span>)} />
+            <GridRow label="#" sub={`#1 = highest of ${model.count} ${noun}`} cells={rows.map((r, i) => <span key={i}>{r ? `#${r.rank}` : MISSING_VALUE}</span>)} />
           )}
           {model?.total !== null && model?.total !== undefined && (
-            <GridRow label="Share of total" cells={rows.map((r, i) => <span key={i}>{r?.share !== null && r?.share !== undefined ? formatShare(r.share) : '—'}</span>)} />
+            <GridRow label="Share of total" cells={rows.map((r, i) => <span key={i}>{r?.share !== null && r?.share !== undefined ? formatShare(r.share) : MISSING_VALUE}</span>)} />
           )}
           {model && (
             <GridRow
               label={`vs mean of ${noun}`}
               sub={<>mean <span className="num">{formatValue(model.mean, measure, 'table', { domain, derived: true })}</span></>}
-              cells={rows.map((r, i) => <span key={i}>{r ? formatValue(r.value - model.mean, measure, 'delta', { domain, withUnit: measure.kind !== 'percent' }) : '—'}</span>)}
+              cells={rows.map((r, i) => <span key={i}>{r ? formatValue(r.value - model.mean, measure, 'delta', { domain, withUnit: measure.kind !== 'percent' }) : MISSING_VALUE}</span>)}
             />
           )}
           {rows.some((r) => r?.previous) && (
@@ -197,7 +197,7 @@ export default function RegionCompare({
                 return years.size === 1 ? `since ${Array.from(years)[0]}` : 'since previous'
               })()}
               cells={rows.map((r, i) => {
-                if (!r?.previous) return <span key={i} className="font-normal text-ink-3">—</span>
+                if (!r?.previous) return <span key={i} className="font-normal text-ink-3">{MISSING_VALUE}</span>
                 const tone = changeToneOf(r.value, r.previous.value, measure.kind)
                 return (
                   <span key={i} style={{ color: changeColor(tone ?? 0, toneMax) }}>

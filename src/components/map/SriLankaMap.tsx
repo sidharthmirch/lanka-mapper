@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CircleMarker, GeoJSON, MapContainer, ZoomControl, useMap } from 'react-leaflet'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { CircleMarker, GeoJSON, MapContainer, Pane, ZoomControl, useMap } from 'react-leaflet'
 import type { Feature, FeatureCollection, Geometry, MultiPolygon, Polygon } from 'geojson'
 import L from 'leaflet'
 import type { Layer, LeafletMouseEvent, PathOptions, StyleFunction } from 'leaflet'
@@ -25,6 +25,7 @@ import {
   type OverlayRect,
 } from '@/lib/mapViewport'
 import MapDataLayers from './MapDataLayers'
+import liftStyles from './regionLift.module.css'
 import FilterCenterFocusIcon from '@mui/icons-material/FilterCenterFocus'
 
 interface SriLankaMapProps {
@@ -103,6 +104,13 @@ interface RegionProperties {
 }
 
 type RegionFeature = Feature<Geometry, RegionProperties>
+
+/**
+ * The hovered region is redrawn, lifted, in its own SVG pane above the choropleth canvas and
+ * below the reference lines (430) and labels (450). The base polygons are never restyled or
+ * reordered on hover, so nothing drawn on the shared canvas can be covered by a hover.
+ */
+const LIFT_PANE = 'region-lift'
 
 type PendingTooltipMove =
   | { kind: 'region'; featureKey: string; x: number; y: number }
@@ -543,12 +551,16 @@ export default function SriLankaMap({
   const [districtGeojson, setDistrictGeojson] = useState<FeatureCollection<Geometry, RegionProperties> | null>(null)
   const [cityGeojson, setCityGeojson] = useState<FeatureCollection<Geometry, RegionProperties> | null>(null)
   const [cityGeojsonLoading, setCityGeojsonLoading] = useState(false)
+  // A boundary file that failed to load, and a counter the Retry button bumps to refetch it.
+  const [boundaryError, setBoundaryError] = useState<MapAdminLevel | null>(null)
+  const [boundaryRetry, setBoundaryRetry] = useState(0)
   const [hoverTooltip, setHoverTooltip] = useState<HoverTooltipState | null>(null)
   const [mapInstance, setMapInstance] = useState<L.Map | null>(null)
   const [viewportResetEpoch, setViewportResetEpoch] = useState(0)
 
   const geoJsonRef = useRef<L.GeoJSON | null>(null)
   const lastHoveredRef = useRef<L.Layer | null>(null)
+  const [mapHover, setMapHover] = useState<{ feature: RegionFeature; region: string | null } | null>(null)
   /** When set, centroid marker owns the tooltip; polygon hover must not overwrite it. */
   const centroidHoverRef = useRef<string | null>(null)
   const pendingTooltipMoveRef = useRef<PendingTooltipMove | null>(null)
@@ -613,11 +625,14 @@ export default function SriLankaMap({
     if (!needProvinceShapes || provinceGeojson) return
     let cancelled = false
     void fetch(`${PUBLIC_BASE_PATH}/data/sri-lanka-provinces.geojson`)
-      .then((res) => res.json() as Promise<FeatureCollection<Geometry, RegionProperties>>)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return res.json() as Promise<FeatureCollection<Geometry, RegionProperties>>
+      })
       .then((collection) => { if (!cancelled) setProvinceGeojson(collection) })
-      .catch(() => undefined)
+      .catch(() => { if (!cancelled) setBoundaryError('province') })
     return () => { cancelled = true }
-  }, [needProvinceShapes, provinceGeojson])
+  }, [needProvinceShapes, provinceGeojson, boundaryRetry])
 
   // District outlines: when painting districts, for district-level circles, or to outline a selection at city level.
   const needDistrictShapes = renderLevel === 'district' || (showCircles && !isProvinceData) || (renderLevel === 'city' && Boolean(selectedDistrict))
@@ -625,11 +640,14 @@ export default function SriLankaMap({
     if (!needDistrictShapes || districtGeojson) return
     let cancelled = false
     void fetch(`${PUBLIC_BASE_PATH}/data/sri-lanka-districts.geojson`)
-      .then((res) => res.json() as Promise<FeatureCollection<Geometry, RegionProperties>>)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return res.json() as Promise<FeatureCollection<Geometry, RegionProperties>>
+      })
       .then((collection) => { if (!cancelled) setDistrictGeojson(collection) })
-      .catch(() => undefined)
+      .catch(() => { if (!cancelled) setBoundaryError('district') })
     return () => { cancelled = true }
-  }, [needDistrictShapes, districtGeojson])
+  }, [needDistrictShapes, districtGeojson, boundaryRetry])
 
   // City outlines are the largest boundary layer: loaded only for city view.
   useEffect(() => {
@@ -637,12 +655,15 @@ export default function SriLankaMap({
     let cancelled = false
     setCityGeojsonLoading(true)
     void fetch(`${PUBLIC_BASE_PATH}/data/sri-lanka-cities.geojson`)
-      .then((res) => res.json() as Promise<FeatureCollection<Geometry, RegionProperties>>)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return res.json() as Promise<FeatureCollection<Geometry, RegionProperties>>
+      })
       .then((collection) => { if (!cancelled) setCityGeojson(collection) })
-      .catch(() => undefined)
+      .catch(() => { if (!cancelled) setBoundaryError('city') })
       .finally(() => { if (!cancelled) setCityGeojsonLoading(false) })
     return () => { cancelled = true }
-  }, [renderLevel, cityGeojson])
+  }, [renderLevel, cityGeojson, boundaryRetry])
 
   const activeChoroplethGeojson = renderLevel === 'province'
     ? provinceGeojson
@@ -852,6 +873,7 @@ export default function SriLankaMap({
   const clearTooltip = () => {
     centroidHoverRef.current = null
     setHoverTooltip(null)
+    setMapHover(null)
   }
 
   /** Province / district / city labels for a feature at the active level. */
@@ -896,20 +918,10 @@ export default function SriLankaMap({
       mouseover: (event: LeafletMouseEvent) => {
         const target = event.target as L.Path
 
-        if (lastHoveredRef.current && lastHoveredRef.current !== target && geoJsonRef.current) {
-          try {
-            geoJsonRef.current.resetStyle(lastHoveredRef.current as L.Path)
-          } catch {
-            // safe to ignore if layer was removed
-          }
-        }
         lastHoveredRef.current = target
-
-        // Hover changes the outline only, never the fill (R9.5).
-        target.setStyle({ weight: 2.5, color: hoverInkRef.current })
-        target.bringToFront()
         // Share the hover so rankings, table and plot echo it (D66).
         const hoverName = renderLevel === 'province' || isProvinceData ? labels.province : labels.district
+        setMapHover({ feature, region: hoverName })
         if (hoverName) hoverEnter(hoverName, 'map')
 
         if (showTooltipsRef.current && !centroidHoverRef.current) {
@@ -942,10 +954,8 @@ export default function SriLankaMap({
       },
       mouseout: (event: LeafletMouseEvent) => {
         const target = event.target as L.Path
-        if (geoJsonRef.current) {
-          geoJsonRef.current.resetStyle(target)
-        }
         const hoverName = renderLevel === 'province' || isProvinceData ? labels.province : labels.district
+        setMapHover((current) => (current?.feature === feature ? null : current))
         if (hoverName) hoverLeave(hoverName, 'map')
         if (lastHoveredRef.current === target) {
           lastHoveredRef.current = null
@@ -974,33 +984,54 @@ export default function SriLankaMap({
     applyGeoJsonStyle(layer, styleFn)
   }, [polygonStyle, data, selectedDistrict, selectedProvince, comparisonRegions])
 
-  // Echo a region hovered in another view (rankings, table, plot): outline only,
-  // never a fill change (D64, R9.5). Provincial data outlines the province's districts.
+  // The lifted regions: the one under the cursor, or a region hovered in another view
+  // (rankings, table, plot; D64). Provincial data lifts every district of the province.
   const hoveredElsewhere = useHoveredElsewhere('map')
-  const echoedRef = useRef<L.Path[]>([])
-  useEffect(() => {
-    const layer = geoJsonRef.current
-    if (!layer) return
-    for (const path of echoedRef.current) {
-      try {
-        layer.resetStyle(path)
-      } catch {
-        // the layer was replaced
+  const liftFeatures = useMemo<RegionFeature[]>(() => {
+    const features = (activeChoroplethGeojson?.features ?? []) as RegionFeature[]
+    const provinceOf = (f: RegionFeature) => (f.properties?.name ? DISTRICT_TO_PROVINCE[f.properties.name] : undefined)
+    if (mapHover) {
+      if (isProvinceData && renderLevel !== 'province' && mapHover.region) {
+        const region = mapHover.region.toLowerCase()
+        return features.filter((f) => provinceOf(f)?.toLowerCase() === region)
       }
+      return [mapHover.feature]
     }
-    echoedRef.current = []
-    if (!hoveredElsewhere) return
-    layer.eachLayer((l) => {
-      const props = ((l as L.Path & { feature?: RegionFeature }).feature?.properties ?? {}) as RegionProperties
-      const keys = [props.name, props.district, isProvinceData && props.name ? DISTRICT_TO_PROVINCE[props.name] : undefined]
-      if (keys.some((k) => k && k.toLowerCase() === hoveredElsewhere)) {
-        const path = l as L.Path
-        path.setStyle({ weight: 2.5, color: hoverInkRef.current })
-        path.bringToFront()
-        echoedRef.current.push(path)
-      }
+    if (!hoveredElsewhere) return []
+    return features.filter((f) => {
+      const props = f.properties ?? {}
+      const keys = [props.name, props.district, isProvinceData ? provinceOf(f) : undefined]
+      return keys.some((k) => k && k.toLowerCase() === hoveredElsewhere)
     })
-  }, [hoveredElsewhere, polygonStyle, isProvinceData])
+  }, [mapHover, hoveredElsewhere, activeChoroplethGeojson, isProvinceData, renderLevel])
+
+  const selectedNames = useMemo(
+    () => new Set((selectedOutline?.geojson.features ?? []).map((f) => (f.properties?.name ?? '').toLowerCase())),
+    [selectedOutline],
+  )
+  const liftsSelection = liftFeatures.some((f) => selectedNames.has((f.properties?.name ?? '').toLowerCase()))
+  const liftRenderer = useMemo(() => L.svg({ pane: LIFT_PANE }), [])
+  // Leaflet reads `renderer` and `className` when it creates each path, so they go in as layer options.
+  const liftLayerOptions = { renderer: liftRenderer, className: liftStyles.lift } as object
+  const liftLineOptions = { renderer: liftRenderer, className: `${liftStyles.lift} ${liftStyles.liftLine}` } as object
+  const liftStyle = (feature: RegionFeature): PathOptions => {
+    const base = polygonStyle(feature)
+    const name = (feature.properties?.name ?? '').toLowerCase()
+    const selected = selectedNames.has(name)
+    const compared = !selected && comparisonRegions.some((r) => r.toLowerCase() === name)
+    // The exact class colour, opaque: the lifted tile shows the published stop, never a mix (D24).
+    const fill = typeof base.fillColor === 'string' && base.fillColor !== 'transparent' && (base.fillOpacity ?? 0) > 0 ? base.fillColor : null
+    return {
+      fill: fill !== null,
+      fillColor: fill ?? undefined,
+      fillOpacity: 1,
+      color: selected ? MAP_SELECTION.companion : hoverInk,
+      weight: selected ? MAP_SELECTION.companionWeight : 2.5,
+      opacity: 1,
+      dashArray: compared ? '5 4' : undefined,
+      lineJoin: 'round',
+    }
+  }
 
   useEffect(() => {
     if (!mapInstance) return
@@ -1062,12 +1093,33 @@ export default function SriLankaMap({
           />
         )}
 
-        {selectedOutline && (
+        {selectedOutline && !liftsSelection && (
           <>
             <GeoJSON key={`sel-under-${selectedOutline.key}-${geoJsonKey}`} data={selectedOutline.geojson} interactive={false} style={() => ({ color: MAP_SELECTION.companion, weight: MAP_SELECTION.companionWeight, fill: false, opacity: 1 })} />
             <GeoJSON key={`sel-over-${selectedOutline.key}-${geoJsonKey}`} data={selectedOutline.geojson} interactive={false} style={() => ({ color: MAP_SELECTION.outline, weight: MAP_SELECTION.outlineWeight, fill: false, opacity: 1 })} />
           </>
         )}
+
+        <Pane name={LIFT_PANE} style={{ zIndex: 420, pointerEvents: 'none' }}>
+          {liftFeatures.map((feature, i) => {
+            const name = feature.properties?.name ?? String(i)
+            const selected = selectedNames.has(name.toLowerCase())
+            const key = `lift-${geoJsonKey}-${name}-${feature.properties?.district ?? ''}`
+            return (
+              <Fragment key={key}>
+                <GeoJSON data={feature} interactive={false} style={() => liftStyle(feature)} {...liftLayerOptions} />
+                {selected && (
+                  <GeoJSON
+                    data={feature}
+                    interactive={false}
+                    style={() => ({ color: MAP_SELECTION.outline, weight: MAP_SELECTION.outlineWeight, fill: false, opacity: 1, lineJoin: 'round' })}
+                    {...liftLineOptions}
+                  />
+                )}
+              </Fragment>
+            )
+          })}
+        </Pane>
 
         <MapEdgeReset
           geoJsonRef={geoJsonRef}
@@ -1150,6 +1202,25 @@ export default function SriLankaMap({
           <span className="rounded border border-rule bg-surface px-3 py-2 text-s font-semibold text-ink-2 shadow-float">
             Loading city boundaries…
           </span>
+        </div>
+      )}
+
+      {boundaryError === renderLevel && !activeChoroplethGeojson && (
+        <div className="pointer-events-none absolute inset-0 z-[var(--layer-map-overlay)] flex items-center justify-center p-4">
+          <div role="alert" className="pointer-events-auto max-w-xs rounded border border-rule bg-surface px-4 py-3 text-s text-ink-2 shadow-float">
+            <p className="font-semibold text-ink">Couldn&apos;t load the {renderLevel} boundaries, so the map has nothing to shade.</p>
+            <p className="mt-1">The rankings, table and plots still work.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setBoundaryError(null)
+                setBoundaryRetry((n) => n + 1)
+              }}
+              className="mt-2 min-h-[32px] rounded border border-rule-strong bg-surface px-3 font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule"
+            >
+              Try again
+            </button>
+          </div>
         </div>
       )}
 

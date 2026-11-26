@@ -8,7 +8,8 @@ import { useShallow } from 'zustand/react/shallow'
 import type { FeatureCollection, Point } from 'geojson'
 import type { MeasureSpec } from '@/types'
 import { useAppStore } from '@/store'
-import { PLANT_CATEGORIES, plantCategory, REFERENCE_LAYER_STYLE } from '@/lib/mapLayerPalette'
+import { PLANT_CATEGORIES, plantCategory, REFERENCE_DETAILS, REFERENCE_LAYER_STYLE, type ReferenceDetail } from '@/lib/mapLayerPalette'
+import { onRadioGroupKeyDown } from '@/lib/radioGroupKeys'
 import { formatCount, formatValue } from '@/lib/formatDataValue'
 import CebLivePanel from '@/components/map/CebLivePanel'
 
@@ -47,6 +48,32 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-3.5 w-3.5 accent-[var(--ink)]" />
       {label}
     </label>
+  )
+}
+
+/** How much of a line layer to draw; the three labels name what each step adds. */
+function DetailChoice({ label, labels, value, onChange }: {
+  label: string
+  labels: Record<ReferenceDetail, string>
+  value: ReferenceDetail
+  onChange: (detail: ReferenceDetail) => void
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} onKeyDown={onRadioGroupKeyDown} className="grid grid-cols-3 gap-0.5 rounded border border-rule-strong bg-surface p-0.5">
+      {REFERENCE_DETAILS.map((d) => (
+        <button
+          key={d}
+          type="button"
+          role="radio"
+          aria-checked={value === d}
+          tabIndex={value === d ? 0 : -1}
+          onClick={() => onChange(d)}
+          className={`min-h-[28px] rounded border px-1 text-s font-semibold leading-tight ${value === d ? 'option-on' : 'border-transparent text-ink-2 hover:bg-fill hover:text-ink active:bg-rule'}`}
+        >
+          {labels[d]}
+        </button>
+      ))}
+    </div>
   )
 }
 
@@ -94,6 +121,10 @@ export default function MapLayersPanel({ isDark }: { isDark: boolean }) {
     plantCategories: st.plantCategories,
     showRiverLabels: st.showRiverLabels,
     showBasinLabels: st.showBasinLabels,
+    riverDetail: st.riverDetail,
+    basinDetail: st.basinDetail,
+    gridDetail: st.gridDetail,
+    setReferenceDetail: st.setReferenceDetail,
     setShowRivers: st.setShowRivers,
     setShowBasins: st.setShowBasins,
     setShowPlants: st.setShowPlants,
@@ -136,6 +167,12 @@ export default function MapLayersPanel({ isDark }: { isDark: boolean }) {
         checked={s.showRivers}
         onChange={s.setShowRivers}
       >
+        <DetailChoice
+          label="Rivers drawn"
+          labels={{ main: 'Main rivers', more: '+ Tributaries', all: '+ Streams' }}
+          value={s.riverDetail}
+          onChange={(d) => s.setReferenceDetail('river', d)}
+        />
         <Check label="Names on major rivers" checked={s.showRiverLabels} onChange={s.setShowRiverLabels} />
       </LayerSwitch>
       <LayerSwitch
@@ -145,6 +182,12 @@ export default function MapLayersPanel({ isDark }: { isDark: boolean }) {
         checked={s.showBasins}
         onChange={s.setShowBasins}
       >
+        <DetailChoice
+          label="Basin borders drawn"
+          labels={{ main: 'Largest 12', more: 'Largest 30', all: 'All' }}
+          value={s.basinDetail}
+          onChange={(d) => s.setReferenceDetail('basin', d)}
+        />
         <Check label="Basin names" checked={s.showBasinLabels} onChange={s.setShowBasinLabels} />
       </LayerSwitch>
 
@@ -166,7 +209,7 @@ export default function MapLayersPanel({ isDark }: { isDark: boolean }) {
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggleCategory(c.id)}
-                className={`flex min-h-[30px] items-center gap-1.5 rounded border px-1.5 text-left text-s ${on ? 'border-rule-strong bg-surface text-ink' : 'border-dashed border-rule text-ink-3'}`}
+                className={`flex min-h-[30px] items-center gap-1.5 rounded border px-1.5 text-left text-s ${on ? 'border-rule-strong bg-surface text-ink hover:border-ink active:bg-fill' : 'border-dashed border-rule text-ink-3 hover:border-rule-strong hover:text-ink-2 active:bg-fill'}`}
               >
                 <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-ink" style={{ background: on ? c.color : 'transparent' }} />
                 <span className="min-w-0 flex-1 truncate font-semibold">{c.label}</span>
@@ -186,7 +229,14 @@ export default function MapLayersPanel({ isDark }: { isDark: boolean }) {
         hint="Thicker lines carry higher voltage (220 kV, 132 kV)"
         checked={s.showGrid}
         onChange={s.setShowGrid}
-      />
+      >
+        <DetailChoice
+          label="Grid lines drawn"
+          labels={{ main: '220 kV', more: '132 kV +', all: 'All lines' }}
+          value={s.gridDetail}
+          onChange={(d) => s.setReferenceDetail('grid', d)}
+        />
+      </LayerSwitch>
       <LayerSwitch
         swatch={<span className="flex h-2.5 w-4 overflow-hidden rounded border border-rule-strong"><span className="w-1/2 bg-ink-3" /><span className="w-1/2 bg-ink-2" /></span>}
         label="Generation mix"

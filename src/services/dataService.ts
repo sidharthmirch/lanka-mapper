@@ -981,7 +981,8 @@ async function fetchLdfCatalog(options: FetchOptions = {}): Promise<DatasetManif
 function formatNuuuwanDatasetName(group: NuuuwanGroup): string {
   const cat = normalizePresentationText(stripGluedFootnotes(group.category).replace(/\s+/g, ' ').trim())
   const baseLabel = normalizePresentationText(toTitleCase(stripGluedFootnotes(group.displayLabel ?? group.baseLabel)))
-  const measurePart = group.measureLabel ? ` — ${group.measureLabel}` : ''
+  // "Exports, % (Trade)": a comma, not a dash, joins the measure to the name.
+  const measurePart = group.measureLabel ? `, ${group.measureLabel}` : ''
 
   if (!cat || cat === 'Uncategorized') {
     return group.level === 'national'

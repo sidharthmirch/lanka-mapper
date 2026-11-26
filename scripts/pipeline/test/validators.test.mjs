@@ -78,13 +78,14 @@ describe('validation gate', () => {
     ]
     for (const [file, validate] of checks) {
       const doc = readJson(file)
-      if (doc) assert.deepEqual(validate(doc), [], file)
+      assert.ok(doc, `${file} is committed`)
+      assert.deepEqual(validate(doc), [], file)
     }
   })
 
   it('rejects population tables with missing districts, broken totals, jumps or an older edition', () => {
     const good = readJson(path.join(SNAPSHOT_DIR, POPULATION_SNAPSHOT_FILE))
-    if (!good) return
+    assert.ok(good, 'population snapshot is committed')
     const { Colombo, ...withoutColombo } = good.districts
     const cases = [
       [{ ...good, districts: withoutColombo }, {}, /districts missing: Colombo/],

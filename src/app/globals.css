@@ -72,6 +72,29 @@
   }
 }
 
+/* Every control shows it can be used. Tailwind's preflight covers `button` and
+   `[role=button]`; this adds the rest, and disabled controls say they are off. */
+@layer base {
+  select,
+  summary,
+  label[for],
+  label:has(input[type='checkbox'], input[type='radio']),
+  input[type='checkbox'],
+  input[type='radio'],
+  [role='tab'],
+  [role='radio'],
+  [role='switch'],
+  [role='checkbox'],
+  [role='option'] {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+}
+
 /* Tailwind cannot reliably emit arbitrary z-index values backed by CSS vars in
    every build mode, so map overlay stacking is set by role. */
 [data-map-overlay-role='recenter'] { z-index: var(--layer-map-control) !important; }
@@ -411,6 +434,25 @@ button,
 
 .rail :focus-visible {
   outline-color: var(--rail-ink);
+}
+
+/* MUI's ButtonBase sets `outline: 0` in a sheet that loads after this one, at
+   the same specificity, so IconButtons, switches and disclosures lost the ring
+   above. The extra class puts the shared ring back. */
+.MuiButtonBase-root.Mui-focusVisible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.rail .MuiButtonBase-root.Mui-focusVisible {
+  outline-color: var(--rail-ink);
+}
+
+/* Switch roots clip their overflow and menu rows sit flush in a scroller, so
+   their ring is drawn inside the edge. */
+.MuiSwitch-switchBase.Mui-focusVisible,
+.MuiMenuItem-root.Mui-focusVisible {
+  outline-offset: -2px;
 }
 
 ::-webkit-scrollbar {

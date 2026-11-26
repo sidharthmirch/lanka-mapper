@@ -81,11 +81,14 @@ describe('buildPopulationSeries', () => {
   })
 
   it('districts add up to their province, provinces to the national total where both are interpolated', () => {
+    let nationalChecks = 0
     for (let y = 1990; y <= 2010; y += 1) {
       expect(Math.abs(out.district.a[y].value + out.district.b[y].value - out.province.P[y].value)).toBeLessThanOrEqual(1)
       if (out.province.P[y].basis === 'share-interpolated' && out.province.Q[y].basis === 'share-interpolated') {
         expect(Math.abs(out.province.P[y].value + out.province.Q[y].value - out.national[y].value)).toBeLessThanOrEqual(1)
+        nationalChecks += 1
       }
     }
+    expect(nationalChecks).toBeGreaterThan(0)
   })
 })

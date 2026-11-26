@@ -66,7 +66,6 @@ export default function DatasetSearch({ datasetManifest, onSelectDataset, classN
 
   return (
     <Autocomplete
-      aria-label="Global dataset discovery"
       className={className}
       size="small"
       options={searchOptions}

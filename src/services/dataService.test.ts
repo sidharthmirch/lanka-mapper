@@ -62,9 +62,7 @@ describe('region names join the choropleth geojson', () => {
   })
 })
 
-// ---------------------------------------------------------------------------
 // Parsing behaviour through the public API, against an in-memory upstream.
-// ---------------------------------------------------------------------------
 
 const months = (year: number, values: number[]) =>
   Object.fromEntries(values.map((v, i) => [`${year}-${String(i + 1).padStart(2, '0')}`, v]))

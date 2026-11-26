@@ -7,6 +7,8 @@ import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
+import { YEAR_PLATE, YearPlateButton, YearSlider } from '@/components/ui/YearControls'
+import { onRadioGroupKeyDown } from '@/lib/radioGroupKeys'
 import type { AppTab, DatasetManifestEntry, MeasureSpec, TabularData } from '@/types'
 import { changeColor, changeScaleMax, changeToneOf } from '@/lib/changeTone'
 import type { RegionModel, RegionRow } from '@/lib/regionModel'
@@ -20,6 +22,7 @@ import {
   formatShare,
   formatValue,
   measureUnitLabel,
+  MISSING_VALUE,
 } from '@/lib/formatDataValue'
 
 interface DataTableProps {
@@ -29,6 +32,8 @@ interface DataTableProps {
   dataset: DatasetManifestEntry | null
   year: number
   years: number[]
+  /** Every year's values, so decimals and column widths hold still while the year steps. */
+  valueSeries?: Record<string, Record<number, number>>
   selectedRegion: string | null
   comparisonRegions: string[]
   onSelectRegion: (name: string) => void
@@ -50,6 +55,8 @@ interface DataTableProps {
     label: string
     /** "Population: 2012 census". */
     denominator: string | null
+    /** The rate in every year, for the same reason as `valueSeries`. */
+    series?: Record<string, Record<number, number>>
   } | null
 }
 
@@ -80,39 +87,49 @@ function numericCell(cell: unknown): number | null {
   return Number(t)
 }
 
-function YearStepper({ year, years, disabled, onChange }: { year: number; years: number[]; disabled: boolean; onChange: (y: number) => void }) {
+/** All values of a region × year series, or the fallback when there is no series. */
+function pooledValues(series: Record<string, Record<number, number>> | undefined, fallback: number[]): number[] {
+  const values = Object.values(series ?? {}).flatMap((byYear) => Object.values(byYear)).filter(Number.isFinite)
+  return values.length > 0 ? values : fallback
+}
+
+/** Every change between a region's consecutive observations. */
+function pooledChanges(series: Record<string, Record<number, number>> | undefined, fallback: number[]): number[] {
+  const changes: number[] = []
+  for (const byYear of Object.values(series ?? {})) {
+    const ordered = Object.entries(byYear).map(([y, v]) => [Number(y), v] as const).filter(([, v]) => Number.isFinite(v)).sort((a, b) => a[0] - b[0])
+    for (let i = 1; i < ordered.length; i++) changes.push(ordered[i][1] - ordered[i - 1][1])
+  }
+  return changes.length > 0 ? changes : fallback
+}
+
+const STEP_BUTTON = 'flex h-8 w-8 items-center justify-center rounded border border-rule-strong bg-surface text-ink-2 hover:border-ink hover:bg-fill hover:text-ink active:bg-rule disabled:cursor-not-allowed disabled:text-ink-3 disabled:opacity-50 disabled:hover:border-rule-strong disabled:hover:bg-surface'
+
+/** Year steps, a jump list on the year plate, and (for three or more years) the same scrubber as the map. */
+function YearBar({ year, years, disabled, compact, onChange }: { year: number; years: number[]; disabled: boolean; compact: boolean; onChange: (y: number) => void }) {
   const index = years.indexOf(year)
-  if (years.length <= 1) return <span className="plate plate-current">{year}</span>
+  if (years.length <= 1) {
+    return (
+      <div className="mb-2 flex items-center gap-2">
+        <span className={`${YEAR_PLATE} text-title`}>{year}</span>
+        <span className="text-s text-ink-2">Only year published</span>
+      </div>
+    )
+  }
   return (
-    <div role="group" aria-label="Table year" className="flex items-center overflow-hidden rounded border border-rule-strong bg-surface">
-      <button
-        type="button"
-        aria-label="Previous year"
-        disabled={disabled || index <= 0}
-        onClick={() => onChange(years[index - 1])}
-        className="flex h-8 w-8 items-center justify-center text-ink-2 hover:bg-fill hover:text-ink active:bg-rule disabled:cursor-not-allowed disabled:text-ink-3 disabled:opacity-50 disabled:hover:bg-transparent"
-      >
-        <ChevronLeftIcon sx={{ fontSize: 18 }} />
-      </button>
-      <label className="sr-only" htmlFor="table-year">Year</label>
-      <select
-        id="table-year"
-        value={year}
-        disabled={disabled}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="num h-8 border-x border-rule-strong bg-surface px-1.5 text-m font-semibold text-ink hover:bg-fill disabled:text-ink-3"
-      >
-        {years.map((y) => <option key={y} value={y}>{y}</option>)}
-      </select>
-      <button
-        type="button"
-        aria-label="Next year"
-        disabled={disabled || index === -1 || index >= years.length - 1}
-        onClick={() => onChange(years[index + 1])}
-        className="flex h-8 w-8 items-center justify-center text-ink-2 hover:bg-fill hover:text-ink active:bg-rule disabled:cursor-not-allowed disabled:text-ink-3 disabled:opacity-50 disabled:hover:bg-transparent"
-      >
-        <ChevronRightIcon sx={{ fontSize: 18 }} />
-      </button>
+    <div data-testid="table-year-bar" className="mb-2 flex items-center gap-3">
+      <div role="group" aria-label="Table year" className="flex shrink-0 items-center gap-1">
+        <button type="button" aria-label="Previous year" disabled={disabled || index <= 0} onClick={() => onChange(years[index - 1])} className={STEP_BUTTON}>
+          <ChevronLeftIcon sx={{ fontSize: 18 }} />
+        </button>
+        <YearPlateButton data-testid="table-year" label={String(year)} years={years} value={year} disabled={disabled} onChange={onChange} className="text-title" />
+        <button type="button" aria-label="Next year" disabled={disabled || index === -1 || index >= years.length - 1} onClick={() => onChange(years[index + 1])} className={STEP_BUTTON}>
+          <ChevronRightIcon sx={{ fontSize: 18 }} />
+        </button>
+      </div>
+      {years.length >= 3 && (
+        <YearSlider years={years} value={year} compact={compact} disabled={disabled} ariaLabel="Table year scrubber" onChange={onChange} className="min-w-0 flex-1 px-2" />
+      )}
     </div>
   )
 }
@@ -131,6 +148,7 @@ export default function DataTable({
   dataset,
   year,
   years,
+  valueSeries,
   selectedRegion,
   comparisonRegions,
   onSelectRegion,
@@ -155,12 +173,16 @@ export default function DataTable({
   const unit = measureUnitLabel(measure, 'table')
   const noun = model?.level === 'province' ? 'province' : 'district'
   const compared = useMemo(() => new Set(comparisonRegions.map((r) => r.toLowerCase())), [comparisonRegions])
-  const hasChange = Boolean(model?.rows.some((r) => r.previous))
+  // A time series keeps its change column in every year (dashes in the first), so no column appears or vanishes on a step.
+  const hasChange = years.length > 1 || Boolean(model?.rows.some((r) => r.previous))
   const prevYears = new Set(model?.rows.map((r) => r.previous?.year).filter((y): y is number => y !== undefined))
   const changeHeader = prevYears.size === 1 ? `Change since ${Array.from(prevYears)[0]}` : 'Change since previous'
+  // Decimals come from every year, not just this one, so a step never adds or drops a digit.
+  const valueDomain = useMemo(() => pooledValues(valueSeries, model?.domain ?? []), [valueSeries, model])
+  const rateDomain = useMemo(() => pooledValues(rate?.series, rate?.model.domain ?? []), [rate])
   const changeDomain = useMemo(
-    () => (model?.rows ?? []).flatMap((r) => (r.previous ? [r.value - r.previous.value] : [])),
-    [model],
+    () => pooledChanges(valueSeries, (model?.rows ?? []).flatMap((r) => (r.previous ? [r.value - r.previous.value] : []))),
+    [valueSeries, model],
   )
   const toneMax = useMemo(
     () => changeScaleMax((model?.rows ?? []).map((r) => toneOf(r, measure)).filter((v): v is number => v !== null && Number.isFinite(v))),
@@ -283,14 +305,14 @@ export default function DataTable({
     const domain = rawColumnDomains[columnIndex]
     if (domain) {
       const n = numericCell(cell)
-      if (n === null) return <span className="text-ink-3" aria-label="no value">—</span>
+      if (n === null) return <span className="text-ink-3" aria-label="no value">{MISSING_VALUE}</span>
       // Published rows stay as published; a reviewed finding is marked, never hidden.
       const label = row.find((c) => typeof c === 'string')
       const quality = typeof label === 'string' && tableData ? qualityAt?.(label, tableData.columns[columnIndex]) ?? null : null
       const text = formatValue(n, RAW_MEASURE, 'table', { domain })
       return quality ? <span className="inline-flex items-center gap-1"><SuspectMark text={quality.text} size={12} />{text}</span> : text
     }
-    return cell === null || cell === undefined || cell === '' ? <span className="text-ink-3">—</span> : String(cell)
+    return cell === null || cell === undefined || cell === '' ? <span className="text-ink-3">{MISSING_VALUE}</span> : String(cell)
   }
 
   if (!tableData && !model) {
@@ -305,6 +327,10 @@ export default function DataTable({
   }
 
   const total = model?.total ?? null
+  // The fixed columns' widths (rem), matching the <colgroup>; the name column takes the rest, at least 9rem.
+  const fixedColumnsRem = isMobile
+    ? 2.75 + 8.5
+    : 3.5 + (showProvinceColumn ? 8.5 : 0) + 10 + (rate ? 10 : 0) + (total !== null ? 5.5 : 0) + (hasChange ? 13 : 0)
 
   return (
     <Box className="h-full p-2 sm:p-3">
@@ -330,9 +356,8 @@ export default function DataTable({
               </p>
             )}
           </div>
-          <YearStepper year={year} years={years} disabled={loading} onChange={onYearChange} />
           {model && (
-            <div role="radiogroup" aria-label="Table view" className="flex gap-0.5 rounded border border-rule-strong bg-surface p-0.5">
+            <div role="radiogroup" aria-label="Table view" onKeyDown={onRadioGroupKeyDown} className="flex gap-0.5 rounded border border-rule-strong bg-surface p-0.5">
               {([['regions', `By ${noun}`], ['source', 'Source rows']] as const).map(([value, label]) => (
                 <button
                   key={value}
@@ -368,6 +393,8 @@ export default function DataTable({
           />
         </header>
 
+        <YearBar year={year} years={years} disabled={loading} compact={isMobile} onChange={onYearChange} />
+
         {effectiveView === 'regions' && model ? (
           regionRows.length === 0 ? (
             <div className="flex min-h-0 flex-1 items-center justify-center rounded border border-rule text-m text-ink-2">
@@ -385,7 +412,17 @@ export default function DataTable({
                   format: (v) => formatValue(v, measure, 'inline', { domain: model.domain, withUnit: false }),
                 })}
               </p>
-              <table className="w-full border-collapse text-m" aria-label={`${dataset?.name ?? 'Values'} by ${noun}, ${year}`} aria-describedby={summaryId}>
+              {/* Fixed layout: widths come from the columns, not from this year's figures, so a step never shifts them. */}
+              <table className="w-full table-fixed border-collapse text-m" style={{ minWidth: `${fixedColumnsRem + 9}rem` }} aria-label={`${dataset?.name ?? 'Values'} by ${noun}, ${year}`} aria-describedby={summaryId}>
+                <colgroup>
+                  <col style={{ width: isMobile ? '2.75rem' : '3.5rem' }} />
+                  <col />
+                  {showProvinceColumn && <col style={{ width: '8.5rem' }} />}
+                  <col style={{ width: isMobile ? '8.5rem' : '10rem' }} />
+                  {rate && !isMobile && <col style={{ width: '10rem' }} />}
+                  {total !== null && !isMobile && <col style={{ width: '5.5rem' }} />}
+                  {hasChange && !isMobile && <col style={{ width: '13rem' }} />}
+                </colgroup>
                 <thead className="table-head sticky top-0 z-10">
                   <tr>
                     {sortHeader('rank', '#', 'right', '#1 is the highest value')}
@@ -429,14 +466,14 @@ export default function DataTable({
                           }`}
                           style={{ height: DESKTOP_ROW_HEIGHT }}
                         >
-                          <td className="w-10 px-2 text-right sm:px-3">
+                          <td className="px-2 text-right sm:px-3">
                             {(() => {
                               const rank = rate ? rateRow?.rank ?? null : row.rank
                               if (rank === null) return <span className="text-ink-3" aria-label="not ranked">–</span>
                               return isSelected ? <span className="plate plate-current">{rank}</span> : <span className="num text-ink-2">{rank}</span>
                             })()}
                           </td>
-                          <td className={`px-2 sm:px-3 ${grouped ? 'pl-5 sm:pl-6' : ''}`}>
+                          <td className={`truncate px-2 sm:px-3 ${grouped ? 'pl-5 sm:pl-6' : ''}`}>
                             <button
                               type="button"
                               onClick={activate}
@@ -449,19 +486,19 @@ export default function DataTable({
                             {isCompared && <span className="ml-2 rounded border border-dashed border-ink-2 px-1 text-s text-ink-2">pinned</span>}
                           </td>
                           {showProvinceColumn && (
-                            <td className="px-2 text-s text-ink-3 sm:px-3">{grouped ? '' : row.province?.replace(/ Province$/, '') ?? '—'}</td>
+                            <td className="truncate px-2 text-s text-ink-3 sm:px-3">{grouped ? '' : row.province?.replace(/ Province$/, '') ?? MISSING_VALUE}</td>
                           )}
                           <td className={`num px-2 text-right text-ink sm:px-3 ${isSelected ? 'font-bold' : ''}`}>
                             {(() => {
                               const quality = qualityAt?.(row.name) ?? null
-                              const text = formatValue(row.value, measure, 'table', { domain: model.domain })
+                              const text = formatValue(row.value, measure, 'table', { domain: valueDomain })
                               return quality?.action === 'flag'
                                 ? <span data-testid="table-suspect" className="inline-flex items-center gap-1"><SuspectMark text={quality.text} size={12} />{text}</span>
                                 : text
                             })()}
                             {rate && isMobile && rateRow && (
                               <span className="block text-s font-normal text-ink-2">
-                                {formatValue(rateRow.value, rate.measure, 'table', { domain: rate.model.domain })}
+                                {formatValue(rateRow.value, rate.measure, 'table', { domain: rateDomain })}
                                 <span className="sr-only"> {rate.label}</span>
                               </span>
                             )}
@@ -469,12 +506,12 @@ export default function DataTable({
                           {rate && !isMobile && (
                             <td className="num px-2 text-right text-ink sm:px-3">
                               {rateRow
-                                ? formatValue(rateRow.value, rate.measure, 'table', { domain: rate.model.domain })
+                                ? formatValue(rateRow.value, rate.measure, 'table', { domain: rateDomain })
                                 : <span className="text-s text-ink-3">No denominator</span>}
                             </td>
                           )}
                           {total !== null && !isMobile && (
-                            <td className="num w-16 px-2 text-right text-ink-2 sm:w-20 sm:px-3">{formatShare(row.share)}</td>
+                            <td className="num px-2 text-right text-ink-2 sm:px-3">{formatShare(row.share)}</td>
                           )}
                           {hasChange && !isMobile && (
                             <td data-testid="table-change" className="num px-3 text-right font-semibold" style={{ color: toneColor }}>
@@ -487,7 +524,7 @@ export default function DataTable({
                                   {prevYears.size > 1 && <span className="ml-1 text-s font-normal text-ink-3">({row.previous.year})</span>}
                                 </>
                               ) : (
-                                <span className="font-normal text-ink-3" aria-label="no earlier observation">—</span>
+                                <span className="font-normal text-ink-3" aria-label="no earlier observation">{MISSING_VALUE}</span>
                               )}
                             </td>
                           )}
@@ -519,7 +556,7 @@ export default function DataTable({
                             </button>
                           </th>
                           <td className="num px-2 text-right font-semibold text-ink sm:px-3" title={total !== null ? 'Province subtotal' : 'Unweighted mean of its districts'}>
-                            {formatValue(group.value, measure, 'table', { domain: model.domain, derived: total === null })}
+                            {formatValue(group.value, measure, 'table', { domain: valueDomain, derived: total === null })}
                             <span className="ml-1 text-s font-normal text-ink-3">{total !== null ? 'total' : 'mean'}</span>
                           </td>
                           {rate && !isMobile && <td />}
@@ -538,7 +575,7 @@ export default function DataTable({
                       {total !== null ? `Total, ${model.count} ${noun}s` : `Mean of ${noun}s (unweighted)`}
                     </th>
                     <td className="num px-2 py-1.5 text-right font-semibold text-ink sm:px-3">
-                      {formatValue(total ?? model.mean, measure, 'table', { domain: model.domain, derived: total === null })}
+                      {formatValue(total ?? model.mean, measure, 'table', { domain: valueDomain, derived: total === null })}
                     </td>
                     {rate && !isMobile && <td />}
                     {total !== null && !isMobile && <td className="num px-3 py-1.5 text-right text-ink-2">{formatShare(1)}</td>}

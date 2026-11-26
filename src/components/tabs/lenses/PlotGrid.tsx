@@ -9,6 +9,7 @@ import { getGradientScheme } from '@/lib/uiThemePresets'
 import { seriesYearMatrix, type MatrixOrder } from '@/lib/plotLens'
 import { useAppStore } from '@/store'
 import { hoverEnter, hoverLeave } from '@/store/hover'
+import { onRadioGroupKeyDown } from '@/lib/radioGroupKeys'
 import { clip, LensCaption, NoDataPattern, omittedText, useElementSize, type LensViewProps } from './lensShared'
 
 const MAX_ROWS = 40
@@ -60,7 +61,7 @@ export default function PlotGrid(props: LensViewProps) {
             ? <><span className="font-semibold text-ink">{readout.name}, {readout.year}:</span> <span className="num">{readout.value === null ? 'no value' : formatValue(readout.value, measure, 'tooltip', { domain: matrix.values })}</span></>
             : <span className="unit">{measureUnitLabel(measure, 'axis') || 'value'} · point at a cell to read it</span>}
         </span>
-        <div role="radiogroup" aria-label="Row order" className="flex gap-1">
+        <div role="radiogroup" aria-label="Row order" onKeyDown={onRadioGroupKeyDown} className="flex gap-1">
           {([profile.seriesKind === 'months' ? 'calendar' : 'value', 'name'] as const).map((o) => (
             <button
               type="button"
@@ -69,7 +70,7 @@ export default function PlotGrid(props: LensViewProps) {
               aria-checked={order === o}
               onClick={() => setOrder(o)}
               data-touch-target
-              className={`min-h-[28px] rounded border px-2 text-s focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${order === o ? 'border-plate-edge bg-plate font-bold text-plate-ink' : 'border-transparent bg-fill font-semibold text-ink-2 hover:bg-rule hover:text-ink'}`}
+              className={`min-h-[28px] rounded border px-2 text-s focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${order === o ? 'option-on' : 'border-transparent bg-fill font-semibold text-ink-2 hover:bg-rule hover:text-ink active:bg-rule-strong'}`}
             >
               {o === 'value' ? 'By value' : o === 'calendar' ? 'By month' : 'By name'}
             </button>

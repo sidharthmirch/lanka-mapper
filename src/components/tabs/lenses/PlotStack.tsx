@@ -5,7 +5,7 @@ import { formatShare, formatValue, measureUnitLabel, niceTicks } from '@/lib/for
 import { seriesPalette } from '@/lib/seriesPalette'
 import { dodgeLabels, LINE_CAP, OTHER_BAND, stackLayout } from '@/lib/plotLens'
 import { orderSeriesByMagnitude } from '@/lib/seriesOrder'
-import { clip, hoverHandlers, LensCaption, linear, mutedInk, useElementSize, type LensViewProps } from './lensShared'
+import { clip, hoverHandlers, LensCaption, linear, mutedInk, pressable, useElementSize, type LensViewProps } from './lensShared'
 
 /** Annual and evenly spaced: an area reads honestly; otherwise bars, so nothing is drawn between observations (D17). */
 function drawAsBars(years: readonly number[]): boolean {
@@ -122,7 +122,7 @@ export default function PlotStack(props: LensViewProps & { mode: 'absolute' | 's
               <rect key={`hit-${yr}`} x={xOf(yr) - (bars ? bandW : plotW / Math.max(1, stack.years.length - 1)) / 2} y={m.top} width={bars ? bandW : plotW / Math.max(1, stack.years.length - 1)} height={h - m.top - m.bottom} fill="transparent" onMouseEnter={() => setReadYear(yr)} onClick={() => onYearChange(yr)} style={{ cursor: 'pointer' }} pointerEvents={bars ? 'none' : 'all'} />
             ))}
             {stack.years.filter((yr, i) => i === 0 || i === stack.years.length - 1 || i % Math.max(1, bars ? Math.ceil(36 / bandW) : Math.ceil(stack.years.length / 6)) === 0).map((yr) => (
-              <text key={`x-${yr}`} x={xOf(yr)} y={h - m.bottom + 16} textAnchor="middle" fontSize={12} fontWeight={yr === currentYear ? 700 : 400} fill="var(--ink-2)" className="num" onClick={() => onYearChange(yr)} style={{ cursor: 'pointer' }}>{yr}</text>
+              <text key={`x-${yr}`} x={xOf(yr)} y={h - m.bottom + 16} textAnchor="middle" fontSize={12} fontWeight={yr === currentYear ? 700 : 400} fill="var(--ink-2)" className="num" {...pressable(`Show ${yr}`, () => onYearChange(yr))}>{yr}</text>
             ))}
             {!below && stack.bands.map((b, i) => {
               const name = bandName(b.key, b.members.length)

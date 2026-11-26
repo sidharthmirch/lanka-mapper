@@ -64,7 +64,7 @@ describe('the island is fitted into the free area between measured overlays', ()
   const tallLegend: OverlayRect = { left: 640, top: 12, right: 872, bottom: 330 }
   const overlap = (a: OverlayRect, b: OverlayRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
 
-  // [case, canvas, overlays, expected side the legend is avoided on]
+  // [case, canvas, overlays]
   it.each<[string, [number, number], OverlayRect[]]>([
     ['beside rankings, legend short', [884, 600], [rankings, shortLegend, timeline]],
     ['beside rankings, legend tall (the 1280×720 case)', [884, 600], [rankings, tallLegend, timeline]],

@@ -3,7 +3,7 @@
 import { useMemo } from 'react'
 import { formatValue, measureUnitLabel, niceTicks } from '@/lib/formatDataValue'
 import { dodgeLabels, stripColumns } from '@/lib/plotLens'
-import { clip, hoverHandlers, LensCaption, linear, mutedInk, useElementSize, type LensViewProps } from './lensShared'
+import { clip, hoverHandlers, LensCaption, linear, mutedInk, pressable, useElementSize, type LensViewProps } from './lensShared'
 
 /** Stable horizontal offset for a dot, so the same region sits in the same place every year. */
 function jitter(name: string): number {
@@ -64,8 +64,7 @@ export default function PlotStrip(props: LensViewProps) {
                 <rect
                   x={cx(i) - band / 2} y={m.top} width={band} height={h - m.top - m.bottom}
                   fill={c.year === currentYear ? 'var(--fill)' : 'transparent'}
-                  onClick={() => onYearChange(c.year)}
-                  style={{ cursor: 'pointer' }}
+                  {...pressable(`Show ${c.year}`, () => onYearChange(c.year))}
                 />
                 <text x={cx(i)} y={h - m.bottom + 16} textAnchor="middle" fontSize={12} fontWeight={c.year === currentYear ? 700 : 400} fill="var(--ink)" className="num">{c.year}</text>
                 <text x={cx(i)} y={h - m.bottom + 31} textAnchor="middle" fontSize={11} fill="var(--ink-3)" className="num">n {c.n}</text>
@@ -85,7 +84,14 @@ export default function PlotStrip(props: LensViewProps) {
                   const hue = colorOf.get(p.name)
                   const r = isSelected ? 5.5 : hue || isHovered ? 4.5 : 3.5
                   return (
-                    <g key={p.name} onClick={() => onSelectRegion(p.name)} {...hoverHandlers(p.name)} style={{ cursor: 'pointer' }}>
+                    // Every region sits in every column; only the last column takes Tab, so a region is one stop, not one per year.
+                    <g
+                      key={p.name}
+                      {...(i === lastCol
+                        ? pressable(`Select ${p.name}`, () => onSelectRegion(p.name))
+                        : { onClick: () => onSelectRegion(p.name), style: { cursor: 'pointer' } })}
+                      {...hoverHandlers(p.name)}
+                    >
                       <circle cx={dotX(i, p.name)} cy={y(p.value)} r={9} fill="transparent" />
                       <circle
                         cx={dotX(i, p.name)} cy={y(p.value)} r={r}

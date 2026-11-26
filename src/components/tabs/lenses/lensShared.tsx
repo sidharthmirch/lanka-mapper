@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { MeasureSpec } from '@/types'
 import type { PlotDataProfile, SeriesData } from '@/lib/plotLens'
 import { SERIES_MUTED } from '@/lib/seriesPalette'
@@ -42,6 +42,26 @@ export function hoverHandlers(name: string) {
     onFocus: () => hoverEnter(name, 'plot'),
     onBlur: () => hoverLeave(name, 'plot'),
   }
+}
+
+/**
+ * A chart mark that selects something (a year tick, a series): reachable with
+ * Tab and pressed with Enter or Space, named for what it does, so the plot is
+ * not mouse-only. Spread onto the SVG element that carries the click.
+ */
+export function pressable(label: string, onPress: () => void) {
+  return {
+    role: 'button',
+    tabIndex: 0,
+    'aria-label': label,
+    onClick: onPress,
+    onKeyDown: (e: KeyboardEvent<SVGElement>) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return
+      e.preventDefault()
+      onPress()
+    },
+    style: { cursor: 'pointer' },
+  } as const
 }
 
 /**

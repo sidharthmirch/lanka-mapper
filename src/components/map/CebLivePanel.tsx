@@ -73,7 +73,14 @@ export default function CebLivePanel({ docked = false }: { docked?: boolean }) {
       </div>
     )
   }
-  if (!data) return null
+  if (!data) {
+    return (
+      <div role="status" className={`${card} border-rule text-s text-ink-2`}>
+        {!docked && <h3 className="font-semi text-m font-bold text-ink">Generation mix</h3>}
+        <p>Loading the latest CEB reading…</p>
+      </div>
+    )
+  }
 
   const job = findPipelineJob(pipeline, 'ceb-generation')
   const freshness = job

@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { formatValue, niceTicks } from '@/lib/formatDataValue'
 import { lineSegments, needsObservationMarkers } from '@/lib/lineGaps'
 import { dodgeLabels, INDEXED_MEASURE, indexToBase } from '@/lib/plotLens'
-import { clip, hoverHandlers, LensCaption, linear, mutedInk, omittedText, useElementSize, type LensViewProps } from './lensShared'
+import { clip, hoverHandlers, LensCaption, linear, mutedInk, omittedText, pressable, useElementSize, type LensViewProps } from './lensShared'
 
 /**
  * Indexed: each picked series as 100 at a common base year, so growth compares
@@ -57,7 +57,7 @@ export default function PlotIndexed(props: LensViewProps) {
             <line x1={x(years[0])} x2={x(years[years.length - 1])} y1={y(100)} y2={y(100)} stroke="var(--ink-2)" strokeWidth={1.5} />
             {years.includes(currentYear) && <line x1={x(currentYear)} x2={x(currentYear)} y1={m.top} y2={h - m.bottom} stroke={muted} strokeDasharray="4 3" />}
             {xTicks.map((yr) => (
-              <text key={yr} x={x(yr)} y={h - m.bottom + 16} textAnchor="middle" fontSize={12} fill="var(--ink-2)" className="num" onClick={() => onYearChange(yr)} style={{ cursor: 'pointer' }}>{yr}</text>
+              <text key={yr} x={x(yr)} y={h - m.bottom + 16} textAnchor="middle" fontSize={12} fill="var(--ink-2)" className="num" {...pressable(`Show ${yr}`, () => onYearChange(yr))}>{yr}</text>
             ))}
             {names.map((n) => {
               const { segments, isolated } = lineSegments(years, indexed.values[n])
@@ -67,7 +67,7 @@ export default function PlotIndexed(props: LensViewProps) {
               const faded = Boolean(hoveredKey) && !isHovered && !isSelected
               const marks = markAll ? years.filter((yr) => Number.isFinite(indexed.values[n][yr])) : isolated
               return (
-                <g key={n} onClick={() => onSelectRegion(n)} {...hoverHandlers(n)} style={{ cursor: 'pointer' }} opacity={faded ? 0.5 : 1}>
+                <g key={n} {...pressable(`Select ${n}`, () => onSelectRegion(n))} {...hoverHandlers(n)} opacity={faded ? 0.5 : 1}>
                   {segments.map((seg) => (
                     <g key={seg[0]}>
                       <polyline points={seg.map((yr) => `${x(yr)},${y(indexed.values[n][yr])}`).join(' ')} fill="none" stroke="transparent" strokeWidth={12} />

@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react'
 import { formatValue, measureUnitLabel } from '@/lib/formatDataValue'
 import { lineSegments } from '@/lib/lineGaps'
 import { smallMultiplePanels, type PanelScale } from '@/lib/plotLens'
+import { onRadioGroupKeyDown } from '@/lib/radioGroupKeys'
 import { hoverHandlers, LensCaption, linear, mutedInk, omittedText, type LensViewProps } from './lensShared'
 
 const W = 160
@@ -34,7 +35,7 @@ export default function PlotPanels(props: LensViewProps) {
           {measureUnitLabel(measure, 'axis') || 'value'}
           {scale === 'shared' && shared ? ` · every panel ${fmt(zeroBased ? Math.min(0, shared[0]) : shared[0])}–${fmt(shared[1])}` : ' · each panel on its own scale: compare shapes, not sizes'}
         </span>
-        <div role="radiogroup" aria-label="Panel scale" className="flex gap-1">
+        <div role="radiogroup" aria-label="Panel scale" onKeyDown={onRadioGroupKeyDown} className="flex gap-1">
           {(['shared', 'independent'] as const).map((s) => (
             <button
               type="button"
@@ -43,7 +44,7 @@ export default function PlotPanels(props: LensViewProps) {
               aria-checked={scale === s}
               onClick={() => setScale(s)}
               data-touch-target
-              className={`min-h-[28px] rounded border px-2 text-s focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${scale === s ? 'border-plate-edge bg-plate font-bold text-plate-ink' : 'border-transparent bg-fill font-semibold text-ink-2 hover:bg-rule hover:text-ink'}`}
+              className={`min-h-[28px] rounded border px-2 text-s focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${scale === s ? 'option-on' : 'border-transparent bg-fill font-semibold text-ink-2 hover:bg-rule hover:text-ink active:bg-rule-strong'}`}
             >
               {s === 'shared' ? 'Shared scale' : 'Own scale'}
             </button>

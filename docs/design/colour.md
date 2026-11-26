@@ -59,6 +59,19 @@ colour-blind safe (D26, D28). Nothing is hand-mixed or interpolated.
   alone (D27).
 - **No data**: a hatched neutral from the theme tokens, never a palette colour (R7.1).
 
+### Plants on the shaded map
+
+Plant circles sit on the class colours, and two plant hues share a family with a
+class: biomass (#cc79a7) with RdPu (ΔE2000 8.4 for normal vision, 1.5 under
+protanopia) and wind (#009e73) with Greens (8.6; 1.4 under tritanopia). Measured
+on 2026-11-25 against every ColorBrewer sequential we could offer: only Purples
+clears all six plant colours, and it fails the ground and no-data margins below,
+so the schemes stay. Instead every plant has a two-part rim, a halo in the page
+colour and an ink keyline (`PLANT_RIM`); on any class one of the two stands
+clear of the fill by at least 20, and `mapLayerPalette.test.ts` checks it. A
+plant is told apart from the region by the rim and from other plants by hue
+(the plant pairs keep their own margins).
+
 ### Schemes kept and removed
 
 | Scheme | Status | Reason |

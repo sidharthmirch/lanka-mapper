@@ -24,7 +24,7 @@ import { canonicalProvinceName, provinceOfDistrict } from '@/lib/regionNames'
 import type { ValueMode } from '@/lib/displayedValues'
 import type { SourceView } from '@/lib/sourceInventory'
 import { NO_FILTERS, type DatasetFilters } from '@/lib/datasetFilters'
-import { PLANT_CATEGORIES } from '@/lib/mapLayerPalette'
+import { PLANT_CATEGORIES, type ReferenceDetail } from '@/lib/mapLayerPalette'
 
 interface LoadDatasetOptions {
   forceRefresh?: boolean
@@ -134,6 +134,10 @@ interface AppState {
   /** Names on major rivers and on basins. */
   showRiverLabels: boolean
   showBasinLabels: boolean
+  /** How much of each reference layer is drawn: the main features, more, or all (see mapLayerPalette). */
+  riverDetail: ReferenceDetail
+  basinDetail: ReferenceDetail
+  gridDetail: ReferenceDetail
   /** The map's floating layers panel. */
   layersPanelOpen: boolean
   /** Catalog filter shared by search, the picker, related datasets and the random pick. */
@@ -181,6 +185,7 @@ interface AppState {
   setPlantCategories: (ids: string[]) => void
   setShowRiverLabels: (show: boolean) => void
   setShowBasinLabels: (show: boolean) => void
+  setReferenceDetail: (layer: 'river' | 'basin' | 'grid', detail: ReferenceDetail) => void
   setLayersPanelOpen: (open: boolean) => void
   setDatasetFilters: (patch: Partial<DatasetFilters>) => void
   clearDatasetFilters: () => void
@@ -349,6 +354,9 @@ export const useAppStore = create<AppState>()(
         plantCategories: PLANT_CATEGORIES.map((c) => c.id),
         showRiverLabels: true,
         showBasinLabels: true,
+        riverDetail: 'all',
+        basinDetail: 'all',
+        gridDetail: 'all',
         layersPanelOpen: false,
         datasetFilters: NO_FILTERS,
         inspectorCompare: false,
@@ -704,6 +712,7 @@ export const useAppStore = create<AppState>()(
         setPlantCategories: (ids) => set({ plantCategories: ids }),
         setShowRiverLabels: (show) => set({ showRiverLabels: show }),
         setShowBasinLabels: (show) => set({ showBasinLabels: show }),
+        setReferenceDetail: (layer, detail) => set(layer === 'river' ? { riverDetail: detail } : layer === 'basin' ? { basinDetail: detail } : { gridDetail: detail }),
         setLayersPanelOpen: (open) => set({ layersPanelOpen: open }),
         setDatasetFilters: (patch) => set((state) => ({ datasetFilters: { ...state.datasetFilters, ...patch } })),
         clearDatasetFilters: () => set({ datasetFilters: NO_FILTERS }),
@@ -824,6 +833,9 @@ export const useAppStore = create<AppState>()(
           plantCategories: state.plantCategories,
           showRiverLabels: state.showRiverLabels,
           showBasinLabels: state.showBasinLabels,
+          riverDetail: state.riverDetail,
+          basinDetail: state.basinDetail,
+          gridDetail: state.gridDetail,
         }),
       },
     ),

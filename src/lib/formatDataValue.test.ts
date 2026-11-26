@@ -62,8 +62,8 @@ describe('formatValue precision contract', () => {
     [12.5, tonnes, 'table', {}, '12.50'],
     [0.0004, ratio, 'table', { domain: [0.0004, 0.12] }, '0.0004'],
     [-3.25, ratio, 'table', {}, `${MINUS}3.25`],
-    [Number.NaN, persons, 'tooltip', {}, '—'],
-    [null as unknown as number, pct, 'table', {}, '—'],
+    [Number.NaN, persons, 'tooltip', {}, '–'],
+    [null as unknown as number, pct, 'table', {}, '–'],
   ])('%s as %s in %s → %s', (value, measure, context, options, expected) => {
     expect(formatValue(value, measure, context, options)).toBe(expected)
   })

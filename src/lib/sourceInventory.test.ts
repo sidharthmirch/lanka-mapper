@@ -76,14 +76,13 @@ describe('not pulled, grouped by reason', () => {
 })
 
 describe('lookups in a source detail', () => {
-  it.each<[string, string | undefined, string[]]>([
-    ['a pulled dataset with a withheld value', 'poverty-by-district', ['q1']],
-    ['a dataset this source did not pull', 'other', ['q2']],
-    ['an unknown dataset', undefined, []],
-  ])('%s', (_label, datasetId, withheldIds) => {
-    const id = datasetId ?? 'nope'
-    expect(findPulledEntry(DETAIL, id)?.id).toBe(id === 'poverty-by-district' ? 'poverty-by-district' : undefined)
-    expect(withheldForDataset(DETAIL, id).map((w) => w.id)).toEqual(withheldIds)
+  it.each<[string, string, string | undefined, string[]]>([
+    ['a pulled dataset with a withheld value', 'poverty-by-district', 'poverty-by-district', ['q1']],
+    ['a dataset this source did not pull', 'other', undefined, ['q2']],
+    ['an unknown dataset', 'nope', undefined, []],
+  ])('%s', (_label, datasetId, pulledId, withheldIds) => {
+    expect(findPulledEntry(DETAIL, datasetId)?.id).toBe(pulledId)
+    expect(withheldForDataset(DETAIL, datasetId).map((w) => w.id)).toEqual(withheldIds)
   })
 })
 
