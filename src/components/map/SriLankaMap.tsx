@@ -509,7 +509,7 @@ export default function SriLankaMap({
     const quality = owner ? qualityAt?.(owner) ?? null : null
     if (!row || !Number.isFinite(row.value)) {
       const missing = owner && missingDenominator.has(owner.toLowerCase()) && option
-        ? (option.denominator === 'land-area' ? 'land-area' : 'population')
+        ? option.denominator
         : 'value'
       const empty = quality?.action === 'withhold' ? quality.text : noDataText(year, missing)
       return { value: null, detail: null, context: null, empty, suspect: null }

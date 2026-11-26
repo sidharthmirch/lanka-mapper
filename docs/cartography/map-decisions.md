@@ -17,14 +17,36 @@ question, or where the rate would be noise.
   `src/lib/normalize.ts`). The UI imports them as `MAP_DECISIONS` from `src/lib/mapDecisions.ts`.
 - `resolveMapDecision(entry, metric, level, MAP_DECISIONS)` applies a decision only when its `signature`
   equals `decisionSignature(entry, metric)` (dataset id, metric, name, unit, resolved measure, level) and it
-  is valid: never a raw choropleth of an additive total or count, never a denominator that the level or
-  the dataset's years lack (`optionAvailable`).
-- **Until a pair is reviewed, or when its decision goes stale, the map falls back to the rule table**
-  (`NORMALIZATION_RULES` in `normalize.ts`). The rule table guesses from units and names, but it never
-  draws a raw total as a choropleth, so an unreviewed dataset is safe, just possibly not the best map.
+  is valid: never a raw choropleth of an additive total or count, never a denominator outside the
+  dataset's classification (below), never one that the level or the dataset's years lack (`optionAvailable`).
+- **Until a pair is reviewed, or when its decision goes stale, the map falls back to the classification**
+  (below): its first available option, or symbols. It never draws a raw total as a choropleth, so an
+  unreviewed dataset is safe, just possibly not the best map.
 - The queue of unreviewed and stale pairs: `npm run review:datasets` (also a warning in `npm run validate`
   and a job-summary table in the daily `data-refresh.yml` upstream check). Run the review with the
   `/review-datasets` command in Claude Code (`.claude/commands/review-datasets.md`).
+
+## 0. What does it measure? (classification)
+
+Before any denominator, every dataset × metric is classified by `profileDataset` in
+[`src/lib/datasetProfile.ts`](../../src/lib/datasetProfile.ts), once per catalog entry, including entries a sync adds:
+
+- **statistic**: `total` (sums across regions), `average` (already per unit: Rs per household per month),
+  `rate` (%, index, ratio) or `distinct-count` (banks operating in a district).
+- **subject**: who it is about: a government budget, households, utility customers, the economy,
+  visitors, the land, service providers, residents.
+- **entity**: what one unit of the numerator is: a person, a household, an account, a vehicle, a rupee,
+  a GWh, a hectare, a km of road.
+- **universes**: what that entity can fairly be divided by (residents, households, land area), most
+  natural first.
+
+The "Show as" options, and so the choices a decision may make, are the rates the entity takes against
+each universe (`OPTIONS_BY_UNIVERSE` in `normalize.ts`). So "Provincial Council Expenditure - Total" (a
+government budget: per resident only) and "Household Expenditure by District" (an average per household:
+already comparable) can never be treated alike just because both say "expenditure". `review:datasets`
+prints each pending pair's profile; if a profile is wrong, fix the rule in `datasetProfile.ts` (with a
+row in its test table), not the decision. A total the classifier cannot place (entity `other`) may take
+any available denominator: there the decision is the classification.
 
 ## 1. Is it already comparable?
 
@@ -45,9 +67,13 @@ option `review:datasets` lists as available for the level and years.
 | Incidents, crimes, casualties | `per-100k` | Per 100,000 residents; note "where it happened" for accidents. |
 | Facilities serving people (bank branches, schools, hospitals) | `per-100k` (or `per-10k`) | Per resident access. Per km² only when coverage of land is the point. |
 | Tourism capacity (rooms, hotels) | `per-10k` | Capacity relative to the local population. Arrivals stay labelled as arrivals (R1.4). |
-| Vehicles | `per-1000` | Motorisation rate; note they are counted where registered. |
-| Service accounts (electricity, water consumers) | `per-1000` | Proxy for reach; it is **not** "% of households" (accounts include businesses), so say so in a note. |
-| Consumption (GWh, water) and money (Rs. Mn: GDP, revenue, spending) | `per-capita` | Per resident, in familiar units (kWh, Rs per person). |
+| Vehicles | `per-1000` | Motorisation rate; `per-100-households` for ownership. Note they are counted where registered. |
+| Service accounts (electricity, water consumers) | `per-100-households` | Reach into homes. It is **not** "% of households": accounts include businesses and can exceed 100, so say so in a note. `per-1000` residents is the alternative. |
+| Housing units (occupied, vacant) | `per-100-households` | Below 100 occupied units per 100 households means households share a unit. |
+| House-breaking | `per-100k` (or `per-1000-households`) | Households are the ones at risk; keep `per-100k` when comparing with other crimes. |
+| Consumption (GWh, water) and utility bills | `per-capita` | Per resident in familiar units (kWh, Rs per person); `per-household` is offered beside it. |
+| Public money (provincial council budgets, taxes) and GDP | `per-capita` | Per resident. A council budget covers devolved services only: say "not central government spending" in a note. |
+| Population itself | `per-km2` | Density; `per-household` gives the average household size (persons per household). |
 | Land extent (hectares) | `pct-area` | Share of land area. |
 | Road and network length | `per-100km2` | Road density. Per capita penalises sparse rural areas and is not the usual measure. |
 | Crop output, processing sites (tea factories) | `per-km2` / `per-100km2` | Concentration on the land. Note "per km² of all land", and point to yield datasets for productivity. |
@@ -100,7 +126,9 @@ Do not use notes for things the legend already says (the denominator label, the 
 | Population Change 2012–2024 · Change % | `choropleth`, `midpoint: 0` |
 | Population Change 2012–2024 · Change | `per-1000`, `midpoint: 0` |
 | Banking Sector – Number of Banks | `symbols` (distinct count) |
-| Electricity Sales – No. of Consumer Accounts | `per-1000`, note: accounts not households, Western partial |
+| Electricity Sales – No. of Consumer Accounts | `per-100-households`, note: includes business accounts, Western partial |
+| Provincial Council Expenditure – Total | `per-capita`, note: council budgets only, not central government spending |
+| Occupied and Vacant Housing Units · Occupied units | `per-100-households` |
 | Road Kilometerage – Total | `per-100km2` |
 | Road Kilometerage – Class E | `symbols` (upstream zeros) |
 | Paddy Production | `per-km2`, note pointing to the yield maps |

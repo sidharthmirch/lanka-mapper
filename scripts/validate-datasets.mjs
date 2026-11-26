@@ -201,7 +201,7 @@ const PUBLISHED_TOTALS = {
 }
 
 /** Metrics allowed to go negative (changes) and their plausible percent range. */
-const SIGNED_METRIC = /\bchange\b|\bgrowth\b/i
+const SIGNED_METRIC = /\bchange\b|\bgrowth\b|\bnet\b/i
 
 function checkLocalDatasets() {
   const manifest = readJson('public/data/local/manifest.json')
@@ -522,6 +522,7 @@ async function checkDenominators() {
     if (extra.length) fail(scope, `${level} names not in geojson: ${extra.join(', ')}`)
   }
   checkPopulationConsistency(scope, data)
+  await checkHouseholds(scope, data)
   // In sync with its inputs (geojson, census file, snapshots, official table). When only the
   // population inputs moved on (a pipeline refreshed a snapshot), warn: the committed file is
   // still consistent with the inputs it records, and the pipeline cannot rebuild it.
@@ -555,6 +556,53 @@ function checkPopulationEntry(scope, data, level, region, year, p) {
   if (level === 'district' && p.basis === 'census') {
     const count = readJson('public/data/local/population-by-district-census.json').valuesByLocation[region]?.[year]?.Value
     if (count !== p.value) fail(scope, `${tag}: census figure ${p.value} differs from the census file (${count})`)
+  }
+}
+
+const HOUSEHOLD_BASES = ['census', 'ratio-interpolated', 'ratio-carried']
+/** Persons per household outside this range is a transcription slip, not a district. */
+const HOUSEHOLD_SIZE_RANGE = [2.5, 6.5]
+
+/**
+ * Household figures: every region of the level has some; each a known basis with a bracket of
+ * census years around (or, carried, at) its year; census years equal the transcribed census
+ * table; districts add up to their province; average household size plausible.
+ */
+async function checkHouseholds(scope, data) {
+  const { CENSUS_HOUSEHOLDS } = await import(pathToFileURL(path.join(ROOT, 'scripts/build-denominators.mjs')).href)
+  for (const level of ['district', 'province']) {
+    for (const region of Object.keys(data.area?.[level] ?? {})) {
+      const series = data.households?.[level]?.[region] ?? {}
+      if (Object.keys(series).length === 0) {
+        fail(scope, `no households for ${level} ${region}`)
+        continue
+      }
+      for (const [y, h] of Object.entries(series)) {
+        const tag = `households ${level} ${region} ${y}`
+        const year = Number(y)
+        if (!(h.value > 0) || !HOUSEHOLD_BASES.includes(h.basis)) {
+          fail(scope, `${tag}: bad entry ${JSON.stringify(h)}`)
+          continue
+        }
+        const [c0, c1] = h.bracket ?? []
+        if (h.basis === 'ratio-interpolated' && !(c0 < year && year < c1)) fail(scope, `${tag}: needs a bracket of censuses around its year (${JSON.stringify(h.bracket)})`)
+        if (h.basis === 'ratio-carried' && !(c0 === c1 && c0 < year)) fail(scope, `${tag}: needs the census it is carried from (${JSON.stringify(h.bracket)})`)
+        if (level === 'district' && h.basis === 'census' && CENSUS_HOUSEHOLDS[y]?.[region] !== h.value) fail(scope, `${tag}: census figure ${h.value} differs from CENSUS_HOUSEHOLDS (${CENSUS_HOUSEHOLDS[y]?.[region]})`)
+        const persons = data.population?.[level]?.[region]?.[y]?.value
+        const size = persons / h.value
+        if (!(size >= HOUSEHOLD_SIZE_RANGE[0] && size <= HOUSEHOLD_SIZE_RANGE[1])) fail(scope, `${tag}: ${size.toFixed(2)} persons per household is outside ${HOUSEHOLD_SIZE_RANGE.join('–')}`)
+      }
+    }
+  }
+  const byProvince = {}
+  for (const [d, p] of Object.entries(DISTRICT_PROVINCE)) (byProvince[p] ??= []).push(d)
+  for (const [p, members] of Object.entries(byProvince)) {
+    for (const [y, entry] of Object.entries(data.households?.province?.[p] ?? {})) {
+      const parts = members.map((d) => data.households.district[d]?.[y]?.value)
+      if (parts.some((v) => v === undefined)) continue
+      const sum = parts.reduce((a, b) => a + b, 0)
+      if (sum !== entry.value) fail(scope, `households ${p} ${y}: districts sum to ${sum}, province figure is ${entry.value}`)
+    }
   }
 }
 

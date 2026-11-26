@@ -32,7 +32,6 @@ const args = new Set(process.argv.slice(2))
 const OFFLINE = args.has('--offline')
 const NOTE_MAX = 90
 const DECISIONS_FILE = 'src/data/map-decisions.json'
-const ALL_OPTIONS = ['per-capita', 'per-1000', 'per-10k', 'per-100k', 'pct-population', 'per-km2', 'per-100km2', 'pct-area']
 
 const { catalog, dataService } = await buildCatalog({ network: !OFFLINE })
 const normalize = await load('src/lib/normalize.ts')
@@ -109,8 +108,10 @@ for (const entry of catalog.filter(isMappable)) {
       level: entry.level,
       years: entry.years.length > 1 ? `${entry.years[0]}–${entry.years[entry.years.length - 1]} (${entry.years.length})` : String(entry.years[0] ?? ''),
       ruleDefault: { rule: fallback.rule, display: fallback.display, normalization: fallback.normalization, why: fallback.reason },
-      // Every denominator this level and these years support (what a decision may use).
-      options: ALL_OPTIONS.filter((o) => normalize.optionAvailable(o, entry.level, entry.years)),
+      // What the dataset measures (src/lib/datasetProfile.ts): a decision may only pick among its options.
+      profile: { statistic: fallback.profile.statistic, subject: fallback.profile.subject, entity: fallback.profile.entity, universes: fallback.profile.universes, label: fallback.profile.label },
+      // The profile's options that this level and these years have denominators for (what a decision may use).
+      options: fallback.options.map((o) => o.id).filter((o) => normalize.optionAvailable(o, entry.level, entry.years)),
       ruleOptions: fallback.options.map((o) => o.id),
       ...(decision ? { current: decision } : {}),
     })

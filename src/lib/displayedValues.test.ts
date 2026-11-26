@@ -97,6 +97,22 @@ describe('denominatorText', () => {
   })
 })
 
+describe('household denominators in tooltips and legends', () => {
+  const homes = (basis: DenominatorInfo['basis'], year: number, bracket?: [number, number]): DenominatorInfo =>
+    ({ kind: 'households', value: 661_822, year, basis, ...(bracket ? { bracket } : {}) })
+  const option = normalizationOption('per-100-households')
+  // One rule: households name their basis (census, or estimated from population and census household
+  // sizes), and the legend caption names the weakest one on screen.
+  it.each<[DenominatorInfo[], RegExp, string]>([
+    [[homes('census', 2024), homes('census', 2024)], /households, 2024 census$/, 'Households: 2024 census'],
+    [[homes('ratio-interpolated', 2018, [2012, 2024]), homes('census', 2018)], /households, from population and the 2012 and 2024 census household sizes$/, 'Households estimated from census household sizes, 2012–2024 (1 of 2)'],
+    [[homes('ratio-carried', 2025, [2024, 2024])], /households, from population and the 2024 census household size$/, 'Households: 2025 estimate from the 2024 census household size'],
+  ])('%o', (infos, text, caption) => {
+    expect(denominatorText(infos[0])).toMatch(text)
+    expect(denominatorCaption(option, infos)).toBe(caption)
+  })
+})
+
 describe('legendFormatter', () => {
   const rate: MeasureSpec = { kind: 'rate', unit: 'per 1,000 residents', scale: 1, sourceDecimals: 1, additive: false }
   // R4.1 / R4.2: breaks show the nice step's decimals (no "20.0"); the ends keep the measure's precision.
@@ -183,6 +199,8 @@ describe('"Show as" labels fit their segments', () => {
     ['per resident becomes per person', [{ id: 'per-capita', label: 'Per resident' }] as never, 'residents', ['Per person', 'Total'], false],
     ['land and residents mixed keep full labels, stacked', [{ id: 'per-1000', label: 'Per 1,000 residents' }, { id: 'per-km2', label: 'Per km² of land' }] as never, null, ['Per 1,000 residents', 'Per km² of land', 'Total'], true],
     ['a long numerator noun stacks the rows', [{ id: 'per-1000', label: 'Arrivals per 1,000 residents' }] as never, 'residents', ['Arrivals per 1,000', 'Total'], true],
+    ['rates per households share the noun', [{ id: 'per-100-households', label: 'Per 100 households' }, { id: 'per-1000-households', label: 'Per 1,000 households' }] as never, 'households', ['Per 100', 'Per 1,000', 'Total'], false],
+    ['residents and households mixed keep full labels, stacked', [{ id: 'per-100-households', label: 'Per 100 households' }, { id: 'per-1000', label: 'Per 1,000 residents' }] as never, null, ['Per 100 households', 'Per 1,000 residents', 'Total'], true],
   ])('%s', (_label, rates, noun, labels, stacked) => {
     const choices = [...rates, total]
     const r = compactShowAsLabels(choices)

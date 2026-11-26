@@ -25,6 +25,11 @@ const SOURCE_TAG = /\s*\((?:CBSL|DCS|CBS|GOV\.?LK|LDFLK|LDS|NADA|SLBFE|CEB|IRD|H
 // (e.g. "unemploy" → "Unemployment"). Short ambiguous words are kept whole (\btea\b).
 const TOPIC_RULES: Array<[RegExp, string]> = [
   [/revenue collection of provincial councils/i, 'Provincial Council Revenue'],
+  // Before revenue / tax: "Licensed Commercial Banks" and "Electricity Sales - Revenue" are not taxes.
+  [/\bbank(?:s|ing)?\b/i, 'Banking & Finance'],
+  [/\belectricity\b/i, 'Energy'],
+  [/\bwater (?:consumption|supply)\b/i, 'Water Supply'],
+  [/\bslbfe\b|\bforeign employment\b/i, 'Labour & Employment'],
   [/\btea\b|\b(agricultur|paddy|rubber|coconut|cultivat|harvest|crop|fisher|livestock|plantation)/i, 'Agriculture'],
   [/\b(revenue|excise|dut(y|ies)|licen[sc]|tariff|customs|\btax)/i, 'Revenue & Taxation'],
   [/\b(population|census|demographic|migrat)/i, 'Population'],
@@ -97,19 +102,26 @@ export function prettifyDatasetName(raw: string): PrettyName {
     ...(embeddedUnit ? { unit: 'US$ Mn' } : {}),
   }
 
-  // Cluster: "...Revenue Collection OF Provincial Councils <X>" → Provincial Council Revenue / "<X>"
+  // Provincial council finance keeps "Provincial Council" in the title: a bare "Expenditures - Total"
+  // reads as all public (or household) spending, and a council budget is neither.
+
+  // Cluster: "...Revenue Collection OF Provincial Councils <X>" → Provincial Council Revenue / "Provincial Council Revenue - <X>"
   // (the trailing "(<CBSL category>)" repeats the parent and is dropped).
   const pcr = name.match(/revenue collection of provincial councils[\s\-–]+(.+?)(?:\s+\((?:revenue and expenditure of provincial councils)[^)]*\))?$/i)
-  if (pcr) return {
-    displayName: cleanDatasetName(pcr[1]),
-    category: 'Provincial Council Revenue',
-    ...(embeddedUnit ? { unit: 'US$ Mn' } : {}),
+  if (pcr) {
+    const item = cleanDatasetName(pcr[1]).replace(/^(.+?)\s+Revenue$/i, '$1')
+    return {
+      displayName: `Provincial Council Revenue - ${item}`,
+      category: 'Provincial Council Revenue',
+      ...(embeddedUnit ? { unit: 'US$ Mn' } : {}),
+    }
   }
 
-  // Cluster: "Revenue and Expenditure of Provincial Councils-Expenditure-<X> (…)" → Provincial Council Finance / "Expenditure - <X>"
+  // Cluster: "Revenue and Expenditure of Provincial Councils-Expenditure-<X> (…)" → Provincial Council Finance / "Provincial Council Expenditure - <X>"
   const pcf = name.match(/^revenue and expenditure of provincial councils[\s\-–]+(.+?)(?:\s+\((?:revenue and expenditure of provincial councils)[^)]*\))?$/i)
   if (pcf) return {
-    displayName: cleanDatasetName(pcf[1].replace(/\s*-\s*/g, ' - ')),
+    // "Expenditure of Provincial Councils" (the national roll-up) already names the councils once.
+    displayName: `Provincial Council ${cleanDatasetName(pcf[1].replace(/\s*-\s*/g, ' - ')).replace(/^Expenditures\b/, 'Expenditure').replace(/\s+of Provincial Councils\b/i, '')}`,
     category: 'Provincial Council Finance',
     ...(embeddedUnit ? { unit: 'US$ Mn' } : {}),
   }

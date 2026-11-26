@@ -9,7 +9,9 @@
 import type { MapData, MeasureSpec } from '@/types'
 import {
   derivedMeasure,
+  HOUSEHOLD_BASIS_ORDER,
   mapRowRegion,
+  NORMALIZATION_OPTION_IDS,
   normalizeMapRows,
   normalizeSeries,
   optionAvailable,
@@ -38,17 +40,6 @@ import type { ValueQuality } from './qualityRegister'
 
 /** 'auto' follows the decision; 'total' is proportional symbols; an option id picks that rate. */
 export type ValueMode = 'auto' | 'total' | NormalizationOptionId
-
-const NORMALIZATION_OPTION_IDS: readonly NormalizationOptionId[] = [
-  'per-capita',
-  'per-1000',
-  'per-10k',
-  'per-100k',
-  'pct-population',
-  'per-km2',
-  'per-100km2',
-  'pct-area',
-]
 
 /** A URL / persisted value as a ValueMode, or undefined when it is not one. */
 export function parseValueMode(raw: string | null | undefined): ValueMode | undefined {
@@ -139,8 +130,8 @@ export function showAsChoices(
 export function compactShowAsLabels(choices: readonly ShowAsChoice[]): { noun: string | null; labels: Record<string, string>; stacked: boolean } {
   const labels: Record<string, string> = Object.fromEntries(choices.map((c) => [c.id, c.label]))
   const rates = choices.filter((c) => c.id !== 'total')
-  const tails = rates.map((c) => c.label.match(/^(.*?)\s+(?:of\s+)?(residents?|land(?: area)?)$/i))
-  const group = (m: RegExpMatchArray | null) => (m ? (/^resident/i.test(m[2]) ? 'residents' : 'land area') : null)
+  const tails = rates.map((c) => c.label.match(/^(.*?)\s+(?:of\s+)?(residents?|households?|land(?: area)?)$/i))
+  const group = (m: RegExpMatchArray | null) => (m ? (/^resident/i.test(m[2]) ? 'residents' : /^household/i.test(m[2]) ? 'households' : 'land area') : null)
   const noun = rates.length > 0 && tails.every((m) => m && group(m) === group(tails[0])) ? group(tails[0]) : null
   if (noun) {
     rates.forEach((c, i) => {
@@ -201,6 +192,7 @@ export function shownAsSuffix(option: NormalizationOption | null): string | null
 }
 
 const POPULATION_MEASURE: MeasureSpec = { kind: 'count', unit: 'residents', scale: 1, additive: true }
+const HOUSEHOLD_MEASURE: MeasureSpec = { kind: 'count', unit: 'households', scale: 1, additive: true }
 const AREA_MEASURE: MeasureSpec = { kind: 'quantity', unit: 'km² of land', scale: 1, additive: true, sourceDecimals: 0 }
 
 const span = (b: [number, number] | undefined) => (b ? `${b[0]}–${b[1]}` : '')
@@ -211,6 +203,7 @@ const span = (b: [number, number] | undefined) => (b ? `${b[0]}–${b[1]}` : '')
  */
 export function denominatorText(info: DenominatorInfo): string {
   if (info.kind === 'land-area') return formatValue(info.value, AREA_MEASURE, 'tooltip')
+  if (info.kind === 'households') return householdText(info)
   const people = formatValue(info.value, POPULATION_MEASURE, 'inline')
   const b = info.bracket
   switch (info.basis) {
@@ -230,6 +223,51 @@ export function denominatorText(info: DenominatorInfo): string {
 }
 
 /**
+ * "586K households, 2024 census" / "541K households, from population and the
+ * 2012 and 2024 census household sizes" (household denominators, R9.1).
+ */
+function householdText(info: DenominatorInfo): string {
+  const homes = formatValue(info.value, HOUSEHOLD_MEASURE, 'inline')
+  const b = info.bracket
+  switch (info.basis) {
+    case 'census':
+      return `${homes}, ${info.year} census`
+    case 'ratio-interpolated':
+      return b ? `${homes}, from population and the ${b[0]} and ${b[1]} census household sizes` : `${homes}, estimated from population`
+    case 'ratio-carried':
+      return b ? `${homes}, from population and the ${b[0]} census household size` : `${homes}, estimated from population`
+    case 'interpolated':
+      return `${homes}, interpolated ${span(b)}`
+    default:
+      return `${homes}, nearest figure (${info.year})`
+  }
+}
+
+/** Legend caption for household denominators: the weakest basis on screen. */
+function householdCaption(list: readonly DenominatorInfo[]): string | null {
+  if (list.length === 0) return null
+  const rank = (d: DenominatorInfo) => HOUSEHOLD_BASIS_ORDER.indexOf(d.basis as (typeof HOUSEHOLD_BASIS_ORDER)[number])
+  const weakest = list.reduce((w, d) => (rank(d) > rank(w) ? d : w))
+  const same = list.filter((d) => d.basis === weakest.basis)
+  const brackets = same.map((d) => d.bracket).filter((b): b is [number, number] => !!b)
+  const lo = brackets.length > 0 ? Math.min(...brackets.map((b) => b[0])) : null
+  const hi = brackets.length > 0 ? Math.max(...brackets.map((b) => b[1])) : null
+  const part = same.length < list.length ? ` (${same.length} of ${list.length})` : ''
+  switch (weakest.basis) {
+    case 'nearest':
+      return `Households: nearest figure (${weakest.year})${part}`
+    case 'interpolated':
+      return `Households interpolated ${lo}–${hi}${part}`
+    case 'ratio-interpolated':
+      return `Households estimated from census household sizes, ${lo}–${hi}${part}`
+    case 'ratio-carried':
+      return `Households: ${weakest.year} estimate from the ${lo} census household size${part}`
+    default:
+      return `Households: ${weakest.year} census`
+  }
+}
+
+/**
  * One quiet legend caption naming the weakest denominator basis among the
  * regions on screen, with "(7 of 25)" when only some regions use it:
  * "Population: 2012 census", "Population: 2018 official estimate, census-adjusted",
@@ -241,6 +279,7 @@ export function denominatorCaption(option: NormalizationOption | null, infos: re
   if (option.denominator === 'land-area') {
     return list.length > 0 && list.every((d) => d.basis === 'geodesic') ? 'Land area: computed from boundaries' : 'Land area: official'
   }
+  if (option.denominator === 'households') return householdCaption(list)
   if (list.length === 0) return null
   const rank = (d: DenominatorInfo) => POPULATION_BASIS_ORDER.indexOf(d.basis as (typeof POPULATION_BASIS_ORDER)[number])
   const weakest = list.reduce((w, d) => (rank(d) > rank(w) ? d : w))
@@ -607,8 +646,9 @@ export function legendFormatter(
 }
 
 /** Tooltip copy for a region with no displayed value (R7.3). */
-export function noDataText(year: number, missing: 'value' | 'population' | 'land-area'): string {
+export function noDataText(year: number, missing: 'value' | 'population' | 'households' | 'land-area'): string {
   if (missing === 'population') return `No population estimate for ${year}`
+  if (missing === 'households') return `No household estimate for ${year}`
   if (missing === 'land-area') return 'No land area on record'
   return `No data for ${year}`
 }

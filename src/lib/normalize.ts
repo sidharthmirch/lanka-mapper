@@ -3,10 +3,13 @@
  *
  * Raw additive totals (persons, Rs, tonnes, km) mostly paint "where people
  * are", so they never fill polygons as-is: a dataset is drawn either as a
- * normalised choropleth (per resident, per km² of land) or as proportional
- * symbols on neutral polygons. This module decides which, and computes the
- * derived values with a denominator from the same year (or the nearest
- * census / estimate, labelled as such).
+ * normalised choropleth (per resident, per household, per km² of land) or as
+ * proportional symbols on neutral polygons. This module decides which, and
+ * computes the derived values with a denominator from the same year (or the
+ * nearest census / estimate, labelled as such).
+ *
+ * The options come from the dataset's classification (datasetProfile.ts):
+ * what it measures decides what it can be divided by.
  *
  * Pure and data-only: denominators come from `src/data/denominators.json`
  * (built by `scripts/build-denominators.mjs`), never from the network.
@@ -14,6 +17,7 @@
 import type { DatasetManifestEntry, MapData, MeasureSpec } from '@/types'
 import denominators from '@/data/denominators.json'
 import { resolveMeasure } from './formatDataValue'
+import { flowNoun, profileDataset, type DatasetProfile, type Entity, type Universe } from './datasetProfile'
 import { DISTRICT_TO_PROVINCE, resolveDistrict, resolveProvince, type DistrictName } from './regions'
 
 export type RegionLevel = 'district' | 'province'
@@ -65,11 +69,34 @@ export interface AreaValue {
   basis: 'official' | 'geodesic'
 }
 
-interface StoredPopulation { value: number; basis: StoredPopulationBasis; source?: string; bracket?: [number, number] }
-type PopulationTable = Record<string, Record<string, StoredPopulation>>
+/**
+ * How a household denominator was obtained (docs/data/household-sources.md):
+ *   census              census count of households
+ *   ratio-interpolated  that year's population × households per resident,
+ *                       interpolated between the two censuses (bracket)
+ *   ratio-carried       that year's population × the last census's households per resident
+ *   interpolated / nearest  as for population (runtime)
+ */
+export type HouseholdBasis = 'census' | 'ratio-interpolated' | 'ratio-carried' | 'interpolated' | 'nearest'
+
+/** Weakest last. */
+export const HOUSEHOLD_BASIS_ORDER: readonly HouseholdBasis[] = ['census', 'ratio-interpolated', 'ratio-carried', 'interpolated', 'nearest']
+
+export interface HouseholdValue {
+  /** Households. */
+  value: number
+  basisYear: number
+  basis: HouseholdBasis
+  /** ratio-interpolated: the two censuses; ratio-carried: [census, census]; interpolated: the stored years. */
+  bracket?: [number, number]
+}
+
+interface StoredYear<B> { value: number; basis: B; source?: string; bracket?: [number, number] }
+type YearTable<B> = Record<string, Record<string, StoredYear<B>>>
 type AreaTable = Record<string, { km2: number; basis: string }>
 
-const POPULATION: Record<RegionLevel, PopulationTable> = denominators.population as unknown as Record<RegionLevel, PopulationTable>
+const POPULATION = denominators.population as unknown as Record<RegionLevel, YearTable<StoredPopulationBasis>>
+const HOUSEHOLDS = denominators.households as unknown as Record<RegionLevel, YearTable<HouseholdBasis>>
 const AREA: Record<RegionLevel, AreaTable> = denominators.area as unknown as Record<RegionLevel, AreaTable>
 
 /** Outside the known years, the nearest year is used only within this many years. */
@@ -80,28 +107,34 @@ function canonicalRegion(region: string, level: RegionLevel): string | null {
 }
 
 const sortedYearsCache = new Map<string, number[]>()
-function knownYears(level: RegionLevel, region: string): number[] {
-  const key = `${level}:${region}`
+function knownYears(kind: string, table: Record<string, unknown> | undefined, level: RegionLevel, region: string): number[] {
+  const key = `${kind}:${level}:${region}`
   let years = sortedYearsCache.get(key)
   if (!years) {
-    years = Object.keys(POPULATION[level][region] ?? {}).map(Number).sort((a, b) => a - b)
+    years = Object.keys(table ?? {}).map(Number).sort((a, b) => a - b)
     sortedYearsCache.set(key, years)
   }
   return years
 }
 
 /**
- * Resident population of a region in a year. Stored years (every year from
- * 1981 for districts and provinces, except Jaffna and Kilinochchi before 2012)
- * return their own basis; between two stored years the value is linearly
- * interpolated; outside the stored range the nearest year is used if it is
- * within NEAREST_YEAR_LIMIT years, otherwise null.
+ * A stored yearly figure for a year: its own basis when stored; between two
+ * stored years a straight line ('interpolated'); outside the stored range the
+ * nearest year within NEAREST_YEAR_LIMIT ('nearest'), otherwise null. With
+ * `backwards: false` years before the first stored one get null.
  */
-export function populationFor(region: string, level: RegionLevel, year: number): PopulationValue | null {
+function yearLookup<B extends string>(
+  kind: string,
+  tables: Record<RegionLevel, YearTable<B>>,
+  region: string,
+  level: RegionLevel,
+  year: number,
+  { backwards = true }: { backwards?: boolean } = {},
+): { value: number; basisYear: number; basis: B | 'interpolated' | 'nearest'; bracket?: [number, number] } | null {
   const name = canonicalRegion(region, level)
   if (!name || !Number.isFinite(year)) return null
-  const table = POPULATION[level][name]
-  const years = knownYears(level, name)
+  const table = tables[level][name]
+  const years = knownYears(kind, table, level, name)
   if (!table || years.length === 0) return null
 
   const exact = table[String(year)]
@@ -109,6 +142,7 @@ export function populationFor(region: string, level: RegionLevel, year: number):
 
   const first = years[0]
   const last = years[years.length - 1]
+  if (year < first && !backwards) return null
   if (year < first || year > last) {
     const nearest = year < first ? first : last
     if (Math.abs(nearest - year) > NEAREST_YEAR_LIMIT) return null
@@ -122,6 +156,29 @@ export function populationFor(region: string, level: RegionLevel, year: number):
   const v1 = table[String(y1)].value
   const value = Math.round(v0 + ((v1 - v0) * (year - y0)) / (y1 - y0))
   return { value, basisYear: year, basis: 'interpolated', bracket: [y0, y1] }
+}
+
+/**
+ * Resident population of a region in a year. Stored years (every year from
+ * 1981 for districts and provinces, except Jaffna and Kilinochchi before 2012)
+ * return their own basis; between two stored years the value is linearly
+ * interpolated; outside the stored range the nearest year is used if it is
+ * within NEAREST_YEAR_LIMIT years, otherwise null.
+ */
+export function populationFor(region: string, level: RegionLevel, year: number): PopulationValue | null {
+  return yearLookup('population', POPULATION, region, level, year)
+}
+
+/**
+ * Households in a region in a year: census counts (1981, 2001, 2012, 2024),
+ * and every other year from 1981 the population × households per resident
+ * from the censuses around it. After the last stored year the nearest one is
+ * used, as for `populationFor`; before the first, nothing: household size
+ * shrank from about 5 persons in 1981 to 3.5 in 2024, too fast to borrow a
+ * later count for an earlier population.
+ */
+export function householdsFor(region: string, level: RegionLevel, year: number): HouseholdValue | null {
+  return yearLookup('households', HOUSEHOLDS, region, level, year, { backwards: false })
 }
 
 /** Land area of a region (km²), or null for an unknown name. */
@@ -142,15 +199,20 @@ export type NormalizationId =
   | 'per-10k' // per 10,000 residents
   | 'per-100k' // per 100,000 residents
   | 'pct-population' // % of resident population
+  | 'per-household' // money, consumption or persons per household
+  | 'per-100-households' // accounts, vehicles, housing units per 100 households
+  | 'per-1000-households' // house-breaking per 1,000 households
   | 'per-km2' // per km² of land area (density)
   | 'per-100km2' // per 100 km² of land area (sparse networks and sites)
   | 'pct-area' // % of land area (hectares / km² of land)
 
 export type NormalizationOptionId = Exclude<NormalizationId, 'none'>
 
+export type DenominatorKind = 'population' | 'households' | 'land-area'
+
 export interface NormalizationOption {
   id: NormalizationOptionId
-  denominator: 'population' | 'land-area'
+  denominator: DenominatorKind
   /**
    * Phrase for legends and subtitles that names the denominator: "per 1,000
    * residents", "% of land area"; for flows it also names the numerator
@@ -167,16 +229,34 @@ const BASE_LABEL: Record<NormalizationOptionId, string> = {
   'per-10k': 'per 10,000 residents',
   'per-100k': 'per 100,000 residents',
   'pct-population': '% of residents',
+  'per-household': 'per household',
+  'per-100-households': 'per 100 households',
+  'per-1000-households': 'per 1,000 households',
   'per-km2': 'per km² of land',
   'per-100km2': 'per 100 km² of land',
   'pct-area': '% of land area',
 }
 
-const LAND_OPTIONS: ReadonlySet<NormalizationOptionId> = new Set<NormalizationOptionId>(['per-km2', 'per-100km2', 'pct-area'])
+const DENOMINATOR_OF: Record<NormalizationOptionId, DenominatorKind> = {
+  'per-capita': 'population',
+  'per-1000': 'population',
+  'per-10k': 'population',
+  'per-100k': 'population',
+  'pct-population': 'population',
+  'per-household': 'households',
+  'per-100-households': 'households',
+  'per-1000-households': 'households',
+  'per-km2': 'land-area',
+  'per-100km2': 'land-area',
+  'pct-area': 'land-area',
+}
+
+/** Every option id, in menu order (URL parsing, review tooling). */
+export const NORMALIZATION_OPTION_IDS = Object.keys(BASE_LABEL) as NormalizationOptionId[]
 
 /** Option descriptor; `noun` prefixes the label ("arrivals per 1,000 residents"). */
 export function normalizationOption(id: NormalizationOptionId, noun?: string): NormalizationOption {
-  const denominator = LAND_OPTIONS.has(id) ? 'land-area' : 'population'
+  const denominator = DENOMINATOR_OF[id]
   const usesNoun = noun && denominator === 'population' && id !== 'pct-population'
   return usesNoun
     ? { id, denominator, label: `${noun} ${BASE_LABEL[id]}`, noun }
@@ -185,193 +265,141 @@ export function normalizationOption(id: NormalizationOptionId, noun?: string): N
 
 type EntryLike = Pick<DatasetManifestEntry, 'name'> & Partial<Pick<DatasetManifestEntry, 'originalName' | 'category' | 'id'>>
 
-interface RuleContext {
-  measure: MeasureSpec
-  /** Lowercased dataset name + original name + category + metric + unit. */
-  text: string
-  unit: string
-}
-
-interface NormalizationRule {
-  id: string
-  test: (c: RuleContext) => boolean
-  /** Valid options, recommended first. Empty: already a rate, or no meaningful denominator (symbols). */
-  options: NormalizationOptionId[]
-  /** Numerator noun for labels that must name it. */
-  noun?: (c: RuleContext) => string | undefined
-  why: string
-}
-
-const isCount = (c: RuleContext) => c.measure.kind === 'count'
-const AREA_UNITS = /^(?:ha|hectares?|acres?|sq\.?\s?km|km2|km²)$/i
-const LENGTH_UNITS = /^(?:km|kilomet(?:re|er)s?|m|metres?|meters?)$/i
-/** Label nouns for flows, most specific first ("tourist arrivals" reads as arrivals). */
-const FLOW_NOUNS = ['arrivals', 'visitors', 'guest nights', 'passengers', 'tourists']
-const FLOW_RE = /\b(arrivals?|visitors?|tourists?|guest nights?|passengers?)\b/
-
 /**
- * First matching rule wins. Read top to bottom; add a rule above the one it
- * refines. Cues are whole words in the dataset name, category, metric and
- * unit. Policy: default to a rate wherever a sensible denominator exists,
- * because raw totals just redraw the population map.
+ * The rates an entity takes against each universe, most natural first. The
+ * universe order comes from the profile; this table only says how to scale
+ * ("per 100,000" for rare incidents, "per 10,000" for rooms).
  */
-const NORMALIZATION_RULES: readonly NormalizationRule[] = [
-  {
-    id: 'already-a-rate',
-    test: (c) => !c.measure.additive && c.measure.kind !== 'count',
-    options: [],
-    why: 'Percent, rate, index or an average: already comparable across regions, map as-is (R1.1).',
+const OPTIONS_BY_UNIVERSE: Record<Universe, Partial<Record<Entity, NormalizationOptionId[]>>> = {
+  residents: {
+    persons: ['pct-population', 'per-1000'],
+    'person-events': ['per-1000', 'pct-population'],
+    visits: ['per-1000', 'per-100k'],
+    incidents: ['per-100k', 'per-1000'],
+    'property-crime': ['per-100k', 'per-1000'],
+    rooms: ['per-10k', 'per-100k'],
+    accounts: ['per-1000'],
+    vehicles: ['per-1000'],
+    facilities: ['per-100k', 'per-10k'],
+    money: ['per-capita'],
+    energy: ['per-capita'],
+    water: ['per-capita'],
   },
-  {
-    id: 'distinct-count',
-    test: (c) => !c.measure.additive && isCount(c),
-    options: [],
-    why: 'A count that does not sum across regions (banks operating in a district): not a rate, show as symbols.',
+  households: {
+    population: ['per-household'],
+    'property-crime': ['per-1000-households'],
+    accounts: ['per-100-households'],
+    vehicles: ['per-100-households'],
+    'housing-units': ['per-100-households'],
+    money: ['per-household'],
+    energy: ['per-household'],
+    water: ['per-household'],
   },
-  {
-    id: 'population',
-    test: (c) => isCount(c) && /\bpopulation\b/.test(c.text) && !/\b(?:change|growth|vehicles?)\b/.test(c.text),
-    options: ['per-km2'],
-    why: 'The population itself: density in persons per km² of land (dividing by itself is meaningless).',
+  'land-area': {
+    population: ['per-km2'],
+    households: ['per-km2'],
+    'housing-units': ['per-km2'],
+    facilities: ['per-100km2'],
+    sites: ['per-100km2'],
+    output: ['per-km2'],
+    'land-extent': ['pct-area', 'per-km2'],
+    length: ['per-100km2', 'per-km2'],
   },
-  {
-    id: 'visitor-flows',
-    test: (c) => isCount(c) && FLOW_RE.test(c.text),
-    options: ['per-1000', 'per-100k'],
-    noun: (c) => {
-      return FLOW_NOUNS.find((n) => c.text.includes(n.replace(/s$/, ''))) ?? 'arrivals'
-    },
-    why: 'Where-it-happened flows (R1.4): per 1,000 residents, labelled with the numerator ("arrivals per 1,000 residents") so it is not read as a resident rate.',
-  },
-  {
-    id: 'accommodation-capacity',
-    test: (c) => isCount(c) && /\b(?:accommodations?|rooms?|beds?|hotels?|guest ?houses?|establishments?)\b/.test(c.text),
-    options: ['per-10k', 'per-100k'],
-    why: 'Tourism capacity (rooms, beds, establishments) is a facility: per 10,000 residents.',
-  },
-  {
-    id: 'land-extent',
-    test: (c) => c.measure.kind === 'quantity' && AREA_UNITS.test(c.unit),
-    options: ['pct-area', 'per-km2'],
-    why: 'Land extent (hectares): share of land area (R1.3).',
-  },
-  {
-    id: 'network-length',
-    test: (c) => c.measure.kind === 'quantity' && LENGTH_UNITS.test(c.unit),
-    options: ['per-100km2', 'per-km2'],
-    why: 'Length of road or network: km per 100 km² of land (R1.3; per km² reads 0.0x for most classes).',
-  },
-  {
-    id: 'consumption',
-    test: (c) => c.measure.kind === 'quantity' && /\b(?:consum\w*|sales|consumers?)\b/.test(c.text),
-    options: ['per-capita'],
-    why: 'Electricity or water used by residents: per resident.',
-  },
-  {
-    id: 'production',
-    test: (c) => (c.measure.kind === 'quantity' || isCount(c)) && /\b(?:production|produced|harvest(?:ed)?|output)\b/.test(c.text),
-    options: ['per-km2'],
-    why: 'Physical output tied to land: per km² of land (R1.3).',
-  },
-  {
-    id: 'processing-sites',
-    test: (c) => isCount(c) && /\b(?:factor(?:y|ies)|mills?|estates?)\b/.test(c.text),
-    options: ['per-100km2'],
-    why: 'Processing sites serve the land around them, not residents: per 100 km² of land.',
-  },
-  {
-    id: 'money',
-    test: (c) => c.measure.kind === 'currency',
-    options: ['per-capita'],
-    why: 'Money totals: per capita (R1.3).',
-  },
-  {
-    id: 'incidents',
-    test: (c) => isCount(c) && /\b(?:crimes?|incidents?|accidents?|casualt(?:y|ies)|deaths?|injur(?:y|ies)|cases?|offen[cs]es?|complaints?)\b/.test(c.text),
-    options: ['per-100k', 'per-1000'],
-    why: 'Incidents and cases: per 100,000 residents (R1.3).',
-  },
-  {
-    id: 'facilities',
-    test: (c) => isCount(c) && /\b(?:schools?|hospitals?|clinics?|police|branch(?:es)?|outlets?|post offices?|banks?|librar(?:y|ies)|pharmac(?:y|ies)|facilit(?:y|ies))\b/.test(c.text),
-    options: ['per-100k', 'per-10k'],
-    why: 'Facilities: per 100,000 residents (R1.3; per km² only for spatial coverage).',
-  },
-  {
-    id: 'vehicles',
-    test: (c) => isCount(c) && /\b(?:vehicles?|motor ?cycles?|cars?)\b/.test(c.text),
-    options: ['per-1000'],
-    why: 'Registered vehicles: per 1,000 residents (motorisation rate).',
-  },
-  {
-    id: 'accounts',
-    test: (c) => isCount(c) && /\b(?:consumers?|accounts?|connections?|subscri\w+)\b/.test(c.text),
-    options: ['per-1000'],
-    why: 'Service accounts (proxy for households): per 1,000 residents; % of households once household counts exist.',
-  },
-  {
-    id: 'person-flows',
-    test: (c) => isCount(c) && /\b(?:registrations?|migra\w*|departures?|births?|change)\b/.test(c.text),
-    options: ['per-1000', 'pct-population'],
-    why: 'Flows of residents in a year (registrations, births, net change): per 1,000 residents.',
-  },
-  {
-    id: 'persons',
-    test: (c) => isCount(c) && /\b(?:persons?|people|participants?|employed|workers?|students?|pupils?|members?|voters?|households?)\b/.test(c.text),
-    options: ['pct-population', 'per-1000'],
-    why: 'A group of residents: % of the population (R1.3).',
-  },
-  {
-    id: 'unknown-total',
-    test: () => true,
-    options: [],
-    why: 'No denominator is known to suit this total: show as symbols.',
-  },
-]
-
-function ruleContext(measure: MeasureSpec, entry: EntryLike | null | undefined, metric?: string | null): RuleContext {
-  const metricText = metric && !/^(?:value|total)$/i.test(metric) ? metric : ''
-  const text = [entry?.name, entry?.originalName, entry?.category, metricText, measure.unit]
-    .filter(Boolean)
-    .join(' | ')
-    .toLowerCase()
-  return { measure, text, unit: measure.unit.trim() }
 }
 
-/** The rule that decides a dataset's normalisation (for explaining the choice). */
-function normalizationRuleFor(measure: MeasureSpec, entry: EntryLike | null | undefined, metric?: string | null): NormalizationRule {
-  const c = ruleContext(measure, entry, metric)
-  return NORMALIZATION_RULES.find((r) => r.test(c))!
+/** Why a total is divided the way it is (the rules fallback's reason; curated decisions carry their own). */
+const WHY_BY_ENTITY: Partial<Record<Entity, string>> = {
+  population: 'The population itself: density in persons per km² of land, or persons per household (dividing by itself is meaningless).',
+  persons: 'A group of residents: % of the population (R1.3).',
+  'person-events': 'Flows of residents in a year (registrations, births, net change): per 1,000 residents.',
+  visits: 'Where-it-happened flows (R1.4): per 1,000 residents, labelled with the numerator ("arrivals per 1,000 residents") so it is not read as a resident rate.',
+  incidents: 'Incidents and cases: per 100,000 residents (R1.3).',
+  'property-crime': 'House-breaking happens to households: per 1,000 households, or per 100,000 residents.',
+  rooms: 'Tourism capacity (rooms, beds, establishments) is a facility: per 10,000 residents.',
+  accounts: 'Service accounts are held mostly by households: per 100 households (business accounts can take it above 100), or per 1,000 residents.',
+  vehicles: 'Registered vehicles: per 1,000 residents (motorisation rate), or per 100 households (ownership).',
+  facilities: 'Facilities: per 100,000 residents (R1.3), or per 100 km² of land for spatial coverage.',
+  sites: 'Processing sites serve the land around them, not residents: per 100 km² of land.',
+  households: 'A count of households: households per km² of land.',
+  'housing-units': 'Housing units against households: per 100 households (below 100 means households share), or per km² of land.',
+  energy: 'Electricity sold: per resident, or per household.',
+  water: 'Water sold: per resident, or per household.',
+  output: 'Physical output tied to land: per km² of land (R1.3).',
+  'land-extent': 'Land extent (hectares): share of land area (R1.3).',
+  length: 'Length of road or network: km per 100 km² of land (R1.3; per km² reads 0.0x for most classes).',
+}
+
+const MONEY_WHY: Partial<Record<DatasetProfile['subject'], string>> = {
+  government: 'A public budget serves residents: per resident (R1.3). A provincial council budget covers devolved services only, not all public spending.',
+  utility: 'Utility bills: per resident, or per household.',
+  households: 'Household money totals: per household, or per resident.',
+}
+
+/** Why the profile leads to these options (or to none). */
+function whyFor(profile: DatasetProfile): string {
+  switch (profile.statistic) {
+    case 'rate':
+      return 'Percent, rate, index or ratio: already comparable across regions, map as-is (R1.1).'
+    case 'average':
+      return 'An average per household, person or hectare as published: already comparable across regions, map as-is (R1.1).'
+    case 'distinct-count':
+      return 'A count that does not sum across regions (banks operating in a district): not a rate, show as symbols.'
+    default:
+      break
+  }
+  if (profile.entity === 'money') return MONEY_WHY[profile.subject] ?? 'Money totals: per capita (R1.3).'
+  return WHY_BY_ENTITY[profile.entity] ?? 'No denominator is known to suit this total: show as symbols.'
 }
 
 /**
- * Every valid normalisation for a dataset + metric, recommended first. Empty
- * means the value is either already a rate (non-additive: map it as-is) or a
- * total with no suitable denominator (proportional symbols). `'none'` is never
- * listed: for additive totals the raw value is a symbol map, not a choropleth.
- * This is the menu; `displayModeFor` / `resolveMapDecision` give the default.
+ * Every valid normalisation for a dataset + metric, recommended first: for
+ * each universe of the dataset's profile, in order, the rates its entity
+ * takes against it. Empty means the value is either already a rate or an
+ * average (non-additive: map it as-is) or a total with no suitable
+ * denominator (proportional symbols). `'none'` is never listed: for additive
+ * totals the raw value is a symbol map, not a choropleth. This is the menu;
+ * `displayModeFor` / `resolveMapDecision` give the default.
  */
 export function normalizationOptions(measure: MeasureSpec, entry: EntryLike | null | undefined, metric?: string | null): NormalizationOption[] {
-  const c = ruleContext(measure, entry, metric)
-  const rule = NORMALIZATION_RULES.find((r) => r.test(c))!
-  const noun = rule.noun?.(c)
-  return rule.options.map((id) => normalizationOption(id, noun))
+  return optionsForProfile(profileDataset(measure, entry, metric), entry, metric)
+}
+
+function optionsForProfile(profile: DatasetProfile, entry: EntryLike | null | undefined, metric?: string | null): NormalizationOption[] {
+  const noun = profile.entity === 'visits' ? flowNoun(entry, metric) : undefined
+  const ids = profile.universes.flatMap((u) => OPTIONS_BY_UNIVERSE[u][profile.entity] ?? [])
+  return Array.from(new Set(ids)).map((id) => normalizationOption(id, noun))
 }
 
 /**
  * Whether denominators exist for an option at a level: land area always; a
- * population option needs at least one of `years` (2012 when omitted) with a
- * population for every region of the level.
+ * population or household option needs at least one of `years` (2012 when
+ * omitted) with a figure for every region of the level.
  */
 export function optionAvailable(option: NormalizationOption | NormalizationOptionId, level: RegionLevel, years?: readonly number[]): boolean {
   const id = typeof option === 'string' ? option : option.id
   const regions = Object.keys(AREA[level])
-  if (LAND_OPTIONS.has(id)) return regions.length > 0
+  const kind = DENOMINATOR_OF[id]
+  if (kind === 'land-area') return regions.length > 0
+  const lookup = kind === 'households' ? householdsFor : populationFor
   const candidates = years && years.length > 0 ? years : [2012]
-  return candidates.some((y) => regions.every((r) => populationFor(r, level, y) !== null))
+  return candidates.some((y) => regions.every((r) => lookup(r, level, y) !== null))
 }
 
 export type PopulationCoverage = Partial<Record<PopulationBasis | 'none', number>>
+export type HouseholdCoverage = Partial<Record<HouseholdBasis | 'none', number>>
+
+function basisCoverage(lookup: (r: string, level: RegionLevel, y: number) => { basis: string } | null, level: RegionLevel, years: readonly number[]): Record<string, number> {
+  const regions = Object.keys(AREA[level])
+  const counts: Record<string, number> = {}
+  for (const y of years) {
+    for (const r of regions) {
+      const key = lookup(r, level, y)?.basis ?? 'none'
+      counts[key] = (counts[key] ?? 0) + 1
+    }
+  }
+  const n = years.length * regions.length
+  return n === 0 ? {} : Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, v / n]))
+}
 
 /**
  * For a dataset's years at a level: the share (0–1) of region-years whose
@@ -379,16 +407,12 @@ export type PopulationCoverage = Partial<Record<PopulationBasis | 'none', number
  * to 1; empty when there are no years. Used by npm run report:denominators.
  */
 export function populationBasisCoverage(level: RegionLevel, years: readonly number[]): PopulationCoverage {
-  const regions = Object.keys(AREA[level])
-  const counts: Record<string, number> = {}
-  for (const y of years) {
-    for (const r of regions) {
-      const key = populationFor(r, level, y)?.basis ?? 'none'
-      counts[key] = (counts[key] ?? 0) + 1
-    }
-  }
-  const n = years.length * regions.length
-  return n === 0 ? {} : Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, v / n]))
+  return basisCoverage(populationFor, level, years) as PopulationCoverage
+}
+
+/** The same for household denominators. */
+export function householdBasisCoverage(level: RegionLevel, years: readonly number[]): HouseholdCoverage {
+  return basisCoverage(householdsFor, level, years) as HouseholdCoverage
 }
 
 export type DisplayMode = 'choropleth' | 'normalized-choropleth' | 'symbols'
@@ -483,13 +507,15 @@ export interface MapDecisionResult {
   options: NormalizationOption[]
   /** The dataset's measure for this metric (raw values). */
   measure: MeasureSpec
+  /** What the dataset measures (datasetProfile.ts); the options follow from it. */
+  profile: DatasetProfile
   source: 'decision' | 'rules'
   reason: string
   /** Diverging midpoint from the decision (R6.2); undefined when `source === 'rules'` or none set. */
   midpoint?: number
   /** User-facing caveat from the decision; undefined when `source === 'rules'` or none set. */
   note?: string
-  /** Rule id when `source === 'rules'`. */
+  /** Entity rule id of the profile when `source === 'rules'`. */
   rule?: string
   /** A decision existed but was ignored: stale signature, or invalid for this measure / level. */
   ignoredDecision?: 'stale' | 'invalid'
@@ -498,8 +524,8 @@ export interface MapDecisionResult {
 /**
  * The map decision for a dataset + metric at a level. A curated decision wins
  * when its signature is current and it is valid (never a raw choropleth of an
- * additive total, never a denominator the level or years lack); otherwise the
- * rule table decides.
+ * additive total, never a denominator the dataset's classification does not
+ * offer or the level or years lack); otherwise the classification decides.
  */
 export function resolveMapDecision(
   entry: DecisionEntry,
@@ -509,7 +535,8 @@ export function resolveMapDecision(
 ): MapDecisionResult {
   const m = metricOf(entry, metric)
   const measure = resolveMeasure({ defaultMetric: 'Value', ...entry }, m)
-  const options = normalizationOptions(measure, entry, m)
+  const profile = profileDataset(measure, entry, m)
+  const options = optionsForProfile(profile, entry, m)
   const years = entry.years
   const mapLevel = level === 'district' || level === 'province' ? level : null
 
@@ -521,8 +548,13 @@ export function resolveMapDecision(
     } else {
       const norm = decision.normalization
       const rawTotalChoropleth = decision.display === 'choropleth' && (measure.additive || measure.kind === 'count')
+      // The classification bounds the choice: a decision picks among the options its profile offers.
+      // Only a total the classifier cannot place (entity 'other') takes any denominator: there the
+      // reviewer's decision is the classification.
+      const unclassifiedTotal = profile.statistic === 'total' && profile.entity === 'other'
+      const outsideProfile = !!norm && norm !== 'none' && !unclassifiedTotal && !options.some((o) => o.id === norm)
       const badNormalization = decision.display === 'normalized-choropleth' &&
-        (!norm || norm === 'none' || !mapLevel || !optionAvailable(norm, mapLevel, years))
+        (!norm || norm === 'none' || !mapLevel || outsideProfile || !optionAvailable(norm, mapLevel, years))
       if (rawTotalChoropleth || badNormalization) {
         ignoredDecision = 'invalid'
       } else {
@@ -536,6 +568,7 @@ export function resolveMapDecision(
           option,
           options,
           measure,
+          profile,
           source: 'decision',
           reason: decision.reason,
           ...(typeof decision.midpoint === 'number' && Number.isFinite(decision.midpoint) ? { midpoint: decision.midpoint } : {}),
@@ -545,7 +578,6 @@ export function resolveMapDecision(
     }
   }
 
-  const rule = normalizationRuleFor(measure, entry, m)
   const display = displayModeFor(measure, entry, m, level, years)
   const option = display === 'normalized-choropleth' && mapLevel
     ? options.find((o) => optionAvailable(o, mapLevel, years)) ?? null
@@ -556,9 +588,10 @@ export function resolveMapDecision(
     option,
     options,
     measure,
+    profile,
     source: 'rules',
-    reason: rule.why,
-    rule: rule.id,
+    reason: whyFor(profile),
+    rule: profile.rules.entity,
     ...(ignoredDecision ? { ignoredDecision } : {}),
   }
 }
@@ -582,7 +615,13 @@ const MULTIPLIER: Partial<Record<NormalizationId, number>> = {
   'per-10k': 1e4,
   'per-100k': 1e5,
   'pct-population': 100,
+  'per-household': 1,
+  'per-100-households': 100,
+  'per-1000-households': 1e3,
 }
+
+/** Options that divide a quantity per person or per household, converting GWh → kWh and tonnes → kg. */
+const PER_UNIT_OPTIONS: ReadonlySet<NormalizationId> = new Set<NormalizationId>(['per-capita', 'per-household'])
 
 /** Hectares or acres → km², for `pct-area`. */
 function areaUnitToKm2(unit: string): number | null {
@@ -596,7 +635,7 @@ function areaUnitToKm2(unit: string): number | null {
 /** Factor from a stored value to the numerator in the derived unit (before dividing). */
 function numeratorFactor(measure: MeasureSpec, option: NormalizationId): number {
   const base = measure.scale
-  if (option === 'per-capita' && measure.kind !== 'currency') {
+  if (PER_UNIT_OPTIONS.has(option) && measure.kind === 'quantity') {
     const conv = PER_CAPITA_UNITS[measure.unit.trim().toLowerCase()]
     return base * (conv ? conv[1] : 1)
   }
@@ -606,23 +645,24 @@ function numeratorFactor(measure: MeasureSpec, option: NormalizationId): number 
 
 /** What a derived value was divided by, for tooltips and legends (R1.3, R9.1). */
 export interface DenominatorInfo {
-  kind: 'population' | 'land-area'
-  /** Persons, or km² of land. */
+  kind: DenominatorKind
+  /** Persons, households, or km² of land. */
   value: number
-  /** Population: the year the denominator describes (see PopulationValue.basisYear). */
+  /** Population / households: the year the denominator describes (see PopulationValue.basisYear). */
   year?: number
-  basis: PopulationBasis | AreaValue['basis']
+  basis: PopulationBasis | HouseholdBasis | AreaValue['basis']
   bracket?: [number, number]
 }
 
 function denominatorFor(region: string, level: RegionLevel, year: number, option: NormalizationId): DenominatorInfo | null {
-  if (option !== 'none' && normalizationOption(option).denominator === 'land-area') {
+  const kind = option === 'none' ? 'population' : DENOMINATOR_OF[option]
+  if (kind === 'land-area') {
     const a = areaFor(region, level)
     return a ? { kind: 'land-area', value: a.km2, basis: a.basis } : null
   }
-  const p = populationFor(region, level, year)
+  const p = kind === 'households' ? householdsFor(region, level, year) : populationFor(region, level, year)
   if (!p || p.value <= 0) return null
-  return { kind: 'population', value: p.value, year: p.basisYear, basis: p.basis, ...(p.bracket ? { bracket: p.bracket } : {}) }
+  return { kind, value: p.value, year: p.basisYear, basis: p.basis, ...(p.bracket ? { bracket: p.bracket } : {}) }
 }
 
 interface NormalizedValue {
@@ -757,6 +797,9 @@ const DEFAULT_DECIMALS: Record<NormalizationOptionId, number> = {
   'per-10k': 1,
   'per-100k': 1,
   'pct-population': 1,
+  'per-household': 0,
+  'per-100-households': 1,
+  'per-1000-households': 1,
   'per-km2': 1,
   'per-100km2': 1,
   'pct-area': 1,
@@ -796,9 +839,21 @@ export function derivedMeasure(
       const shown = conv ? conv[0] : unit
       return { ...common, kind: 'rate', unit: shown ? `${shown} per person` : 'per person', sourceDecimals: decimals }
     }
+    case 'per-household': {
+      if (measure.kind === 'currency') {
+        return { ...common, kind: 'currency', currency: measure.currency, unit: '/household', sourceDecimals: Math.min(decimals, 1) }
+      }
+      // The population over households is the average household size: "3.59 persons per household".
+      const isPopulation = measure.kind === 'count' && /^(?:persons?|people)$/i.test(unit)
+      const conv = measure.kind === 'quantity' ? PER_CAPITA_UNITS[unit.toLowerCase()] : undefined
+      const shown = isPopulation ? 'persons' : conv ? conv[0] : unit
+      return { ...common, kind: 'rate', unit: shown ? `${shown} per household` : 'per household', sourceDecimals: isPopulation && !sample ? 2 : decimals }
+    }
     case 'per-1000':
     case 'per-10k':
     case 'per-100k':
+    case 'per-100-households':
+    case 'per-1000-households':
       return { ...common, kind: 'rate', unit: descriptor.label, sourceDecimals: decimals }
     case 'per-km2':
     case 'per-100km2': {
