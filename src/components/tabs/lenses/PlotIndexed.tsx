@@ -4,6 +4,8 @@ import { useMemo } from 'react'
 import { formatValue, niceTicks } from '@/lib/formatDataValue'
 import { lineSegments, needsObservationMarkers } from '@/lib/lineGaps'
 import { dodgeLabels, INDEXED_MEASURE, indexToBase } from '@/lib/plotLens'
+import { useAppStore } from '@/store'
+import ChangeBaseSelect from '@/components/ui/ChangeBaseSelect'
 import { clip, hoverHandlers, LensCaption, linear, mutedInk, omittedText, pressable, useElementSize, type LensViewProps } from './lensShared'
 
 /**
@@ -15,7 +17,8 @@ import { clip, hoverHandlers, LensCaption, linear, mutedInk, omittedText, pressa
 export default function PlotIndexed(props: LensViewProps) {
   const { seriesData, years, picked, colorOf, selectedKey, compared, hoveredKey, currentYear, onSelectRegion, onYearChange, isDark, summaryId, title, labelOf } = props
   const [ref, { width, height }] = useElementSize<HTMLDivElement>()
-  const indexed = useMemo(() => indexToBase(seriesData, picked, years), [seriesData, picked, years])
+  const changeBase = useAppStore((s) => s.changeBase)
+  const indexed = useMemo(() => indexToBase(seriesData, picked, years, changeBase), [seriesData, picked, years, changeBase])
   if (!indexed) {
     return <p className="flex-1 text-m text-ink-2">Pick at least two series in the inspector that share a year with positive values.</p>
   }
@@ -43,7 +46,10 @@ export default function PlotIndexed(props: LensViewProps) {
     <>
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
         <span className="unit">index, {indexed.baseYear} = 100 for each series</span>
-        <span className="text-s text-ink-3">compares growth, not size · 200 = doubled since {indexed.baseYear}</span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="text-s text-ink-3">compares growth, not size · 200 = doubled since {indexed.baseYear}</span>
+          <ChangeBaseSelect label="Base year" />
+        </span>
       </div>
       <div ref={ref} className="min-h-[280px] flex-1" data-testid="plot-canvas" role="figure" aria-label={`Indexed lines, ${indexed.baseYear} = 100: ${title}`} aria-describedby={summaryId}>
         {width > 0 && (
@@ -87,8 +93,12 @@ export default function PlotIndexed(props: LensViewProps) {
         )}
       </div>
       <LensCaption>
-        Base year {indexed.baseYear}: the first year every drawn series has a positive value.
-        {indexed.omitted.count > 0 ? ` Not drawn, no shared base year: ${omittedText(indexed.omitted.names)}.` : ''}
+        {indexed.baseYear === changeBase
+          ? `Base year ${indexed.baseYear}, as chosen.`
+          : `Base year ${indexed.baseYear}: the first year every drawn series has a positive value.`}
+        {indexed.omitted.count > 0
+          ? ` Not drawn, no positive value in ${indexed.baseYear === changeBase ? indexed.baseYear : 'a shared year'}: ${omittedText(indexed.omitted.names)}.`
+          : ''}
       </LensCaption>
     </>
   )

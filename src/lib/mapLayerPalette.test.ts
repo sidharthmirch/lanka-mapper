@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { basinRankCap, gridLineShown, PLANT_CATEGORIES, PLANT_RIM, plantCategory, riverTiersFor, type ReferenceDetail } from './mapLayerPalette'
+import { basinPart, gridPart, PLANT_CATEGORIES, PLANT_RIM, plantCategory } from './mapLayerPalette'
 import { classColors } from './mapPalette'
 import { GRADIENT_PRESETS } from './uiThemePresets'
 import { deltaE2000, minPairDistance, simulate, type Vision } from './seriesPalette'
@@ -38,14 +38,17 @@ describe('a plant never melts into the region under it (D28): halo or keyline st
   })
 })
 
-describe('reference detail: main, more or all', () => {
-  it.each<[ReferenceDetail, number[], number, Array<[number | null, boolean]>]>([
-    ['main', [1], 12, [[220, true], [132, false], [null, false]]],
-    ['more', [1, 2], 30, [[220, true], [132, true], [33, false]]],
-    ['all', [1, 2, 3], Infinity, [[33, true], [null, true]]],
-  ])('%s', (detail, tiers, basins, grid) => {
-    expect(riverTiersFor(detail)).toEqual(tiers)
-    expect(basinRankCap(detail)).toBe(basins)
-    for (const [kv, shown] of grid) expect(gridLineShown(kv, detail)).toBe(shown)
+describe('every basin and grid line belongs to exactly one switchable part', () => {
+  it.each<[string, () => string, string]>([
+    ['the 12th largest basin is large', () => basinPart(12), 'basin:large'],
+    ['the 13th is medium', () => basinPart(13), 'basin:medium'],
+    ['the 30th is medium', () => basinPart(30), 'basin:medium'],
+    ['the 31st is small', () => basinPart(31), 'basin:small'],
+    ['220 kV', () => gridPart(220), 'grid:220'],
+    ['132 kV', () => gridPart(132), 'grid:132'],
+    ['33 kV is lower', () => gridPart(33), 'grid:lower'],
+    ['no recorded voltage is lower', () => gridPart(null), 'grid:lower'],
+  ])('%s', (_label, part, expected) => {
+    expect(part()).toBe(expected)
   })
 })

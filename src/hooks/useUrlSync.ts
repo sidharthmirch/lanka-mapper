@@ -26,6 +26,8 @@ export function readUrlState(search: string): UrlAnalysisState {
   if (norm && norm !== 'auto') state.norm = norm
   const lens = parsePlotLens(params.get('lens'))
   if (lens) state.lens = lens
+  const base = Number(params.get('base'))
+  if (params.has('base') && Number.isInteger(base) && base > 1000 && base < 3000) state.base = base
   // Sources tab: `source` (and `section`) open one source's detail; absent = the list.
   if (state.tab === 'sources') state.source = parseSourceView(params.get('source'), params.get('section'))
   return state
@@ -43,6 +45,8 @@ interface SyncedSlice {
   lens?: PlotLensId | null
   /** Written only on the Sources tab. */
   source?: SourceView | null
+  /** Year change is measured from; null (omitted) = previous observation. */
+  base?: number | null
 }
 
 export function buildUrlSearch(slice: SyncedSlice): string {
@@ -52,6 +56,7 @@ export function buildUrlSearch(slice: SyncedSlice): string {
     if (slice.metric && slice.metric !== slice.defaultMetric) params.set('metric', slice.metric)
     params.set('year', String(slice.year))
     if (slice.norm !== 'auto') params.set('norm', slice.norm)
+    if (slice.base) params.set('base', String(slice.base))
   }
   if (slice.region) params.set('region', slice.region)
   if (slice.tab !== 'map') params.set('tab', slice.tab)
@@ -76,6 +81,7 @@ function sliceOf(state: ReturnType<typeof useAppStore.getState>): SyncedSlice {
     norm: state.valueMode,
     lens: state.plotLens,
     source: state.sourceView,
+    base: state.changeBase,
   }
 }
 
@@ -91,11 +97,13 @@ function applyUrlState(url: UrlAnalysisState) {
     void store.loadDataset(url.dataset, url.year ?? store.currentYear, url.metric).then(() => {
       useAppStore.getState().setValueMode(url.norm ?? 'auto')
       useAppStore.getState().setPlotLens(url.lens ?? null)
+      useAppStore.getState().setChangeBase(url.base ?? null)
       useAppStore.getState().selectRegion(url.region || null)
     })
     return
   }
   if ((url.lens ?? null) !== store.plotLens) store.setPlotLens(url.lens ?? null)
+  if ((url.base ?? null) !== store.changeBase) store.setChangeBase(url.base ?? null)
   if (url.tab === 'sources' && sourceKey(url.source) !== sourceKey(store.sourceView)) store.setSourceView(url.source ?? null)
   if ((url.norm ?? 'auto') !== store.valueMode) store.setValueMode(url.norm ?? 'auto')
   if (url.year !== undefined && url.year !== store.currentYear) store.setYear(url.year)
@@ -119,7 +127,7 @@ export function useUrlSync(enabled: boolean) {
       if (next === window.location.search) return
       const a = sliceOf(state)
       const b = sliceOf(prev)
-      const navigational = a.dataset !== b.dataset || a.metric !== b.metric || a.region !== b.region || a.tab !== b.tab || a.norm !== b.norm || a.lens !== b.lens
+      const navigational = a.dataset !== b.dataset || a.metric !== b.metric || a.region !== b.region || a.tab !== b.tab || a.norm !== b.norm || a.lens !== b.lens || a.base !== b.base
         || sourceKey(a.source) !== sourceKey(b.source)
       const url = `${window.location.pathname}${next}${window.location.hash}`
       if (navigational) window.history.pushState(null, '', url)

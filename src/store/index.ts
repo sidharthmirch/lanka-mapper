@@ -24,7 +24,7 @@ import { canonicalProvinceName, provinceOfDistrict } from '@/lib/regionNames'
 import type { ValueMode } from '@/lib/displayedValues'
 import type { SourceView } from '@/lib/sourceInventory'
 import { NO_FILTERS, type DatasetFilters } from '@/lib/datasetFilters'
-import { PLANT_CATEGORIES, type ReferenceDetail } from '@/lib/mapLayerPalette'
+import { ALL_REFERENCE_PARTS, PLANT_CATEGORIES, type ReferencePart } from '@/lib/mapLayerPalette'
 
 interface LoadDatasetOptions {
   forceRefresh?: boolean
@@ -47,6 +47,8 @@ export interface UrlAnalysisState {
   norm?: ValueMode
   /** Plots lens; omitted means automatic. */
   lens?: PlotLensId
+  /** Year change is measured from; omitted means each region's previous observation. */
+  base?: number
   /** Sources tab: the open source and section (URL-only, never persisted). */
   source?: SourceView | null
 }
@@ -103,6 +105,8 @@ interface AppState {
   plotSeriesAuto: boolean
   /** Chart form on the Plots tab; null = the lens the data defaults to (src/lib/plotLens.ts). */
   plotLens: PlotLensId | null
+  /** Year change is measured from in every view; null = each region's previous observation. */
+  changeBase: number | null
   /** Sources tab: the source whose detail is open; null = the source list. URL-only, not persisted. */
   sourceView: SourceView | null
   loading: boolean
@@ -134,10 +138,8 @@ interface AppState {
   /** Names on major rivers and on basins. */
   showRiverLabels: boolean
   showBasinLabels: boolean
-  /** How much of each reference layer is drawn: the main features, more, or all (see mapLayerPalette). */
-  riverDetail: ReferenceDetail
-  basinDetail: ReferenceDetail
-  gridDetail: ReferenceDetail
+  /** Parts of the rivers, basins and grid layers that are drawn (REFERENCE_PARTS ids). */
+  referenceParts: ReferencePart[]
   /** The map's floating layers panel. */
   layersPanelOpen: boolean
   /** Catalog filter shared by search, the picker, related datasets and the random pick. */
@@ -185,7 +187,7 @@ interface AppState {
   setPlantCategories: (ids: string[]) => void
   setShowRiverLabels: (show: boolean) => void
   setShowBasinLabels: (show: boolean) => void
-  setReferenceDetail: (layer: 'river' | 'basin' | 'grid', detail: ReferenceDetail) => void
+  toggleReferencePart: (part: ReferencePart) => void
   setLayersPanelOpen: (open: boolean) => void
   setDatasetFilters: (patch: Partial<DatasetFilters>) => void
   clearDatasetFilters: () => void
@@ -194,6 +196,7 @@ interface AppState {
   setPlotYearRange: (range: [number, number]) => void
   setPlotSeriesSelection: (names: string[]) => void
   setPlotLens: (lens: PlotLensId | null) => void
+  setChangeBase: (base: number | null) => void
   setSourceView: (view: SourceView | null) => void
   setThemeMode: (mode: ThemeMode) => void
   setGradientPresetId: (id: string) => void
@@ -336,6 +339,7 @@ export const useAppStore = create<AppState>()(
         plotSeriesSelection: [],
         plotSeriesAuto: true,
         plotLens: null,
+        changeBase: null,
         sourceView: null,
         loading: false,
         error: null,
@@ -354,9 +358,7 @@ export const useAppStore = create<AppState>()(
         plantCategories: PLANT_CATEGORIES.map((c) => c.id),
         showRiverLabels: true,
         showBasinLabels: true,
-        riverDetail: 'all',
-        basinDetail: 'all',
-        gridDetail: 'all',
+        referenceParts: ALL_REFERENCE_PARTS,
         layersPanelOpen: false,
         datasetFilters: NO_FILTERS,
         inspectorCompare: false,
@@ -432,6 +434,7 @@ export const useAppStore = create<AppState>()(
           // The link's "Show as" choice, or the recommendation.
           if (url.dataset || url.norm) next.valueMode = url.norm ?? 'auto'
           if (url.dataset || url.lens) next.plotLens = url.lens ?? null
+          if (url.dataset || url.base) next.changeBase = url.base ?? null
           if (url.source !== undefined) next.sourceView = url.source
           if (url.region !== undefined) {
             const province = url.region ? canonicalProvinceName(url.region) : null
@@ -712,7 +715,9 @@ export const useAppStore = create<AppState>()(
         setPlantCategories: (ids) => set({ plantCategories: ids }),
         setShowRiverLabels: (show) => set({ showRiverLabels: show }),
         setShowBasinLabels: (show) => set({ showBasinLabels: show }),
-        setReferenceDetail: (layer, detail) => set(layer === 'river' ? { riverDetail: detail } : layer === 'basin' ? { basinDetail: detail } : { gridDetail: detail }),
+        toggleReferencePart: (part) => set((st) => ({
+          referenceParts: st.referenceParts.includes(part) ? st.referenceParts.filter((p) => p !== part) : [...st.referenceParts, part],
+        })),
         setLayersPanelOpen: (open) => set({ layersPanelOpen: open }),
         setDatasetFilters: (patch) => set((state) => ({ datasetFilters: { ...state.datasetFilters, ...patch } })),
         clearDatasetFilters: () => set({ datasetFilters: NO_FILTERS }),
@@ -727,6 +732,7 @@ export const useAppStore = create<AppState>()(
         setPlotYearRange: (range) => set({ plotYearRange: range }),
         setPlotSeriesSelection: (names) => set({ plotSeriesSelection: names, plotSeriesAuto: false }),
         setPlotLens: (lens) => set({ plotLens: lens }),
+        setChangeBase: (base) => set({ changeBase: base }),
         setSourceView: (view) => set({ sourceView: view }),
         setThemeMode: (mode) => set({ themeMode: mode }),
         setValueMode: (mode) => set({ valueMode: mode }),
@@ -833,9 +839,7 @@ export const useAppStore = create<AppState>()(
           plantCategories: state.plantCategories,
           showRiverLabels: state.showRiverLabels,
           showBasinLabels: state.showBasinLabels,
-          riverDetail: state.riverDetail,
-          basinDetail: state.basinDetail,
-          gridDetail: state.gridDetail,
+          referenceParts: state.referenceParts,
         }),
       },
     ),

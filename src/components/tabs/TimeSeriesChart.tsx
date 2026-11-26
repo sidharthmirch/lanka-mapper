@@ -48,6 +48,7 @@ import { orderSeriesByMagnitude } from '@/lib/seriesOrder'
 import { sourceShortLabel } from '@/lib/sourceLabels'
 import type { ValueQuality } from '@/lib/qualityRegister'
 import { hoverEnter, hoverLeave, useHoveredRegion } from '@/store/hover'
+import { useAppStore } from '@/store'
 import SuspectMark from '@/components/ui/SuspectMark'
 import { themeTokens } from '@/lib/themeTokens'
 
@@ -321,6 +322,7 @@ export default function TimeSeriesChart({
   const shownYear = lensYear(lensYears, currentYear)
   const slopeEnds = useMemo(() => (shownLens === 'slope' ? slopeEndpoints(seriesData, lensYears) : null), [shownLens, seriesData, lensYears])
 
+  const changeBase = useAppStore((st) => st.changeBase)
   const summary = useMemo(() => {
     const first = lensYears[0]
     const last = lensYears[lensYears.length - 1]
@@ -352,7 +354,7 @@ export default function TimeSeriesChart({
       })
     }
     if (shownLens === 'indexed') {
-      const ix = indexToBase(seriesData, rendered, lensYears)
+      const ix = indexToBase(seriesData, rendered, lensYears, changeBase)
       if (!ix || first === undefined || last === undefined) return ''
       return summarizePlot({
         measure: `${measureTitle}, indexed to ${ix.baseYear} = 100`, window: [first, last], selectedCount: rendered.length,
@@ -376,7 +378,7 @@ export default function TimeSeriesChart({
         return { name, first: at(observed[0]), last: at(observed[observed.length - 1]) }
       }),
     })
-  }, [shownLens, shownYear, slopeEnds, lensYears, profile.parts, allValues, measure, regionNoun, names, measureTitle, minYear, maxYear, effectiveNames.length, formatInline, rendered, filteredYears, seriesData])
+  }, [shownLens, shownYear, slopeEnds, lensYears, profile.parts, allValues, measure, regionNoun, names, measureTitle, minYear, maxYear, effectiveNames.length, formatInline, rendered, filteredYears, seriesData, changeBase])
 
   /** Nearest drawn line to the pointer at the hovered year (D67): pixel distance within the plot area. */
   const handleLineHover = (state: { activeLabel?: unknown } | null, event?: ReactMouseEvent<SVGGraphicsElement>) => {

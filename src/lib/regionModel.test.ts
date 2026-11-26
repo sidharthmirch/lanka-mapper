@@ -47,3 +47,17 @@ describe('buildRegionModel', () => {
     expect(model.expectedCount).toBe(9)
   })
 })
+
+describe('change is measured from a chosen base year where the data allows it', () => {
+  const rows = [{ name: 'Colombo', district: 'Colombo', value: 2375 }, { name: 'Kandy', district: 'Kandy', value: 1461 }]
+  const seriesData = { Colombo: { 1871: 98, 2012: 2324, 2024: 2375 }, Kandy: { 2012: 1375, 2024: 1461 } }
+  it.each<[string, number | null, Record<string, { year: number; value: number } | null>]>([
+    ['no base: each region\'s previous observation', null, { Colombo: { year: 2012, value: 2324 }, Kandy: { year: 2012, value: 1375 } }],
+    ['a base year: every region from that year, none for a region without it', 1871, { Colombo: { year: 1871, value: 98 }, Kandy: null }],
+    ['a base no region has: falls back to the previous observation', 1901, { Colombo: { year: 2012, value: 2324 }, Kandy: { year: 2012, value: 1375 } }],
+    ['a base not before the year: falls back', 2024, { Colombo: { year: 2012, value: 2324 }, Kandy: { year: 2012, value: 1375 } }],
+  ])('%s', (_label, baseYear, expected) => {
+    const model = buildRegionModel({ data: rows, level: 'district', year: 2024, additive: true, seriesData, baseYear })!
+    expect(Object.fromEntries(model.rows.map((r) => [r.name, r.previous]))).toEqual(expected)
+  })
+})

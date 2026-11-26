@@ -185,12 +185,13 @@ describe('spread, grid and panels never turn a missing value into zero (D82, D43
 })
 
 describe('indexing rebases every series to 100 at a common positive year (D41)', () => {
-  it.each<[string, SeriesData, number | null, Record<string, Record<number, number>> | null, string[]]>([
-    ['first common year is the base', { A: { 2000: 0, 2001: 50, 2002: 100 }, B: { 2000: 2, 2001: 4, 2002: 2 } }, 2001, { A: { 2000: 0, 2001: 100, 2002: 200 }, B: { 2000: 50, 2001: 100, 2002: 50 } }, []],
-    ['a series sharing no year is dropped and named', { A: { 2000: 1, 2001: 2 }, B: { 2000: 4, 2001: 8 }, C: { 2002: 5 } }, 2000, { A: { 2000: 100, 2001: 200 }, B: { 2000: 100, 2001: 200 } }, ['C']],
-    ['no common positive year → null', { A: { 2000: 1 }, B: { 2001: 1 } }, null, null, []],
-  ])('%s', (_label, data, base, values, dropped) => {
-    const r = indexToBase(data, Object.keys(data), [2000, 2001, 2002])
+  it.each<[string, SeriesData, number | null, number | null, Record<string, Record<number, number>> | null, string[]]>([
+    ['first common year is the base', { A: { 2000: 0, 2001: 50, 2002: 100 }, B: { 2000: 2, 2001: 4, 2002: 2 } }, null, 2001, { A: { 2000: 0, 2001: 100, 2002: 200 }, B: { 2000: 50, 2001: 100, 2002: 50 } }, []],
+    ['a series sharing no year is dropped and named', { A: { 2000: 1, 2001: 2 }, B: { 2000: 4, 2001: 8 }, C: { 2002: 5 } }, null, 2000, { A: { 2000: 100, 2001: 200 }, B: { 2000: 100, 2001: 200 } }, ['C']],
+    ['no common positive year → null', { A: { 2000: 1 }, B: { 2001: 1 } }, null, null, null, []],
+    ['a chosen base year wins; a series without it is named', { A: { 2000: 2, 2002: 4 }, B: { 2001: 5, 2002: 10 } }, 2000, 2000, { A: { 2000: 100, 2002: 200 } }, ['B']],
+  ])('%s', (_label, data, preferred, base, values, dropped) => {
+    const r = indexToBase(data, Object.keys(data), [2000, 2001, 2002], preferred)
     expect(r ? [r.baseYear, r.values, r.omitted.names] : [null, null, []]).toEqual([base, values, dropped])
   })
 })

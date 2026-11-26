@@ -17,6 +17,8 @@ import { denominatorText, noDataText, type DisplayedRow } from '@/lib/displayedV
 import type { ValueQuality } from '@/lib/qualityRegister'
 import SuspectMark from '@/components/ui/SuspectMark'
 import { hoverEnter, hoverLeave, useHoveredElsewhere } from '@/store/hover'
+import { useAppStore } from '@/store'
+import { changeColor, changeScaleMax, changeToneOf } from '@/lib/changeTone'
 import type { DisplayMode, NormalizationOption } from '@/lib/normalize'
 import {
   calculateMapSafeInsets,
@@ -25,7 +27,7 @@ import {
   type OverlayRect,
 } from '@/lib/mapViewport'
 import MapDataLayers from './MapDataLayers'
-import liftStyles from './regionLift.module.css'
+import { LIFT_LABEL_DELAY_MS, MAP_PANES } from '@/lib/mapPanes'
 import FilterCenterFocusIcon from '@mui/icons-material/FilterCenterFocus'
 
 interface SriLankaMapProps {
@@ -106,11 +108,53 @@ interface RegionProperties {
 type RegionFeature = Feature<Geometry, RegionProperties>
 
 /**
- * The hovered region is redrawn, lifted, in its own SVG pane above the choropleth canvas and
- * below the reference lines (430) and labels (450). The base polygons are never restyled or
- * reordered on hover, so nothing drawn on the shared canvas can be covered by a hover.
+ * The hovered region is redrawn, lifted, in its own SVG pane above the choropleth canvas (400)
+ * and the reference lines (430), below the labels (450). Copies of the lines are clipped to it
+ * there (`LIFT_CLIP_ID`), so they rise with it. The base polygons are never restyled or reordered.
  */
-const LIFT_PANE = 'region-lift'
+const LIFT_PANE = MAP_PANES.lift.name
+const LIFT_CLIP_ID = 'region-lift-clip'
+/** Hover this long before the rest of the map softens; short moves between regions keep it. */
+const DWELL_MS = 450
+const DWELL_RELEASE_MS = 200
+
+/** Mirror the lifted outlines into the clip path the line copies use, following every redraw. */
+function useLiftClip(renderer: L.SVG, layers: ReadonlySet<L.GeoJSON>, version: number) {
+  useEffect(() => {
+    const svg = (renderer as unknown as { _container?: SVGSVGElement })._container
+    if (!svg) return undefined
+    let defs = svg.querySelector('defs')
+    if (!defs) {
+      defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs')
+      svg.prepend(defs)
+    }
+    let clip = defs.querySelector<SVGClipPathElement>(`#${LIFT_CLIP_ID}`)
+    if (!clip) {
+      clip = document.createElementNS('http://www.w3.org/2000/svg', 'clipPath')
+      clip.id = LIFT_CLIP_ID
+      defs.append(clip)
+    }
+    clip.replaceChildren()
+    const observers: MutationObserver[] = []
+    layers.forEach((group) => {
+      group.eachLayer((l: L.Layer) => {
+        const source = (l as unknown as { _path?: SVGPathElement })._path
+        if (!source) return
+        const copy = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+        const sync = () => copy.setAttribute('d', source.getAttribute('d') ?? '')
+        sync()
+        clip!.append(copy)
+        const observer = new MutationObserver(sync)
+        observer.observe(source, { attributes: true, attributeFilter: ['d'] })
+        observers.push(observer)
+      })
+    })
+    return () => {
+      observers.forEach((o) => o.disconnect())
+      clip?.replaceChildren()
+    }
+  }, [renderer, layers, version])
+}
 
 type PendingTooltipMove =
   | { kind: 'region'; featureKey: string; x: number; y: number }
@@ -215,6 +259,8 @@ interface HoverTooltipState {
   detail: string | null
   /** "3rd of 25 districts" (hidden during playback). */
   context: string | null
+  /** Change since the chosen base year, when the reader picked one; tone is the change colour. */
+  change?: { text: string; tone: string } | null
   /** Shown instead of a value: "No data for 1971", "No population estimate for 1971", or why a value is withheld. */
   empty: string | null
   /** Why the value on screen is marked suspect (data-quality register). */
@@ -514,10 +560,15 @@ export default function SriLankaMap({
    * year; for a rate, the raw total and the denominator; then the rank. Rank
    * is hidden during playback, as before.
    */
+  const changeBase = useAppStore((s) => s.changeBase)
+  const changeToneMax = useMemo(
+    () => changeScaleMax((model?.rows ?? []).map((r) => changeToneOf(r.value, r.previous?.value, measure.kind)).filter((v): v is number => v !== null && Number.isFinite(v))),
+    [model, measure.kind],
+  )
   const describeHover = (
     owner: string | null,
     row: DisplayedRow | undefined,
-  ): Pick<HoverTooltipState, 'value' | 'detail' | 'context' | 'empty' | 'suspect'> => {
+  ): Pick<HoverTooltipState, 'value' | 'detail' | 'context' | 'change' | 'empty' | 'suspect'> => {
     const quality = owner ? qualityAt?.(owner) ?? null : null
     if (!row || !Number.isFinite(row.value)) {
       const missing = owner && missingDenominator.has(owner.toLowerCase()) && option
@@ -540,7 +591,15 @@ export default function SriLankaMap({
       const share = ranked.share !== null ? ` · ${formatShare(ranked.share)} of total` : ''
       context = `${formatRank(ranked.rank, model.count)} ${noun}${share}`
     }
-    return { value, detail, context, empty: null, suspect: quality?.action === 'flag' ? quality.text : null }
+    // Only a base the reader chose is shown here; the previous observation stays in the profile.
+    const since = ranked?.previous && changeBase !== null && ranked.previous.year === changeBase ? ranked.previous : null
+    const change = since
+      ? {
+          text: `${formatValue(ranked!.value - since.value, measure, 'delta', { domain: model?.domain })} since ${since.year}`,
+          tone: changeColor(changeToneOf(ranked!.value, since.value, measure.kind) ?? 0, changeToneMax),
+        }
+      : null
+    return { value, detail, context, change, empty: null, suspect: quality?.action === 'flag' ? quality.text : null }
   }
   // One persistent slot per boundary level. Loading into separate states (rather
   // than overwriting a single one on every level switch) is what keeps the layer
@@ -1011,27 +1070,104 @@ export default function SriLankaMap({
   )
   const liftsSelection = liftFeatures.some((f) => selectedNames.has((f.properties?.name ?? '').toLowerCase()))
   const liftRenderer = useMemo(() => L.svg({ pane: LIFT_PANE }), [])
-  // Leaflet reads `renderer` and `className` when it creates each path, so they go in as layer options.
-  const liftLayerOptions = { renderer: liftRenderer, className: liftStyles.lift } as object
-  const liftLineOptions = { renderer: liftRenderer, className: `${liftStyles.lift} ${liftStyles.liftLine}` } as object
+  // Circles draw in SVG, not canvas: only the circles take the pointer, so the regions below keep their hover.
+  const symbolRenderer = useMemo(() => L.svg({ pane: MAP_PANES.symbols.name }), [])
+  const symbolLayerOptions = { renderer: symbolRenderer } as object
+  // Leaflet reads `renderer` when it creates each path, so it goes in as a layer option.
+  const liftLayerOptions = { renderer: liftRenderer } as object
+  // A light edge in both themes; the selection keeps its yellow-over-dark outline (DESIGN.md: yellow = selected).
+  const liftEdge = isDarkMode ? themeTokens(true).ink : '#ffffff'
   const liftStyle = (feature: RegionFeature): PathOptions => {
     const base = polygonStyle(feature)
     const name = (feature.properties?.name ?? '').toLowerCase()
     const selected = selectedNames.has(name)
-    const compared = !selected && comparisonRegions.some((r) => r.toLowerCase() === name)
-    // The exact class colour, opaque: the lifted tile shows the published stop, never a mix (D24).
+    // The exact class colour, opaque: the lifted sheet shows the published stop, never a mix (D24).
     const fill = typeof base.fillColor === 'string' && base.fillColor !== 'transparent' && (base.fillOpacity ?? 0) > 0 ? base.fillColor : null
     return {
       fill: fill !== null,
       fillColor: fill ?? undefined,
       fillOpacity: 1,
-      color: selected ? MAP_SELECTION.companion : hoverInk,
+      color: selected ? MAP_SELECTION.companion : liftEdge,
       weight: selected ? MAP_SELECTION.companionWeight : 2.5,
       opacity: 1,
-      dashArray: compared ? '5 4' : undefined,
       lineJoin: 'round',
     }
   }
+  // Outlines drawn above the clipped lines: the selection's yellow, or a pinned region's dashed ink.
+  const liftOutline = (feature: RegionFeature): PathOptions | null => {
+    const name = (feature.properties?.name ?? '').toLowerCase()
+    if (selectedNames.has(name)) return { color: MAP_SELECTION.outline, weight: MAP_SELECTION.outlineWeight, fill: false, opacity: 1, lineJoin: 'round' }
+    if (comparisonRegions.some((r) => r.toLowerCase() === name)) return { color: themeTokens(isDarkMode).ink, weight: 2, dashArray: '5 4', fill: false, opacity: 1 }
+    return null
+  }
+
+  // The lifted fills, for the clip path; fills go to the back so the clipped lines draw over them.
+  const [liftFills, setLiftFills] = useState<ReadonlySet<L.GeoJSON>>(() => new Set())
+  const [liftVersion, setLiftVersion] = useState(0)
+  useLiftClip(liftRenderer, liftFills, liftVersion)
+  const onLiftFillAdd = useCallback((e: L.LeafletEvent) => {
+    const group = e.target as L.GeoJSON
+    group.eachLayer((l) => (l as L.Path).bringToBack())
+    setLiftFills((current) => new Set(current).add(group))
+    setLiftVersion((v) => v + 1)
+  }, [])
+  const onLiftFillRemove = useCallback((e: L.LeafletEvent) => {
+    const group = e.target as L.GeoJSON
+    setLiftFills((current) => {
+      const next = new Set(current)
+      next.delete(group)
+      return next
+    })
+  }, [])
+  const onLiftOutlineAdd = useCallback((e: L.LeafletEvent) => {
+    (e.target as L.GeoJSON).eachLayer((l) => (l as L.Path).bringToFront())
+  }, [])
+
+  // The whole lift pane rises and tilts about the lifted region's centre.
+  useEffect(() => {
+    const pane = mapInstance?.getPane(LIFT_PANE)
+    if (!mapInstance || !pane) return undefined
+    if (liftFeatures.length === 0) {
+      delete pane.dataset.lifted
+      return undefined
+    }
+    const place = () => {
+      const centre = mapInstance.latLngToLayerPoint(L.geoJSON(liftFeatures as Feature[]).getBounds().getCenter())
+      pane.style.transformOrigin = `${centre.x}px ${centre.y}px`
+    }
+    place()
+    pane.dataset.lifted = ''
+    mapInstance.on('zoomend viewreset', place)
+    return () => {
+      mapInstance.off('zoomend viewreset', place)
+    }
+  }, [mapInstance, liftFeatures])
+
+  // The regions whose circle rides with the lift: the lifted districts, or their province for provincial data.
+  const liftedOwners = useMemo(() => new Set(liftFeatures.flatMap((f) => {
+    const name = f.properties?.name ?? ''
+    return isProvinceData && renderLevel !== 'province' ? [name, DISTRICT_TO_PROVINCE[name] ?? ''] : [name]
+  }).map((n) => n.toLowerCase())), [liftFeatures, isProvinceData, renderLevel])
+
+  // Labels are redrawn on the lifted region once it has held still for a moment.
+  const liftKey = liftFeatures.map((f) => `${f.properties?.name ?? ''}|${f.properties?.district ?? ''}`).join(',')
+  const [liftSettled, setLiftSettled] = useState(false)
+  useEffect(() => {
+    setLiftSettled(false)
+    if (!liftKey) return undefined
+    const timer = window.setTimeout(() => setLiftSettled(true), LIFT_LABEL_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [liftKey])
+
+  // After a short dwell on the map the rest of it softens; quick moves between regions keep it.
+  const [dwell, setDwell] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDwell(Boolean(mapHover)), mapHover ? DWELL_MS : DWELL_RELEASE_MS)
+    return () => window.clearTimeout(timer)
+  }, [mapHover])
+  useEffect(() => {
+    mapInstance?.getContainer().classList.toggle('map-dwell', dwell && Boolean(mapHover))
+  }, [mapInstance, dwell, mapHover])
 
   useEffect(() => {
     if (!mapInstance) return
@@ -1100,22 +1236,15 @@ export default function SriLankaMap({
           </>
         )}
 
-        <Pane name={LIFT_PANE} style={{ zIndex: 420, pointerEvents: 'none' }}>
+        <Pane name={LIFT_PANE} style={{ zIndex: MAP_PANES.lift.zIndex, pointerEvents: 'none' }}>
           {liftFeatures.map((feature, i) => {
             const name = feature.properties?.name ?? String(i)
-            const selected = selectedNames.has(name.toLowerCase())
+            const outline = liftOutline(feature)
             const key = `lift-${geoJsonKey}-${name}-${feature.properties?.district ?? ''}`
             return (
               <Fragment key={key}>
-                <GeoJSON data={feature} interactive={false} style={() => liftStyle(feature)} {...liftLayerOptions} />
-                {selected && (
-                  <GeoJSON
-                    data={feature}
-                    interactive={false}
-                    style={() => ({ color: MAP_SELECTION.outline, weight: MAP_SELECTION.outlineWeight, fill: false, opacity: 1, lineJoin: 'round' })}
-                    {...liftLineOptions}
-                  />
-                )}
+                <GeoJSON data={feature} interactive={false} style={() => liftStyle(feature)} eventHandlers={{ add: onLiftFillAdd, remove: onLiftFillRemove }} {...liftLayerOptions} />
+                {outline && <GeoJSON data={feature} interactive={false} style={() => outline} eventHandlers={{ add: onLiftOutlineAdd }} {...liftLayerOptions} />}
               </Fragment>
             )
           })}
@@ -1133,8 +1262,25 @@ export default function SriLankaMap({
           showGrid={showGrid}
           showBasins={showBasins}
           isDark={isDarkMode}
+          lift={{ renderer: liftRenderer, features: liftFeatures, settled: liftSettled }}
         />
 
+        {/* The lifted region's circle rides up with it; the original stays below, covered. */}
+        {showCircles && symbolPoints.filter((p) => liftedOwners.has(p.regionName.toLowerCase())).map(({ centroid, regionName, radius }) => {
+          const style = isSymbols ? (isDarkMode ? SYMBOL_STYLE.dark : SYMBOL_STYLE.light) : (isDarkMode ? SYMBOL_STYLE.overlayDark : SYMBOL_STYLE.overlayLight)
+          return (
+            <CircleMarker
+              key={`lift-point-${regionName}`}
+              center={centroid}
+              radius={radius}
+              interactive={false}
+              pathOptions={{ color: style.stroke, weight: 1.25, fillColor: style.fill, fillOpacity: style.opacity }}
+              {...liftLayerOptions}
+            />
+          )
+        })}
+
+        <Pane name={MAP_PANES.symbols.name} style={{ zIndex: MAP_PANES.symbols.zIndex, pointerEvents: 'none' }}>
         {showCircles && symbolPoints.map(({ centroid, regionName, radius }) => {
           const isSelected = isProvinceData
             ? selectedProvince?.toLowerCase() === regionName.toLowerCase()
@@ -1148,8 +1294,7 @@ export default function SriLankaMap({
             <CircleMarker
               key={`point-${regionName}-${isSelected ? 'sel' : ''}`}
               center={centroid}
-              /** Above overlayPane GeoJSON so province `bringToFront()` does not block centroid hit-testing. */
-              pane="markerPane"
+              {...symbolLayerOptions}
               radius={radius}
               pathOptions={{
                 color: isSelected ? MAP_SELECTION.outline : hoveredElsewhere === regionName.toLowerCase() ? hoverInk : style.stroke,
@@ -1192,6 +1337,7 @@ export default function SriLankaMap({
             />
           )
         })}
+        </Pane>
       </MapContainer>
 
       {renderLevel === 'city' && cityGeojsonLoading && !cityGeojson && (
@@ -1257,6 +1403,7 @@ export default function SriLankaMap({
               <div className="num mt-1 text-l font-bold text-ink">{hoverTooltip.value}</div>
               {hoverTooltip.detail && <div className="num mt-0.5 text-s text-ink-2">{hoverTooltip.detail}</div>}
               {hoverTooltip.context && <div className="num mt-0.5 text-s text-ink-2">{hoverTooltip.context}</div>}
+              {hoverTooltip.change && <div className="num mt-0.5 text-s font-semibold" style={{ color: hoverTooltip.change.tone }}>{hoverTooltip.change.text}</div>}
               {hoverTooltip.suspect && (
                 <div data-testid="map-tooltip-suspect" className="mt-1 flex items-start gap-1 text-s text-ink-2">
                   <SuspectMark text={hoverTooltip.suspect} size={12} decorative />

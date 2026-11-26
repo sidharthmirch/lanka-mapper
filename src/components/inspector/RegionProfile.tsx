@@ -16,6 +16,8 @@ import {
 import { domainSpecs, readIndicator, useDistrictIndicators, useIndicatorSnapshots, type DistrictIndicator } from '@/hooks/useDistrictIndicators'
 import { changeColor, changeScaleMax, changeToneOf } from '@/lib/changeTone'
 import { useAnimatedScalar } from '@/hooks/useAnimatedScalar'
+import { useAppStore } from '@/store'
+import ChangeBaseSelect from '@/components/ui/ChangeBaseSelect'
 
 interface RegionProfileProps {
   name: string
@@ -120,6 +122,9 @@ export default function RegionProfile({
   const activeEntry = useMemo(() => manifest.find((d) => d.id === datasetId) ?? null, [manifest, datasetId])
   const domainSet = useMemo(() => domainSpecs(activeEntry, manifest, isDistrict ? 'district' : 'province'), [activeEntry, manifest, isDistrict])
   const { snapshots: domainSnaps, loading: domainLoading } = useIndicatorSnapshots(domainSet.specs)
+  // The chosen base year, once the model measured from it (otherwise each region's previous observation).
+  const changeBase = useAppStore((st) => st.changeBase)
+  const baseInUse = changeBase !== null && model?.rows.some((r) => r.previous?.year === changeBase) ? changeBase : null
   const toneMax = useMemo(
     () => changeScaleMax((model?.rows ?? []).map((r) => changeToneOf(r.value, r.previous?.value, measure.kind)).filter((v): v is number => v !== null && Number.isFinite(v))),
     [model, measure.kind],
@@ -191,11 +196,12 @@ export default function RegionProfile({
                   </span>
                 </Row>
               ) : (
-                <Row label="Change">
-                  <span className="font-normal text-ink-3">no earlier observation</span>
+                <Row label={baseInUse !== null ? `Change since ${baseInUse}` : 'Change'}>
+                  <span className="font-normal text-ink-3">{baseInUse !== null ? `no value in ${baseInUse}` : 'no earlier observation'}</span>
                 </Row>
               )}
             </dl>
+            <ChangeBaseSelect className="mt-1.5" />
           </>
         ) : (
           <p className="text-s text-ink-2">

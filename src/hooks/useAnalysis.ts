@@ -38,12 +38,12 @@ export function useActiveMeasure(): MeasureSpec {
 /** Ranks, shares, means and previous observations for the regions on screen. */
 export function useRegionModel(): RegionModel | null {
   const measure = useActiveMeasure()
-  const { data, level, year, seriesData } = useAppStore(
-    useShallow((s) => ({ data: s.data, level: s.currentDatasetLevel, year: s.currentYear, seriesData: s.seriesData })),
+  const { data, level, year, seriesData, baseYear } = useAppStore(
+    useShallow((s) => ({ data: s.data, level: s.currentDatasetLevel, year: s.currentYear, seriesData: s.seriesData, baseYear: s.changeBase })),
   )
   return useMemo(
-    () => buildRegionModel({ data, level, year, additive: measure.additive, seriesData }),
-    [data, level, year, measure.additive, seriesData],
+    () => buildRegionModel({ data, level, year, additive: measure.additive, seriesData, baseYear }),
+    [data, level, year, measure.additive, seriesData, baseYear],
   )
 }
 

@@ -35,3 +35,18 @@ describe('lens in the URL', () => {
     expect(readUrlState('?dataset=x&tab=plots&lens=pie').lens).toBeUndefined()
   })
 })
+
+describe('base year in the URL', () => {
+  // One rule: a chosen base round-trips; the previous-observation default never appears; a malformed one is dropped.
+  it.each<[string, number | null, number | undefined]>([
+    ['a chosen year', 1871, 1871],
+    ['previous observation is the default', null, undefined],
+  ])('%s', (_label, base, expected) => {
+    const search = buildUrlSearch({ ...slice, norm: 'auto', base })
+    expect(readUrlState(search).base).toBe(expected)
+  })
+
+  it('drops a malformed base', () => {
+    expect(readUrlState('?dataset=x&base=abc').base).toBeUndefined()
+  })
+})

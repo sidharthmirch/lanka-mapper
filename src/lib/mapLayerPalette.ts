@@ -38,22 +38,39 @@ export const REFERENCE_LAYER_STYLE = {
   dark: { river: '#5fa8d3', grid: '#c99a55', basin: '#6fc2b4' },
 } as const
 
-/** How much of a reference layer is drawn: its main features, more of them, or everything. */
-export type ReferenceDetail = 'main' | 'more' | 'all'
-export const REFERENCE_DETAILS: readonly ReferenceDetail[] = ['main', 'more', 'all']
+/** Parts of each reference line layer the reader can switch on and off independently. */
+export const REFERENCE_PARTS = {
+  river: [
+    { id: 'river:1', label: 'Main rivers' },
+    { id: 'river:2', label: 'Tributaries' },
+    { id: 'river:3', label: 'Streams', hint: 'Appear as you zoom in' },
+  ],
+  basin: [
+    { id: 'basin:large', label: 'Largest 12 basins' },
+    { id: 'basin:medium', label: 'Next 18 basins' },
+    { id: 'basin:small', label: 'Smaller basins' },
+  ],
+  grid: [
+    { id: 'grid:220', label: '220 kV lines' },
+    { id: 'grid:132', label: '132 kV lines' },
+    { id: 'grid:lower', label: 'Lower or unknown voltage' },
+  ],
+} as const
 
-/** River tiers drawn: main stems (1), tributaries (2), streams (3, from zoom 9). */
-export function riverTiersFor(detail: ReferenceDetail): ReadonlyArray<1 | 2 | 3> {
-  return detail === 'main' ? [1] : detail === 'more' ? [1, 2] : [1, 2, 3]
+export type ReferencePart = (typeof REFERENCE_PARTS)[keyof typeof REFERENCE_PARTS][number]['id']
+export const ALL_REFERENCE_PARTS: ReferencePart[] = Object.values(REFERENCE_PARTS).flatMap((parts) => parts.map((p) => p.id))
+
+/** River tier 1 (main stem), 2 (tributary) or 3 (stream). */
+export function riverPart(tier: 1 | 2 | 3): ReferencePart {
+  return `river:${tier}`
 }
 
-/** Basins drawn, by area rank: the 12 largest, the 30 largest, or all. */
-export function basinRankCap(detail: ReferenceDetail): number {
-  return detail === 'main' ? 12 : detail === 'more' ? 30 : Infinity
+/** A basin's part by its rank by area: the 12 largest, the next 18, or the rest. */
+export function basinPart(rank: number): ReferencePart {
+  return rank <= 12 ? 'basin:large' : rank <= 30 ? 'basin:medium' : 'basin:small'
 }
 
-/** Grid lines drawn by voltage: 220 kV, 132 kV and up, or every line (unknown voltage included). */
-export function gridLineShown(kv: number | null | undefined, detail: ReferenceDetail): boolean {
-  if (detail === 'all') return true
-  return (kv ?? 0) >= (detail === 'main' ? 220 : 132)
+/** A grid line's part by voltage; a line with no recorded voltage counts as lower. */
+export function gridPart(kv: number | null | undefined): ReferencePart {
+  return (kv ?? 0) >= 220 ? 'grid:220' : (kv ?? 0) >= 132 ? 'grid:132' : 'grid:lower'
 }

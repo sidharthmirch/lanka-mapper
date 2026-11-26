@@ -42,6 +42,8 @@ interface BuildRegionModelInput {
   year: number
   additive: boolean
   seriesData?: Record<string, Record<number, number>>
+  /** Measure change from this year for every region; null or absent = each region's previous observation. */
+  baseYear?: number | null
 }
 
 function previousObservation(values: Record<number, number> | undefined, year: number): RegionRow['previous'] {
@@ -55,7 +57,12 @@ function previousObservation(values: Record<number, number> | undefined, year: n
   return best
 }
 
-export function buildRegionModel({ data, level, year, additive, seriesData = {} }: BuildRegionModelInput): RegionModel | null {
+function baseObservation(values: Record<number, number> | undefined, baseYear: number): RegionRow['previous'] {
+  const v = values?.[baseYear]
+  return v !== undefined && Number.isFinite(v) ? { year: baseYear, value: v } : null
+}
+
+export function buildRegionModel({ data, level, year, additive, seriesData = {}, baseYear = null }: BuildRegionModelInput): RegionModel | null {
   if (!data || data.length === 0 || (level !== 'district' && level !== 'province')) return null
 
   // Province datasets arrive expanded onto districts; collapse back to one row per province.
@@ -70,6 +77,8 @@ export function buildRegionModel({ data, level, year, additive, seriesData = {} 
   if (entries.length === 0) return null
 
   const seriesKeyByLower = new Map(Object.keys(seriesData).map((k) => [k.toLowerCase(), k]))
+  // A chosen base applies only when it is earlier and at least one region was observed in it.
+  const base = baseYear !== null && baseYear < year && Object.values(seriesData).some((v) => Number.isFinite(v[baseYear])) ? baseYear : null
   let total = 0
   for (const e of entries) total += e.value
 
@@ -84,7 +93,9 @@ export function buildRegionModel({ data, level, year, additive, seriesData = {} 
       rank,
       share: additive && total !== 0 ? entry.value / total : null,
       province: level === 'district' ? provinceOfDistrict(entry.name) : entry.name,
-      previous: seriesKey ? previousObservation(seriesData[seriesKey], year) : null,
+      previous: !seriesKey ? null
+        : base !== null ? baseObservation(seriesData[seriesKey], base)
+          : previousObservation(seriesData[seriesKey], year),
     })
   })
 

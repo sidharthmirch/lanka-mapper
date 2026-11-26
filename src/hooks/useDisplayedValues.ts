@@ -51,7 +51,7 @@ const NO_ROWS: never[] = []
 export function useDisplayedValues(): DisplayedValues {
   const dataset = useActiveDataset()
   const rawMeasure = useActiveMeasure()
-  const { metric, level, valueMode, seriesData, data, year, frame } = useAppStore(useShallow((s) => ({
+  const { metric, level, valueMode, seriesData, data, year, frame, changeBase } = useAppStore(useShallow((s) => ({
     metric: s.selectedMetric,
     level: s.currentDatasetLevel,
     valueMode: s.valueMode,
@@ -59,6 +59,7 @@ export function useDisplayedValues(): DisplayedValues {
     data: s.data,
     year: s.currentYear,
     frame: s.mapFrame,
+    changeBase: s.changeBase,
   })))
 
   const hasSeries = Object.keys(seriesData).length > 0
@@ -93,8 +94,9 @@ export function useDisplayedValues(): DisplayedValues {
       year,
       additive: base.measure.additive,
       seriesData: base.series.values,
+      baseYear: changeBase,
     }),
-    [frameModel.rows, level, year, base.measure.additive, base.series.values],
+    [frameModel.rows, level, year, base.measure.additive, base.series.values, changeBase],
   )
 
   return { ...base, ...frameModel, rawRows: data ?? NO_ROWS, model }

@@ -9,6 +9,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import { YEAR_PLATE, YearPlateButton, YearSlider } from '@/components/ui/YearControls'
 import { onRadioGroupKeyDown } from '@/lib/radioGroupKeys'
+import ChangeBaseSelect from '@/components/ui/ChangeBaseSelect'
 import type { AppTab, DatasetManifestEntry, MeasureSpec, TabularData } from '@/types'
 import { changeColor, changeScaleMax, changeToneOf } from '@/lib/changeTone'
 import type { RegionModel, RegionRow } from '@/lib/regionModel'
@@ -117,7 +118,7 @@ function YearBar({ year, years, disabled, compact, onChange }: { year: number; y
     )
   }
   return (
-    <div data-testid="table-year-bar" className="mb-2 flex items-center gap-3">
+    <div data-testid="table-year-bar" className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2">
       <div role="group" aria-label="Table year" className="flex shrink-0 items-center gap-1">
         <button type="button" aria-label="Previous year" disabled={disabled || index <= 0} onClick={() => onChange(years[index - 1])} className={STEP_BUTTON}>
           <ChevronLeftIcon sx={{ fontSize: 18 }} />
@@ -128,8 +129,9 @@ function YearBar({ year, years, disabled, compact, onChange }: { year: number; y
         </button>
       </div>
       {years.length >= 3 && (
-        <YearSlider years={years} value={year} compact={compact} disabled={disabled} ariaLabel="Table year scrubber" onChange={onChange} className="min-w-0 flex-1 px-2" />
+        <YearSlider years={years} value={year} compact={compact} disabled={disabled} ariaLabel="Table year scrubber" onChange={onChange} className="min-w-[12rem] flex-1 px-2" />
       )}
+      <ChangeBaseSelect className={years.length >= 3 ? '' : 'ml-auto'} />
     </div>
   )
 }

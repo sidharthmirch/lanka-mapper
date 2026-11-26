@@ -539,11 +539,19 @@ export const INDEXED_MEASURE: MeasureSpec = { kind: 'index', unit: 'index', scal
  * is the first year where every given series is positive; series that never
  * share such a year with the rest are named as omitted.
  */
-export function indexToBase(seriesData: SeriesData, names: readonly string[], years: readonly number[]) {
+export function indexToBase(seriesData: SeriesData, names: readonly string[], years: readonly number[], preferred: number | null = null) {
   let kept = names.filter((n) => n in seriesData)
   let baseYear: number | null = null
+  // A chosen base year wins for every series positive in it; the others are named as left out.
+  if (preferred !== null && years.includes(preferred)) {
+    const positive = kept.filter((n) => (seriesData[n][preferred] ?? 0) > 0)
+    if (positive.length > 0) {
+      kept = positive
+      baseYear = preferred
+    }
+  }
   // Drop the series with the least overlap until a common positive base exists (needs ≥ 2 series).
-  while (kept.length >= 2) {
+  while (baseYear === null && kept.length >= 2) {
     baseYear = years.find((y) => kept.every((n) => (seriesData[n][y] ?? 0) > 0)) ?? null
     if (baseYear !== null) break
     const reach = (n: string) => years.filter((y) => (seriesData[n][y] ?? 0) > 0).length
