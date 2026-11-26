@@ -719,7 +719,7 @@ export default function TimeSeriesChart({
                           data-hovered={isHovered || undefined}
                           className={`flex min-h-[30px] items-center gap-1.5 rounded border px-2 text-s active:bg-rule ${
                             isSelected
-                              ? 'border-plate-edge bg-plate font-semibold text-plate-ink'
+                              ? 'border-plate-edge bg-plate font-bold text-plate-ink'
                               : isCompared
                                 ? 'border-dashed border-ink bg-surface text-ink hover:bg-fill'
                                 : isHovered

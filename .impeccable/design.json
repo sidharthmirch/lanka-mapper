@@ -1,0 +1,1072 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-25T22:59:48.029Z",
+  "title": "Design System: Lanka Mapper",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Enamel Ground",
+        "canonical": "#f3f5f8",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252629",
+          "#434547",
+          "#646669",
+          "#87898c",
+          "#acaeb1",
+          "#d0d1d3",
+          "#edeef0"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "White Enamel",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "fill": {
+        "role": "neutral",
+        "displayName": "Well",
+        "canonical": "#e8ecf1",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#24272a",
+          "#424549",
+          "#63666b",
+          "#86898e",
+          "#aaaeb3",
+          "#ced1d5",
+          "#edeff1"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Paint Ink",
+        "canonical": "#111a27",
+        "tonalRamp": [
+          "#080b11",
+          "#1d2735",
+          "#3b4655",
+          "#5c6777",
+          "#7e8a9b",
+          "#a3afc1",
+          "#c9d2df",
+          "#e9eff7"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Paint Ink, secondary",
+        "canonical": "#3a4555",
+        "tonalRamp": [
+          "#080b11",
+          "#1d2736",
+          "#3b4656",
+          "#5b6778",
+          "#7e8a9c",
+          "#a2afc2",
+          "#c8d2e0",
+          "#e9eff8"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Paint Ink, tertiary",
+        "canonical": "#556070",
+        "tonalRamp": [
+          "#080b11",
+          "#1d2735",
+          "#3b4655",
+          "#5c6777",
+          "#7e8a9b",
+          "#a3afc1",
+          "#c9d2df",
+          "#e9eff8"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#d3d9e0",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#22272c",
+          "#41464b",
+          "#61676d",
+          "#848a90",
+          "#a9afb5",
+          "#cdd1d6",
+          "#eceff2"
+        ]
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Control Edge",
+        "canonical": "#7d8796",
+        "tonalRamp": [
+          "#080b10",
+          "#1f2733",
+          "#3d4653",
+          "#5d6775",
+          "#808a99",
+          "#a4afbf",
+          "#cad2dd",
+          "#eaeff6"
+        ]
+      },
+      "rail": {
+        "role": "primary",
+        "displayName": "Transport Blue",
+        "canonical": "#0b3a7e",
+        "tonalRamp": [
+          "#000922",
+          "#012357",
+          "#144287",
+          "#3665ad",
+          "#5989d4",
+          "#7daffd",
+          "#b8d3fc",
+          "#e6effe"
+        ]
+      },
+      "rail-hover": {
+        "role": "primary",
+        "displayName": "Transport Blue, hover",
+        "canonical": "#174a93",
+        "tonalRamp": [
+          "#000923",
+          "#022454",
+          "#0d418a",
+          "#3265b0",
+          "#5589d8",
+          "#7eaff9",
+          "#b6d3fe",
+          "#e5effe"
+        ]
+      },
+      "rail-rule": {
+        "role": "primary",
+        "displayName": "Rail Divider",
+        "canonical": "#3d63a0",
+        "tonalRamp": [
+          "#010a1f",
+          "#002259",
+          "#1f437d",
+          "#3f66a3",
+          "#618aca",
+          "#85aff2",
+          "#b7d3fe",
+          "#e6effe"
+        ]
+      },
+      "rail-ink": {
+        "role": "neutral",
+        "displayName": "Rail Paint",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "rail-ink-2": {
+        "role": "neutral",
+        "displayName": "Rail Paint, secondary",
+        "canonical": "#c7d5ec",
+        "tonalRamp": [
+          "#070b12",
+          "#1c2738",
+          "#3a4558",
+          "#5b677b",
+          "#7d8a9f",
+          "#a1afc5",
+          "#c8d2e2",
+          "#e8effa"
+        ]
+      },
+      "plate": {
+        "role": "primary",
+        "displayName": "Signal Yellow",
+        "canonical": "#ffcd00",
+        "tonalRamp": [
+          "#110a00",
+          "#312500",
+          "#544306",
+          "#7d6300",
+          "#a48624",
+          "#d0a926",
+          "#f0ce6b",
+          "#ffeebe"
+        ]
+      },
+      "plate-ink": {
+        "role": "neutral",
+        "displayName": "Plate Numeral Black",
+        "canonical": "#0b0f14",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#22272c",
+          "#41454c",
+          "#61676d",
+          "#848a91",
+          "#a9aeb6",
+          "#cdd1d7",
+          "#eceff2"
+        ]
+      },
+      "plate-edge": {
+        "role": "primary",
+        "displayName": "Plate Rim",
+        "canonical": "#8a6c00",
+        "tonalRamp": [
+          "#110a00",
+          "#312502",
+          "#55430c",
+          "#7d620c",
+          "#a4852c",
+          "#caaa54",
+          "#e5cf96",
+          "#fceec9"
+        ]
+      },
+      "warn": {
+        "role": "secondary",
+        "displayName": "Enamel Red",
+        "canonical": "#b3261e",
+        "tonalRamp": [
+          "#200000",
+          "#4e0403",
+          "#860002",
+          "#b62921",
+          "#e05446",
+          "#fc8778",
+          "#febfb6",
+          "#fee9e6"
+        ]
+      },
+      "warn-fill": {
+        "role": "secondary",
+        "displayName": "Enamel Red, wash",
+        "canonical": "#fbeae8",
+        "tonalRamp": [
+          "#0f0a09",
+          "#2f2322",
+          "#4f4140",
+          "#716261",
+          "#948583",
+          "#baaaa8",
+          "#dacecc",
+          "#f4eceb"
+        ]
+      },
+      "link": {
+        "role": "secondary",
+        "displayName": "Link Blue",
+        "canonical": "#0b4fb3",
+        "tonalRamp": [
+          "#00072b",
+          "#00215c",
+          "#013e95",
+          "#2060c6",
+          "#4586ef",
+          "#7eaffd",
+          "#b9d3fc",
+          "#e6effe"
+        ]
+      },
+      "focus": {
+        "role": "secondary",
+        "displayName": "Focus Ring",
+        "canonical": "#0b4fb3",
+        "tonalRamp": [
+          "#00072b",
+          "#00215c",
+          "#013e95",
+          "#2060c6",
+          "#4586ef",
+          "#7eaffd",
+          "#b9d3fc",
+          "#e6effe"
+        ]
+      },
+      "sea": {
+        "role": "neutral",
+        "displayName": "Sea",
+        "canonical": "#dde3ea",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#22272c",
+          "#41464b",
+          "#61676d",
+          "#848a90",
+          "#a9afb5",
+          "#cdd1d6",
+          "#eceff2"
+        ]
+      },
+      "boundary": {
+        "role": "neutral",
+        "displayName": "Region Boundary",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "no-data": {
+        "role": "neutral",
+        "displayName": "No Data",
+        "canonical": "#eef1f4",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#242729",
+          "#434548",
+          "#646669",
+          "#87898c",
+          "#abaeb1",
+          "#cfd1d3",
+          "#edeff0"
+        ]
+      },
+      "no-data-hatch": {
+        "role": "neutral",
+        "displayName": "No Data Hatch",
+        "canonical": "#aeb7c2",
+        "tonalRamp": [
+          "#090b0f",
+          "#202730",
+          "#3e464f",
+          "#5f6771",
+          "#828a94",
+          "#a6afba",
+          "#cbd2da",
+          "#ebeff4"
+        ]
+      },
+      "no-data-stroke": {
+        "role": "neutral",
+        "displayName": "No Data Stroke",
+        "canonical": "#8b95a2",
+        "tonalRamp": [
+          "#080b0f",
+          "#1f2731",
+          "#3d4651",
+          "#5e6773",
+          "#808a97",
+          "#a5afbc",
+          "#cad2db",
+          "#eaeff5"
+        ]
+      },
+      "base-fill": {
+        "role": "neutral",
+        "displayName": "Symbol Base Fill",
+        "canonical": "#e6eaef",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#24272a",
+          "#424549",
+          "#63666b",
+          "#86898e",
+          "#aaaeb3",
+          "#ced1d5",
+          "#edeff1"
+        ]
+      },
+      "base-stroke": {
+        "role": "neutral",
+        "displayName": "Symbol Base Stroke",
+        "canonical": "#8b95a2",
+        "tonalRamp": [
+          "#080b0f",
+          "#1f2731",
+          "#3d4651",
+          "#5e6773",
+          "#808a97",
+          "#a5afbc",
+          "#cad2db",
+          "#eaeff5"
+        ]
+      },
+      "ground-dark": {
+        "role": "neutral",
+        "displayName": "Enamel Ground (night)",
+        "canonical": "#0c1320",
+        "tonalRamp": [
+          "#080b11",
+          "#1f2735",
+          "#3d4555",
+          "#5d6677",
+          "#808a9b",
+          "#a4aec1",
+          "#cad1df",
+          "#eaeff7"
+        ]
+      },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "White Enamel (night)",
+        "canonical": "#131d2e",
+        "tonalRamp": [
+          "#070b12",
+          "#1c2738",
+          "#3a4559",
+          "#5a677b",
+          "#7d8aa0",
+          "#a1afc6",
+          "#c8d2e2",
+          "#e8effa"
+        ]
+      },
+      "fill-dark": {
+        "role": "neutral",
+        "displayName": "Well (night)",
+        "canonical": "#1c2940",
+        "tonalRamp": [
+          "#070b14",
+          "#19263d",
+          "#37455e",
+          "#576781",
+          "#7a8aa6",
+          "#9eafcc",
+          "#c5d2e7",
+          "#e7effd"
+        ]
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Paint Ink (night)",
+        "canonical": "#f1f4f8",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#242729",
+          "#434548",
+          "#64666a",
+          "#87898d",
+          "#abaeb2",
+          "#cfd1d4",
+          "#edeef0"
+        ]
+      },
+      "ink-2-dark": {
+        "role": "neutral",
+        "displayName": "Paint Ink, secondary (night)",
+        "canonical": "#c2cbd8",
+        "tonalRamp": [
+          "#090b0f",
+          "#202731",
+          "#3e4650",
+          "#5f6772",
+          "#818a96",
+          "#a6afbb",
+          "#cbd1db",
+          "#ebeff5"
+        ]
+      },
+      "ink-3-dark": {
+        "role": "neutral",
+        "displayName": "Paint Ink, tertiary (night)",
+        "canonical": "#98a4b5",
+        "tonalRamp": [
+          "#080b11",
+          "#1e2734",
+          "#3b4654",
+          "#5c6777",
+          "#7f8a9b",
+          "#a3afc0",
+          "#c9d2de",
+          "#e9eff7"
+        ]
+      },
+      "rule-dark": {
+        "role": "neutral",
+        "displayName": "Hairline (night)",
+        "canonical": "#29374d",
+        "tonalRamp": [
+          "#070b13",
+          "#19273c",
+          "#37465c",
+          "#57677f",
+          "#7a8aa4",
+          "#9eafca",
+          "#c5d2e5",
+          "#e7effc"
+        ]
+      },
+      "rule-strong-dark": {
+        "role": "neutral",
+        "displayName": "Control Edge (night)",
+        "canonical": "#62728b",
+        "tonalRamp": [
+          "#070b13",
+          "#19273c",
+          "#37465d",
+          "#57677f",
+          "#7a8aa4",
+          "#9eafca",
+          "#c5d2e6",
+          "#e7effc"
+        ]
+      },
+      "rail-dark": {
+        "role": "primary",
+        "displayName": "Transport Blue (night)",
+        "canonical": "#16305c",
+        "tonalRamp": [
+          "#030b1b",
+          "#0b244f",
+          "#294472",
+          "#496697",
+          "#6b8abd",
+          "#8fafe4",
+          "#bbd2f9",
+          "#e6effe"
+        ]
+      },
+      "rail-hover-dark": {
+        "role": "primary",
+        "displayName": "Transport Blue, hover (night)",
+        "canonical": "#21417a",
+        "tonalRamp": [
+          "#020a1f",
+          "#042258",
+          "#23437c",
+          "#4365a1",
+          "#6589c8",
+          "#88aef0",
+          "#b9d2fd",
+          "#e6effe"
+        ]
+      },
+      "rail-rule-dark": {
+        "role": "primary",
+        "displayName": "Rail Divider (night)",
+        "canonical": "#34507f",
+        "tonalRamp": [
+          "#030b1b",
+          "#0b244f",
+          "#294472",
+          "#496697",
+          "#6b8abd",
+          "#8fafe4",
+          "#bbd2f9",
+          "#e6effe"
+        ]
+      },
+      "rail-ink-2-dark": {
+        "role": "neutral",
+        "displayName": "Rail Paint, secondary (night)",
+        "canonical": "#bccbe6",
+        "tonalRamp": [
+          "#070b13",
+          "#1b263b",
+          "#39455b",
+          "#59667e",
+          "#7c8aa3",
+          "#a0afc9",
+          "#c7d2e5",
+          "#e8effb"
+        ]
+      },
+      "plate-edge-dark": {
+        "role": "primary",
+        "displayName": "Plate Rim (night)",
+        "canonical": "#ffcd00",
+        "tonalRamp": [
+          "#110a00",
+          "#312500",
+          "#544306",
+          "#7d6300",
+          "#a48624",
+          "#d0a926",
+          "#f0ce6b",
+          "#ffeebe"
+        ]
+      },
+      "warn-dark": {
+        "role": "secondary",
+        "displayName": "Enamel Red (night)",
+        "canonical": "#ff8f84",
+        "tonalRamp": [
+          "#1f0001",
+          "#500003",
+          "#7f1818",
+          "#a63f39",
+          "#cf645b",
+          "#f9897f",
+          "#fcc0b9",
+          "#fee9e6"
+        ]
+      },
+      "warn-fill-dark": {
+        "role": "secondary",
+        "displayName": "Enamel Red, wash (night)",
+        "canonical": "#3a1d22",
+        "tonalRamp": [
+          "#130809",
+          "#391c21",
+          "#5b3b40",
+          "#7e5b60",
+          "#a37e83",
+          "#c9a3a7",
+          "#e5c9cc",
+          "#fce9eb"
+        ]
+      },
+      "link-dark": {
+        "role": "secondary",
+        "displayName": "Link Blue (night)",
+        "canonical": "#8fb5ff",
+        "tonalRamp": [
+          "#020920",
+          "#051f5d",
+          "#234181",
+          "#4264a7",
+          "#6488ce",
+          "#88adf7",
+          "#bbd2fd",
+          "#e7effe"
+        ]
+      },
+      "focus-dark": {
+        "role": "secondary",
+        "displayName": "Focus Ring (night)",
+        "canonical": "#8fb5ff",
+        "tonalRamp": [
+          "#020920",
+          "#051f5d",
+          "#234181",
+          "#4264a7",
+          "#6488ce",
+          "#88adf7",
+          "#bbd2fd",
+          "#e7effe"
+        ]
+      },
+      "sea-dark": {
+        "role": "neutral",
+        "displayName": "Sea (night)",
+        "canonical": "#16202f",
+        "tonalRamp": [
+          "#080b11",
+          "#1d2736",
+          "#3a4657",
+          "#5b6779",
+          "#7d8a9d",
+          "#a2afc3",
+          "#c8d2e0",
+          "#e9eff9"
+        ]
+      },
+      "boundary-dark": {
+        "role": "neutral",
+        "displayName": "Region Boundary (night)",
+        "canonical": "#0c1320",
+        "tonalRamp": [
+          "#080b11",
+          "#1f2735",
+          "#3d4555",
+          "#5d6677",
+          "#808a9b",
+          "#a4aec1",
+          "#cad1df",
+          "#eaeff7"
+        ]
+      },
+      "no-data-dark": {
+        "role": "neutral",
+        "displayName": "No Data (night)",
+        "canonical": "#1d2738",
+        "tonalRamp": [
+          "#080b12",
+          "#1d2738",
+          "#3a4558",
+          "#5b677b",
+          "#7d8a9f",
+          "#a2afc5",
+          "#c8d2e1",
+          "#e9eff9"
+        ]
+      },
+      "no-data-hatch-dark": {
+        "role": "neutral",
+        "displayName": "No Data Hatch (night)",
+        "canonical": "#46546b",
+        "tonalRamp": [
+          "#070b13",
+          "#1a273b",
+          "#38455c",
+          "#58677f",
+          "#7b8aa3",
+          "#9fafc9",
+          "#c6d2e5",
+          "#e7effc"
+        ]
+      },
+      "no-data-stroke-dark": {
+        "role": "neutral",
+        "displayName": "No Data Stroke (night)",
+        "canonical": "#5d6b82",
+        "tonalRamp": [
+          "#070b13",
+          "#1b273a",
+          "#39455b",
+          "#59677e",
+          "#7b8aa2",
+          "#a0afc8",
+          "#c7d2e4",
+          "#e8effb"
+        ]
+      },
+      "base-fill-dark": {
+        "role": "neutral",
+        "displayName": "Symbol Base Fill (night)",
+        "canonical": "#1f2a3c",
+        "tonalRamp": [
+          "#070b12",
+          "#1c2738",
+          "#3a4659",
+          "#5a677c",
+          "#7c8aa0",
+          "#a1afc6",
+          "#c7d2e2",
+          "#e8effa"
+        ]
+      },
+      "base-stroke-dark": {
+        "role": "neutral",
+        "displayName": "Symbol Base Stroke (night)",
+        "canonical": "#5d6b82",
+        "tonalRamp": [
+          "#070b13",
+          "#1b273a",
+          "#39455b",
+          "#59677e",
+          "#7b8aa2",
+          "#a0afc8",
+          "#c7d2e4",
+          "#e8effb"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "s": {
+        "displayName": "S",
+        "purpose": "Captions, units, axis ticks, option chips, tooltips."
+      },
+      "m": {
+        "displayName": "M",
+        "purpose": "Body default, table cells, controls, tabs."
+      },
+      "l": {
+        "displayName": "L",
+        "purpose": "Product name and panel headings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "The dataset title on the rail only."
+      },
+      "year": {
+        "displayName": "Year",
+        "purpose": "The current-year plate on the map time card only."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Section and field labels, sentence case."
+      },
+      "plate": {
+        "displayName": "Plate",
+        "purpose": "Numerals on number plates: rank, year, class counts."
+      }
+    },
+    "shadows": [
+      {
+        "name": "float",
+        "value": "0 1px 2px rgba(17, 26, 39, 0.14), 0 4px 12px rgba(17, 26, 39, 0.10)",
+        "purpose": "Overlays floating over the map, menus, popovers, tooltips (light)."
+      },
+      {
+        "name": "float-dark",
+        "value": "0 1px 2px rgba(0, 0, 0, 0.45), 0 4px 14px rgba(0, 0, 0, 0.35)",
+        "purpose": "The same role in the dark theme."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-state",
+        "value": "150ms ease",
+        "purpose": "Background, border and text colour on links, buttons and MUI controls; stroke on map paths."
+      },
+      {
+        "name": "sidebar-layout",
+        "value": "300ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Inspector expand and collapse: a tween, not a spring."
+      },
+      {
+        "name": "disclosure",
+        "value": "200ms ease",
+        "purpose": "Chevron rotation on collapsible inspector sections."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms",
+        "purpose": "All animation and transition durations under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "coarse-pointer",
+        "value": "(pointer: coarse)"
+      }
+    ],
+    "dataPalettes": {
+      "sequential": {
+        "default": "ColorBrewer RdPu",
+        "alternatives": [
+          "ColorBrewer Greens"
+        ],
+        "direction": {
+          "light": "light-to-dark",
+          "dark": "dark-to-light"
+        },
+        "source": "src/lib/uiThemePresets.ts"
+      },
+      "diverging": {
+        "scheme": "ColorBrewer BrBG",
+        "below": "teal",
+        "above": "brown",
+        "neutral": "#f5f5f5",
+        "source": "src/lib/mapPalette.ts"
+      },
+      "series": {
+        "dark": [
+          "#56b4e9",
+          "#e69f00",
+          "#009e73",
+          "#cc79a7",
+          "#d55e00"
+        ],
+        "light": [
+          "#3a8cb8",
+          "#7a5200",
+          "#007c5a",
+          "#a8638a",
+          "#d55e00"
+        ],
+        "muted": {
+          "light": "#b3bcc7",
+          "dark": "#56637a"
+        },
+        "reference": {
+          "light": "#3a4555",
+          "dark": "#c2cbd8"
+        },
+        "source": "src/lib/seriesPalette.ts"
+      },
+      "plantCategories": [
+        "#56b4e9",
+        "#e69f00",
+        "#009e73",
+        "#cc79a7",
+        "#d55e00",
+        "#bab0ac"
+      ],
+      "mapSelection": {
+        "outline": "#ffcd00",
+        "companion": "#0b0f14",
+        "outlineWeight": 3,
+        "companionWeight": 5.5
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "Number plates",
+      "kind": "custom",
+      "refersTo": "plate",
+      "description": "Rank, year and class counts. Yellow for the current one, ink for the rest of a ranked list, white for counts.",
+      "html": "<div class=\"ds-plates\"><span class=\"ds-plate ds-plate-current\">1</span><span class=\"ds-plate ds-plate-ink\">2</span><span class=\"ds-plate ds-plate-ink\">3</span><span class=\"ds-plate\">14</span><span class=\"ds-plate ds-plate-current\">2024</span></div>",
+      "css": ".ds-plates { display: flex; gap: 6px; align-items: center; } .ds-plate { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5rem; height: 1.25rem; padding: 0 0.3rem; border-radius: 3px; border: 1px solid var(--ink); background: var(--surface); color: var(--ink); font-family: var(--font-cond), var(--font-ui), sans-serif; font-weight: 700; font-size: 0.875rem; line-height: 1; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; } .ds-plate-ink { background: var(--ink); border-color: var(--ink); color: var(--ground); } [data-theme='dark'] .ds-plate-ink { background: var(--fill); border-color: var(--rule-strong); color: var(--ink); } .ds-plate-current { background: var(--plate); border-color: var(--plate-edge); color: var(--plate-ink); }"
+    },
+    {
+      "name": "Year plate",
+      "kind": "custom",
+      "refersTo": "year-plate",
+      "description": "The current year on the map time card: the largest numeral on the page.",
+      "html": "<span class=\"ds-year-plate\">2024</span>",
+      "css": ".ds-year-plate { display: inline-flex; align-items: center; padding: 0 6px; border-radius: 3px; border: 1px solid var(--plate-edge); background: var(--plate); color: var(--plate-ink); font-family: var(--font-cond), var(--font-ui), sans-serif; font-weight: 700; font-size: 2.25rem; line-height: 2.25rem; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }"
+    },
+    {
+      "name": "Rail",
+      "kind": "nav",
+      "refersTo": "rail",
+      "description": "The top bar: product name, dataset title with its measure, search and theme toggle.",
+      "html": "<div class=\"ds-rail\"><span class=\"ds-rail-brand\">Lanka Mapper</span><span class=\"ds-rail-sep\"></span><div class=\"ds-rail-context\"><div class=\"ds-rail-title\">Unemployment rate</div><div class=\"ds-rail-sub\">% of labour force · LDFLK</div></div></div>",
+      "css": ".ds-rail { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 12px; background: var(--rail); color: var(--rail-ink); } .ds-rail-brand { font-family: var(--font-semi), var(--font-ui), sans-serif; font-weight: 700; font-size: 1rem; line-height: 1.375rem; white-space: nowrap; } .ds-rail-sep { width: 1px; height: 28px; background: var(--rail-rule); } .ds-rail-title { font-family: var(--font-semi), var(--font-ui), sans-serif; font-weight: 700; font-size: 1.25rem; line-height: 1.5rem; } .ds-rail-sub { font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif; font-size: 0.75rem; line-height: 1rem; color: var(--rail-ink-2); }"
+    },
+    {
+      "name": "Tabs",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "The four views. Plain signage text; the active one sits on a yellow plate.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button class=\"ds-tab ds-tab-selected\" role=\"tab\" aria-selected=\"true\">Map</button><button class=\"ds-tab\" role=\"tab\">Plots</button><button class=\"ds-tab\" role=\"tab\">Table</button><button class=\"ds-tab\" role=\"tab\">Sources</button></div>",
+      "css": ".ds-tabs { display: flex; gap: 2px; align-items: center; min-height: 40px; padding: 0 12px; background: var(--surface); border-bottom: 1px solid var(--rule); } .ds-tab { min-height: 30px; padding: 4px 12px; font-family: var(--font-semi), var(--font-ui), sans-serif; font-weight: 600; font-size: 14px; line-height: 20px; color: var(--ink-2); background: transparent; border: 1px solid transparent; border-radius: 3px; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; } .ds-tab:hover { color: var(--ink); background: var(--fill); } .ds-tab:active { background: var(--rule); } .ds-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; } .ds-tab-selected, .ds-tab-selected:hover { color: var(--plate-ink); font-weight: 700; background: var(--plate); border-color: var(--plate-edge); }"
+    },
+    {
+      "name": "Option chips",
+      "kind": "chip",
+      "refersTo": "option",
+      "description": "Radiogroup of choices (chart form, section). Selected on the plate; a withheld option is dashed and struck.",
+      "html": "<div class=\"ds-options\" role=\"radiogroup\"><button class=\"ds-option ds-option-selected\" role=\"radio\" aria-checked=\"true\">Auto: Lines</button><button class=\"ds-option\" role=\"radio\" aria-checked=\"false\">Ranked</button><button class=\"ds-option\" role=\"radio\" aria-checked=\"false\">Small multiples</button><button class=\"ds-option ds-option-withheld\" role=\"radio\" aria-checked=\"false\" aria-disabled=\"true\">Stacked</button></div>",
+      "css": ".ds-options { display: flex; flex-wrap: wrap; gap: 4px; } .ds-option { min-height: 30px; padding: 0 8px; font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif; font-size: 0.75rem; line-height: 1rem; font-weight: 600; color: var(--ink-2); background: var(--fill); border: 1px solid transparent; border-radius: 3px; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; } .ds-option:hover { background: var(--rule); color: var(--ink); } .ds-option:active { background: var(--rule-strong); } .ds-option:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; } .ds-option-selected, .ds-option-selected:hover { background: var(--plate); border-color: var(--plate-edge); color: var(--plate-ink); font-weight: 700; } .ds-option-withheld, .ds-option-withheld:hover { cursor: not-allowed; background: var(--surface); border: 1px dashed var(--rule-strong); color: var(--ink-3); font-weight: 400; text-decoration: line-through; text-decoration-thickness: 1px; }"
+    },
+    {
+      "name": "Secondary button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "The default button: white, control-edge border, ink border on hover.",
+      "html": "<button class=\"ds-btn-secondary\">Random dataset</button>",
+      "css": ".ds-btn-secondary { min-height: 32px; padding: 0 10px; font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--rule-strong); border-radius: 3px; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; } .ds-btn-secondary:hover { border-color: var(--ink); background: var(--fill); } .ds-btn-secondary:active { background: var(--rule); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }"
+    },
+    {
+      "name": "Transport controls",
+      "kind": "button",
+      "refersTo": "button-play",
+      "description": "Play is ink-reversed (recedes at night); step buttons are outlined; an engaged loop takes the plate; speed is a stepper.",
+      "html": "<div class=\"ds-transport\"><button class=\"ds-tbtn\" aria-label=\"Previous year\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"currentColor\"><path d=\"M6 6h2v12H6zm3.5 6 8.5 6V6z\"/></svg></button><button class=\"ds-play\" aria-label=\"Play\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"currentColor\"><path d=\"M8 5v14l11-7z\"/></svg></button><button class=\"ds-tbtn\" aria-label=\"Next year\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"currentColor\"><path d=\"m6 18 8.5-6L6 6zM16 6v12h2V6z\"/></svg></button><button class=\"ds-tbtn ds-tbtn-on\" aria-pressed=\"true\" aria-label=\"Loop on\"><svg viewBox=\"0 0 24 24\" width=\"17\" height=\"17\" fill=\"currentColor\"><path d=\"M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8m0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4z\"/></svg></button><span class=\"ds-stepper\" role=\"group\" aria-label=\"Playback speed\"><button aria-label=\"Slower\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"currentColor\"><path d=\"M19 13H5v-2h14z\"/></svg></button><span>1×</span><button aria-label=\"Faster\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"currentColor\"><path d=\"M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z\"/></svg></button></span></div>",
+      "css": ".ds-transport { display: flex; align-items: center; gap: 6px; } .ds-tbtn, .ds-play { display: inline-flex; align-items: center; justify-content: center; padding: 0; border-radius: 3px; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; } .ds-tbtn { width: 34px; height: 34px; border: 1px solid var(--rule-strong); background: var(--surface); color: var(--ink); } .ds-tbtn:hover { background: var(--fill); border-color: var(--ink); } .ds-tbtn:active { background: var(--rule); } .ds-tbtn-on, .ds-tbtn-on:hover { color: var(--plate-ink); border-color: var(--plate-edge); background: var(--plate); } .ds-tbtn-on:hover { border-color: var(--ink); } .ds-play { width: 40px; height: 40px; border: 1px solid var(--ink); background: var(--ink); color: var(--ground); } .ds-play:hover { background: var(--ink-2); border-color: var(--ink-2); } .ds-play:active { background: var(--ink-3); } [data-theme='dark'] .ds-play { background: var(--fill); border-color: var(--rule-strong); color: var(--ink); } [data-theme='dark'] .ds-play:hover { background: var(--rule); } .ds-tbtn:focus-visible, .ds-play:focus-visible, .ds-stepper button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } .ds-stepper { display: inline-flex; align-items: center; overflow: hidden; border: 1px solid var(--rule-strong); border-radius: 3px; background: var(--surface); margin-left: 6px; } .ds-stepper button { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: none; background: var(--surface); color: var(--ink); cursor: pointer; } .ds-stepper button:hover { background: var(--fill); } .ds-stepper span { min-width: 36px; padding: 0 4px; text-align: center; font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif; font-size: 0.75rem; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums lining-nums; }"
+    },
+    {
+      "name": "Map legend card",
+      "kind": "card",
+      "refersTo": "overlay-card",
+      "description": "A floating overlay card: classes highest first, range in tabular figures, regions per class on a count plate, hatched no-data.",
+      "html": "<div class=\"ds-legend\"><div class=\"ds-legend-head\"><span class=\"ds-legend-title\">Scale</span><span class=\"ds-legend-unit\">per 100,000 residents</span></div><div class=\"ds-legend-rows\"><span class=\"ds-sw\" style=\"background:#7a0177\"></span><span class=\"ds-range\">412 – 530</span><span class=\"ds-count\">4</span><span class=\"ds-sw\" style=\"background:#c51b8a\"></span><span class=\"ds-range\">298 – 411</span><span class=\"ds-count\">7</span><span class=\"ds-sw\" style=\"background:#f768a1\"></span><span class=\"ds-range\">180 – 297</span><span class=\"ds-count\">9</span><span class=\"ds-sw\" style=\"background:#fbb4b9\"></span><span class=\"ds-range\">95 – 179</span><span class=\"ds-count\">5</span><span class=\"ds-sw ds-sw-nodata\"></span><span class=\"ds-range ds-range-quiet\">No data</span><span class=\"ds-count\">0</span></div></div>",
+      "css": ".ds-legend { display: inline-block; min-width: 188px; max-width: 280px; padding: 8px 10px; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: 3px; box-shadow: var(--shadow); font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif; } .ds-legend-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 6px; } .ds-legend-title { font-family: var(--font-semi), var(--font-ui), sans-serif; font-weight: 700; font-size: 0.875rem; line-height: 1.25rem; } .ds-legend-unit { font-size: 0.75rem; line-height: 1rem; color: var(--ink-2); } .ds-legend-rows { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 8px; } .ds-sw { width: 20px; height: 14px; border: 1px solid var(--rule); border-radius: 3px; } .ds-sw-nodata { border-color: var(--no-data-stroke); background: repeating-linear-gradient(135deg, var(--no-data-hatch) 0 1.5px, var(--no-data) 1.5px 5px); } .ds-range { font-size: 0.875rem; line-height: 1.25rem; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; } .ds-range-quiet { color: var(--ink-2); } .ds-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5rem; height: 1.25rem; padding: 0 0.3rem; border-radius: 3px; border: 1px solid var(--ink); background: var(--surface); color: var(--ink); font-family: var(--font-cond), var(--font-ui), sans-serif; font-weight: 700; font-size: 0.875rem; line-height: 1; font-variant-numeric: tabular-nums lining-nums; }"
+    },
+    {
+      "name": "Table rows",
+      "kind": "custom",
+      "refersTo": "table-header",
+      "description": "Fill header band under an ink rule, hairline rows, right-aligned tabular figures, the selected rank on the yellow plate.",
+      "html": "<table class=\"ds-table\"><thead><tr><th class=\"ds-r\">Rank</th><th>District</th><th class=\"ds-r\">Rate <span class=\"ds-unit\">per 100,000</span></th></tr></thead><tbody><tr><td class=\"ds-r ds-rank\">1</td><td>Colombo</td><td class=\"ds-r\">530.2</td></tr><tr><td class=\"ds-r\"><span class=\"ds-rank-current\">2</span></td><td><strong>Gampaha</strong></td><td class=\"ds-r\">488.7</td></tr><tr><td class=\"ds-r ds-rank\">3</td><td>Kandy</td><td class=\"ds-r\">412.0</td></tr></tbody></table>",
+      "css": ".ds-table { border-collapse: collapse; min-width: 320px; background: var(--surface); color: var(--ink); font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; line-height: 1.25rem; } .ds-table th { padding: 6px 12px; text-align: left; font-family: var(--font-semi), var(--font-ui), sans-serif; font-weight: 600; background: var(--fill); border-bottom: 1px solid var(--ink); } .ds-table td { padding: 6px 12px; border-top: 1px solid var(--rule); } .ds-table tbody tr:hover { background: var(--fill); } .ds-table .ds-r { text-align: right; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; } .ds-rank { color: var(--ink-2); } .ds-unit { font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif; font-size: 0.75rem; font-weight: 400; color: var(--ink-3); } .ds-rank-current { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5rem; height: 1.25rem; padding: 0 0.3rem; border-radius: 3px; border: 1px solid var(--plate-edge); background: var(--plate); color: var(--plate-ink); font-family: var(--font-cond), var(--font-ui), sans-serif; font-weight: 700; line-height: 1; }"
+    },
+    {
+      "name": "Warning note",
+      "kind": "custom",
+      "refersTo": "warn",
+      "description": "Red is doubt: an alert block with a 2px warn rule, the claim in warn, the explanation in secondary ink.",
+      "html": "<div class=\"ds-warn\" role=\"alert\"><p><span class=\"ds-warn-lead\">Suspect value.</span> The 2019 figure is ten times its neighbours and is left out of the scale.</p></div>",
+      "css": ".ds-warn { max-width: 420px; padding: 4px 0 4px 12px; border-left: 2px solid var(--warn); font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif; font-size: 0.75rem; line-height: 1rem; color: var(--ink-2); } .ds-warn p { margin: 0; } .ds-warn-lead { font-weight: 600; color: var(--warn); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Destination Board",
+    "overview": "Lanka Mapper reads like the painted destination boards on Sri Lankan buses: white enamel, blunt signage lettering, and flat number plates. The shell is one deep transport-blue rail, cool white panels, hairline rules and blue-black ink. The data is the only gradient on the page; everything else is flat paint.\n\nThe interface is dense and operational: a map, plots, a table and a sources view over one shared state, with an inspector on the right. Rank comes from weight, width and reversal inside a three-size type scale, and state is carried by form (solid, dashed, hatched, struck) before hue. The night theme is the same board under depot light: blue-black enamel, white paint, the same yellow plates.",
+    "keyCharacteristics": [
+      "One signage family (Barlow) in three widths; no monospace, figures tabular.",
+      "Signal-yellow plates mark only the current or selected thing.",
+      "Enamel red is reserved for warnings and suspect data.",
+      "Square-ish corners (3px), hairline rules, flat surfaces; only floating overlays carry a shadow.",
+      "Data palettes are published, colour-blind-safe schemes kept clear of the shell colours.",
+      "Light is the default theme; dark ships with the same roles."
+    ],
+    "rules": [
+      {
+        "name": "The Yellow Plate Rule",
+        "body": "Signal yellow means the current or selected thing and nothing else. It is never decoration, never a data colour, never a call to action.",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Is Doubt Rule",
+        "body": "Red means a warning, a suspect value or an error. No data ramp ends in red and no ordinary control uses it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Furthest From Ground Rule",
+        "body": "Sequential ramps run light to dark on the light board and the same stops dark to light on the night board, so \"more\" is always the end furthest from the ground.",
+        "section": "colors"
+      },
+      {
+        "name": "The Published Stops Rule",
+        "body": "Every data colour is a published stop from a colour-blind-safe scheme. Nothing is hand-mixed or interpolated, and no data colour may read as rail blue or plate yellow (tests require CIEDE2000 >= 12 from both).",
+        "section": "colors"
+      },
+      {
+        "name": "The Brightest At Night Rule",
+        "body": "In the dark theme, ink-reversed elements (ink plates, the play button) recede to `fill` with a `rule-strong` edge so the yellow plate stays the brightest thing in its group.",
+        "section": "colors"
+      },
+      {
+        "name": "The Three Sizes Rule",
+        "body": "UI text is s, m or l. `title` and `year` are the only other sizes and each has one job. Rank comes from weight, width, case and reversal, not from another size.",
+        "section": "typography"
+      },
+      {
+        "name": "The No Monospace Rule",
+        "body": "There is no monospace face. Columns align through tabular lining figures (`.num`).",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "Labels, tabs and buttons are sentence case with zero letter-spacing. No uppercase transforms, no tracking.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Paint Rule",
+        "body": "Surfaces are opaque and flat: no glass, no backdrop blur, no glow, no decorative gradients. The only gradients on the page are data: the choropleth classes, the colour-scheme swatch, and the no-data hatch.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do take every shell colour from `src/lib/themeTokens.ts` via its CSS variable or Tailwind name; add a token there before using a new colour.",
+      "Do put the yellow plate on the one current or selected thing in a group, and leave the others their own colour.",
+      "Do set figures in `.num` and show the unit once per context in `.unit`.",
+      "Do use the 3px radius on every control and container.",
+      "Do carry state by form first: dashed, hatched, struck, dimmed.",
+      "Do keep ramp direction tied to the ground: light to dark on the light board, dark to light at night.",
+      "Do keep names beside every data colour in chips, legends and tooltips.",
+      "Do keep map time controls together in one bottom card, with steppers for speed."
+    ],
+    "donts": [
+      "Don't use signal yellow for anything that is not current or selected.",
+      "Don't use red for anything but warnings, suspect data and errors, and don't offer a data ramp that ends in red, shell blue or yellow.",
+      "Don't add a text size outside s, m, l, title and year.",
+      "Don't use a monospace face, uppercase transforms or letter-spacing.",
+      "Don't use glass, backdrop blur, glow, or gradients on shell surfaces.",
+      "Don't round buttons, chips or cards beyond 3px; `full` is for data dots only.",
+      "Don't hand-mix or interpolate a data colour, or fade a hue to de-emphasise a series; use the grey.",
+      "Don't put a shadow on a panel that is not floating."
+    ]
+  }
+}

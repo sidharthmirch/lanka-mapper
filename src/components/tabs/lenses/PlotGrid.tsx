@@ -125,12 +125,12 @@ export default function PlotGrid(props: LensViewProps) {
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1" aria-label="Colour classes">
         {labels.map((l, i) => (
           <span key={l.text} className="flex items-center gap-1 text-s text-ink-2">
-            <span aria-hidden className="h-3 w-4 rounded-sm border border-rule" style={{ background: colors[i] }} />
+            <span aria-hidden className="h-3 w-4 rounded border border-rule" style={{ background: colors[i] }} />
             <span className="num">{l.text}</span>
           </span>
         ))}
         <span className="flex items-center gap-1 text-s text-ink-2">
-          <span aria-hidden className="h-3 w-4 rounded-sm border border-rule" style={{ background: noDataSwatchCss(isDark) }} />
+          <span aria-hidden className="h-3 w-4 rounded border border-rule" style={{ background: noDataSwatchCss(isDark) }} />
           No value ({matrix.missingCells})
         </span>
       </div>

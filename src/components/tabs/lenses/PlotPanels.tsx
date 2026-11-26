@@ -73,7 +73,7 @@ export default function PlotPanels(props: LensViewProps) {
                   className={`block w-full rounded border p-1.5 text-left ${isHovered ? 'border-ink bg-fill' : isCompared ? 'border-dashed border-ink' : 'border-rule hover:border-ink'}`}
                 >
                   <span className="flex items-baseline justify-between gap-1.5">
-                    <span className={`truncate text-s ${isSelected ? 'rounded-sm bg-plate px-1 font-bold text-plate-ink' : 'font-semibold text-ink'}`} title={p.name}>{labelOf(p.name)}</span>
+                    <span className={`truncate text-s ${isSelected ? 'rounded bg-plate px-1 font-bold text-plate-ink' : 'font-semibold text-ink'}`} title={p.name}>{labelOf(p.name)}</span>
                     {latest && <span className="num shrink-0 text-s text-ink-2">{fmt(latest.value as number)}</span>}
                   </span>
                   <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="mt-1 block h-14 w-full" aria-hidden>
