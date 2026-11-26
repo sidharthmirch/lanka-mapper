@@ -614,10 +614,10 @@ function buildMapLayers() {
     ['sri-lanka-districts.geojson', 'District boundaries (25)', 'polygon', 'Origin not recorded in the repository (KML-derived properties, first committed with the project baseline).', ['map', 'denominator']],
     ['sri-lanka-provinces.geojson', 'Province boundaries (9), merged from districts', 'polygon', 'Built by scripts/build-province-geojson.mjs.', ['map', 'denominator']],
     ['sri-lanka-cities.geojson', 'Local government areas (MC, UC, PS)', 'polygon', 'nuuuwan/lk_admin_regions e2_tiny lgs.geojson.', ['overlay']],
-    ['sri-lanka-rivers.geojson', 'Rivers and major canals', 'line', 'Survey Department 1:250k (RapidSL) via nuuuwan/rivers_lk.', ['overlay']],
-    ['sri-lanka-basins.geojson', 'River basins', 'polygon', 'HydroSHEDS HydroBASINS Asia level 08.', ['overlay']],
+    ['sri-lanka-rivers.geojson', 'Rivers: 23 named main stems, 64 other named rivers, 161 unnamed channels', 'line', 'Survey Department of Sri Lanka 1:250k (RapidSL) via nuuuwan/rivers_lk, traced into main stems (docs/cartography/river-sources.md).', ['overlay']],
+    ['sri-lanka-basins.geojson', 'River basins, one per river mouth', 'polygon', 'HydroSHEDS/HydroBASINS v1c level 12 © World Wildlife Fund, Inc., merged by outlet; names from the Irrigation Department of Sri Lanka basin list (55 of 103).', ['overlay']],
     ['sri-lanka-grid.geojson', 'Transmission grid', 'line', 'OpenStreetMap power=line and minor_line via Overpass.', ['overlay']],
-    ['sri-lanka-power-plants.geojson', 'Power plants', 'point', 'CSE-listed plants from a power-map artefact, OpenStreetMap coordinates and town-level geocoded CEB plants.', ['overlay']],
+    ['sri-lanka-power-plants.geojson', 'Power plants', 'point', 'CSE-listed plants from a power-map artefact, OpenStreetMap coordinates and town-level geocoded CEB plants. 91 plants link to their Global Energy Monitor wiki page (src/data/gem-wiki-links.json, matched 2026-11-25); the rest link to a wiki search.', ['overlay']],
   ].map(([file, title, level, note, appearsIn]) => ({ id: file, title, level, rows: layer(file), upstream: { repo: 'public/data', id: file }, appearsIn, note }))
   const notPulled = curatedNotPulled('map-layers')
   const admin = listing('adminRegions')

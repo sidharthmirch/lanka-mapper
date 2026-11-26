@@ -125,9 +125,9 @@
     },
     "map-layers": {
       "name": "Boundaries and map overlays",
-      "publisher": "Various: district polygons of unrecorded origin, nuuuwan/lk_admin_regions, Survey Department rivers via nuuuwan/rivers_lk, HydroSHEDS, OpenStreetMap, CSE listings",
+      "publisher": "Various: district polygons of unrecorded origin, nuuuwan/lk_admin_regions, Survey Department rivers via nuuuwan/rivers_lk, HydroSHEDS/HydroBASINS with Irrigation Department basin names, OpenStreetMap, CSE listings, Global Energy Monitor wiki links",
       "homepage": "https://github.com/nuuuwan/lk_admin_regions",
-      "licence": { "label": "Per layer", "basis": "see each layer's note" },
+      "licence": { "label": "Per layer", "basis": "See each layer's note. Rivers: Survey Department of Sri Lanka (1:250,000). River basins: HydroSHEDS/HydroBASINS © World Wildlife Fund, Inc.; basin names: Irrigation Department of Sri Lanka. This product (lanka-mapper) incorporates data from the HydroSHEDS version 1 database which is © World Wildlife Fund, Inc. (2006-2022) and has been used herein under license. WWF has not evaluated the data as altered and incorporated within lanka-mapper, and therefore gives no warranty regarding its accuracy, completeness, currency or suitability for any particular purpose. Portions of the HydroSHEDS v1 database incorporate data which are the intellectual property rights of © USGS (2006-2008), NASA (2000-2005), ESRI (1992-1998), CIAT (2004-2006), UNEP-WCMC (1993), WWF (2004), Commonwealth of Australia (2007), and Her Royal Majesty and the British Crown and are used under license. The HydroSHEDS v1 database and more information are available at https://www.hydrosheds.org." },
       "fetch": {
         "method": "One-off build scripts turn downloaded files into the committed GeoJSON layers under public/data/.",
         "upstream": [],
@@ -281,10 +281,10 @@
       },
       {
         "id": "rivers-standing-water",
-        "title": "Survey Department hydrography: tanks, lagoons, lakes, villus, salterns (CODE 3-11)",
+        "title": "Survey Department hydrography: canals, tanks, lagoons, lakes, villus, salterns (CODE 2-11)",
         "upstream": { "repo": "nuuuwan/rivers_lk", "id": "data/hdx/lka_rapidsl_rvr_250k_sdlka.geo.json" },
         "reason": "out-of-scope-topic",
-        "explanation": "Dropped so the overlay reads as flowing watercourses (CODE 1 rivers and streams, CODE 2 major canals), not reservoir outlines.",
+        "explanation": "Dropped so the overlay reads as rivers (CODE 1): major canals and standing water are left out. Rivers are traced into named main stems through the tanks they pass; docs/cartography/river-sources.md has the method.",
         "rule": { "file": "scripts/build-rivers-geojson.mjs", "name": "KEEP_CODES" }
       },
       {

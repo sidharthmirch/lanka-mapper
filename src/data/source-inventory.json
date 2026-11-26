@@ -5,7 +5,7 @@
     "public/data/snapshots/nuuuwan-all.json": "fab7f6d19be11e5a",
     "public/data/snapshots/cbsl-mid-year-population.json": "6aa826387fe6ee50",
     "public/data/local/manifest.json": "5a84a93a1c7a2310",
-    "src/data/source-notes.json": "03f7d99c3e03173d",
+    "src/data/source-notes.json": "ee7b86d1d70e0d17",
     "public/data/nada-catalog.json": "e3b61c53dd2d8c4d",
     "src/data/denominators.json": "85832a927f612e91",
     "src/data/data-quality.json#entries": "bed5969f20229c3e",
@@ -380,11 +380,11 @@
     {
       "id": "map-layers",
       "name": "Boundaries and map overlays",
-      "publisher": "Various: district polygons of unrecorded origin, nuuuwan/lk_admin_regions, Survey Department rivers via nuuuwan/rivers_lk, HydroSHEDS, OpenStreetMap, CSE listings",
+      "publisher": "Various: district polygons of unrecorded origin, nuuuwan/lk_admin_regions, Survey Department rivers via nuuuwan/rivers_lk, HydroSHEDS/HydroBASINS with Irrigation Department basin names, OpenStreetMap, CSE listings, Global Energy Monitor wiki links",
       "homepage": "https://github.com/nuuuwan/lk_admin_regions",
       "licence": {
         "label": "Per layer",
-        "basis": "see each layer's note"
+        "basis": "See each layer's note. Rivers: Survey Department of Sri Lanka (1:250,000). River basins: HydroSHEDS/HydroBASINS © World Wildlife Fund, Inc.; basin names: Irrigation Department of Sri Lanka. This product (lanka-mapper) incorporates data from the HydroSHEDS version 1 database which is © World Wildlife Fund, Inc. (2006-2022) and has been used herein under license. WWF has not evaluated the data as altered and incorporated within lanka-mapper, and therefore gives no warranty regarding its accuracy, completeness, currency or suitability for any particular purpose. Portions of the HydroSHEDS v1 database incorporate data which are the intellectual property rights of © USGS (2006-2008), NASA (2000-2005), ESRI (1992-1998), CIAT (2004-2006), UNEP-WCMC (1993), WWF (2004), Commonwealth of Australia (2007), and Her Royal Majesty and the British Crown and are used under license. The HydroSHEDS v1 database and more information are available at https://www.hydrosheds.org."
       },
       "fetch": {
         "method": "One-off build scripts turn downloaded files into the committed GeoJSON layers under public/data/.",
