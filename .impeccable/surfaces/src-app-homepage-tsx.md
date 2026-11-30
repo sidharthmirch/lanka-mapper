@@ -20,6 +20,15 @@ buses: white enamel, blunt signage lettering, and bold number plates, with the d
 only gradient on the page. It refuses the dark "data terminal" dashboard (near-black, one warm
 accent, tracked mono caps) and its opposite, the cream editorial page with a serif.
 
+AMENDED 2026-11-30 (owner's request: the jump from the previous theme was too large, work
+some of it back in while keeping this direction). The neutrals now come from the previous
+theme: warm paper ground and warm black ink by day, its green-black ground and warm off-white
+ink at night. The signage (blue rail, yellow plates, Barlow, 3px corners, no monospace) is
+unchanged. This is the terminal's ground under the board's paint, not a return to the terminal
+and not the cream editorial page: there is still no serif and no terracotta in the shell.
+Where the lines below say "white enamel", "cool cast" or "blue-black", read cream enamel,
+warm cast and green-black.
+
 OWN-WORLD: White enamel ground with a cool cast, blue-black paint ink, one deep transport-blue
 shell rail, signal-yellow plates with black numerals for the thing currently selected (year,
 rank, active tab), enamel red kept for warnings only. One signage family in three widths;

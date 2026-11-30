@@ -1,16 +1,16 @@
 ---
 name: Lanka Mapper
-description: Sri Lanka's district and provincial statistics as a painted destination board, with the data as the only gradient on the page.
+description: Sri Lanka's district and provincial statistics as a painted destination board on warm paper, with the data as the only gradient on the page.
 colors:
   # Light board (default). Source: src/lib/themeTokens.ts
-  ground: "#f3f5f8"
-  surface: "#ffffff"
-  fill: "#e8ecf1"
-  ink: "#111a27"
-  ink-2: "#3a4555"
-  ink-3: "#556070"
-  rule: "#d3d9e0"
-  rule-strong: "#7d8796"
+  ground: "#f4f0e8"
+  surface: "#fdfbf6"
+  fill: "#ebe5d9"
+  ink: "#1f1d19"
+  ink-2: "#463f35"
+  ink-3: "#625a4c"
+  rule: "#dbd3c4"
+  rule-strong: "#85796a"
   rail: "#0b3a7e"
   rail-hover: "#174a93"
   rail-rule: "#3d63a0"
@@ -23,22 +23,22 @@ colors:
   warn-fill: "#fbeae8"
   link: "#0b4fb3"
   focus: "#0b4fb3"
-  sea: "#dde3ea"
+  sea: "#dfe2de"
   boundary: "#ffffff"
-  no-data: "#eef1f4"
-  no-data-hatch: "#aeb7c2"
-  no-data-stroke: "#8b95a2"
-  base-fill: "#e6eaef"
-  base-stroke: "#8b95a2"
+  no-data: "#f0ece4"
+  no-data-hatch: "#b8b0a2"
+  no-data-stroke: "#8f8676"
+  base-fill: "#e9e4d9"
+  base-stroke: "#8f8676"
   # Night board ([data-theme='dark']). plate, plate-ink and rail-ink are unchanged.
-  ground-dark: "#0c1320"
-  surface-dark: "#131d2e"
-  fill-dark: "#1c2940"
-  ink-dark: "#f1f4f8"
-  ink-2-dark: "#c2cbd8"
-  ink-3-dark: "#98a4b5"
-  rule-dark: "#29374d"
-  rule-strong-dark: "#62728b"
+  ground-dark: "#0f1311"
+  surface-dark: "#161b18"
+  fill-dark: "#222a25"
+  ink-dark: "#ece6db"
+  ink-2-dark: "#c5c8ba"
+  ink-3-dark: "#9da491"
+  rule-dark: "#2b332c"
+  rule-strong-dark: "#6c7667"
   rail-dark: "#16305c"
   rail-hover-dark: "#21417a"
   rail-rule-dark: "#34507f"
@@ -48,13 +48,13 @@ colors:
   warn-fill-dark: "#3a1d22"
   link-dark: "#8fb5ff"
   focus-dark: "#8fb5ff"
-  sea-dark: "#16202f"
-  boundary-dark: "#0c1320"
-  no-data-dark: "#1d2738"
-  no-data-hatch-dark: "#46546b"
-  no-data-stroke-dark: "#5d6b82"
-  base-fill-dark: "#1f2a3c"
-  base-stroke-dark: "#5d6b82"
+  sea-dark: "#11171a"
+  boundary-dark: "#0f1311"
+  no-data-dark: "#1c221e"
+  no-data-hatch-dark: "#4d4e4a"
+  no-data-stroke-dark: "#676963"
+  base-fill-dark: "#202722"
+  base-stroke-dark: "#676963"
 typography:
   s:
     fontFamily: "Barlow, ui-sans-serif, system-ui, sans-serif"
@@ -191,9 +191,11 @@ components:
 
 **Creative North Star: "The Destination Board"**
 
-Lanka Mapper reads like the painted destination boards on Sri Lankan buses: white enamel, blunt signage lettering, and flat number plates. The shell is one deep transport-blue rail, cool white panels, hairline rules and blue-black ink. The data is the only gradient on the page; everything else is flat paint.
+Lanka Mapper reads like the painted destination boards on Sri Lankan buses: cream enamel, blunt signage lettering, and flat number plates. The shell is one deep transport-blue rail over warm paper panels, hairline rules and warm black ink. The data is the only gradient on the page; everything else is flat paint.
 
-The interface is dense and operational: a map, plots, a table and a sources view over one shared state, with an inspector on the right. Rank comes from weight, width and reversal inside a three-size type scale, and state is carried by form (solid, dashed, hatched, struck) before hue. The night theme is the same board under depot light: blue-black enamel, white paint, the same yellow plates.
+The interface is dense and operational: a map, plots, a table and a sources view over one shared state, with an inspector on the right. Rank comes from weight, width and reversal inside a three-size type scale, and state is carried by form (solid, dashed, hatched, struck) before hue. The night theme is the same board under depot light: green-black enamel, cream paint, the same yellow plates.
+
+**Lineage.** The app's first theme was a warm-dark data terminal: green-black ground (`#0f1311`), warm off-white ink and a terracotta accent, shared with the owner's other dashboards. The signage direction replaced its accent, type and shapes but keeps its ground. The night board uses the terminal's green-black surfaces and warm ink, and the day board uses the terminal's warm paper variant. Blue appears only where the board is painted blue (the rail, links, the focus ring), never as a tint in the neutrals. Terracotta survives as the first plot series colour, not as a shell colour.
 
 **Key Characteristics:**
 - One signage family (Barlow) in three widths; no monospace, figures tabular.
@@ -201,11 +203,12 @@ The interface is dense and operational: a map, plots, a table and a sources view
 - Enamel red is reserved for warnings and suspect data.
 - Square-ish corners (3px), hairline rules, flat surfaces; only floating overlays carry a shadow.
 - Data palettes are published, colour-blind-safe schemes kept clear of the shell colours.
+- Neutrals are warm in both themes (paper by day, green-black by night); blue is paint, never a tint.
 - Light is the default theme; dark ships with the same roles.
 
 ## Colors
 
-Cool white enamel and blue-black ink, one blue rail, one yellow signal, one red. All shell colours come from `src/lib/themeTokens.ts`, emitted as CSS custom properties (`--ground`, `--plate`, ...); Tailwind, the MUI theme and Leaflet styles read the same values. Dark values are the `-dark` keys in the frontmatter.
+Cream enamel and warm black ink, one blue rail, one yellow signal, one red. All shell colours come from `src/lib/themeTokens.ts`, emitted as CSS custom properties (`--ground`, `--plate`, ...); Tailwind, the MUI theme and Leaflet styles read the same values. Dark values are the `-dark` keys in the frontmatter.
 
 ### Primary
 - **Transport Blue** (`rail`): the top bar only (product name, dataset title, search, theme toggle). `rail-hover` and `rail-rule` are its hover fill and divider; `rail-ink` / `rail-ink-2` its text.
@@ -216,19 +219,19 @@ Cool white enamel and blue-black ink, one blue rail, one yellow signal, one red.
 - **Link Blue** (`link`, `focus`): links, the text caret and the 2px focus ring (white on the rail).
 
 ### Neutral
-- **Enamel Ground** (`ground`): the page behind every panel.
-- **White Enamel** (`surface`): panels, cards, menus, inputs.
+- **Paper Ground** (`ground`): the page behind every panel; warm paper by day, the terminal's green-black at night.
+- **Cream Enamel** (`surface`): panels, cards, menus, inputs.
 - **Well** (`fill`): hover fill, the table footer band, unselected option chips, and the table header band at night.
-- **Paint Ink** (`ink`, `ink-2`, `ink-3`): primary text, secondary text, tertiary text and units.
+- **Paint Ink** (`ink`, `ink-2`, `ink-3`): primary text, secondary text, tertiary text and units; warm black by day, warm off-white at night.
 - **Hairline** (`rule`) and **Control Edge** (`rule-strong`): row and panel rules; control borders at 3:1 against the ground.
-- **Map neutrals** (`sea`, `boundary`, `no-data*`, `base-*`): sea, region boundaries, the hatched no-data fill, and base polygons under proportional symbols.
+- **Map neutrals** (`sea`, `boundary`, `no-data*`, `base-*`): sea, region boundaries, the hatched no-data fill, and base polygons under proportional symbols. The sea is a near-neutral grey with a trace of blue-green, so the island separates from the paper without the sea reading as data; region boundaries stay pure white by day. At night the hatch is a neutral grey, not a green one, so the darkest class of the Greens ramp stays clear of it.
 
 ### Data palettes
 Rules and the list of schemes kept or removed are in `docs/design/colour.md`; the code is `src/lib/mapPalette.ts`, `seriesPalette.ts`, `mapLayerPalette.ts`, `uiThemePresets.ts`.
 - **Sequential** (rates, shares, magnitudes): ColorBrewer RdPu (default) or Greens, user-selectable. For k classes, the published (k+1)-class set without its palest stop, light to dark in both themes.
 - **Diverging** (only with a declared midpoint): ColorBrewer BrBG, teal below, brown above, neutral `#f5f5f5` at the midpoint; same stops in both themes.
 - **Categorical**: Okabe-Ito without its yellow, deep blue and black. Plot series: five hues at most (`#56b4e9 #e69f00 #009e73 #cc79a7 #d55e00` dark; darkened to 3:1 on the surface in light). Power plants add Tableau grey `#bab0ac` for "Other".
-- **De-emphasis and reference**: unselected series go grey (`#b3bcc7` light, `#56637a` dark), not a faded hue; the current-year marker on plots is neutral ink, dashed.
+- **De-emphasis and reference**: unselected series go warm grey (`#bcb5a8` light, `#5c6459` dark), not a faded hue; the current-year marker on plots is neutral ink, dashed.
 - **No data**: a hatched neutral from the theme tokens, never a palette colour.
 
 ### Named Rules
@@ -239,6 +242,8 @@ Rules and the list of schemes kept or removed are in `docs/design/colour.md`; th
 **The Darker Is More Rule.** Sequential ramps run light to dark on both boards, so a darker class always means more and a colour reads the same in either theme. On the night board the darkest class sits nearest the ground, so it must stay at least ΔE2000 20 from the ground, sea, boundaries and no-data fill (the published stops clear it by 25 or more). Reversing the ramp at night was tried and dropped: readers infer "lighter = more" on a dark ground only when the scale seems to fade into it (Schloss et al., 2019), and these ramps end in a saturated colour, not the ground.
 
 **The Published Stops Rule.** Every data colour is a published stop from a colour-blind-safe scheme. Nothing is hand-mixed or interpolated, and no data colour may read as rail blue or plate yellow (tests require CIEDE2000 >= 12 from both).
+
+**The Warm Ground Rule.** Every neutral leans warm: ground, surface, well, ink, rules and the de-emphasis greys. A cool grey or a blue-tinted neutral is a defect, because it makes the rail blue look like a tint that leaked into the page. The night board's ground and surface are the first theme's `#0f1311` and `#161b18`; keep them when adjusting anything else.
 
 **The Brightest At Night Rule.** In the dark theme, ink-reversed elements (ink plates, the play button) recede to `fill` with a `rule-strong` edge so the yellow plate stays the brightest thing in its group.
 
@@ -278,12 +283,14 @@ Density is tight: card padding is 8px by 10-12px, control gaps are 4-12px, table
 
 Flat. Panels sit on the ground separated by 1px rules, with no shadow. One shadow, `--shadow` (Tailwind `shadow-float`), exists for things that float: map overlay cards, menus, popovers, Leaflet popups and tooltips, the skip link. It is a short two-layer drop shadow, paired with a 1px border.
 
+The map has one raised thing: the hovered region lifts as a sheet (4% scale, slight tilt, light rim, drop shadow) carrying its own rivers, names and plants. The rest of the map softens (a slight blur and desaturation after a 450ms dwell) only when three or more context layers are drawn (rivers, basins, plants, grid); with fewer layers the lift alone is enough and nothing blurs.
+
 ### Shadow Vocabulary
-- **Float, light** (`box-shadow: 0 1px 2px rgba(17, 26, 39, 0.14), 0 4px 12px rgba(17, 26, 39, 0.10)`): overlays over the map and menus.
+- **Float, light** (`box-shadow: 0 1px 2px rgba(34, 32, 28, 0.14), 0 4px 12px rgba(34, 32, 28, 0.10)`): overlays over the map and menus.
 - **Float, dark** (`box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 4px 14px rgba(0, 0, 0, 0.35)`): the same role on the night board.
 
 ### Named Rules
-**The Flat Paint Rule.** Surfaces are opaque and flat: no glass, no backdrop blur, no glow, no decorative gradients. The only gradients on the page are data: the choropleth classes, the colour-scheme swatch, and the no-data hatch.
+**The Flat Paint Rule.** Surfaces are opaque and flat: no glass, no backdrop blur, no glow, no decorative gradients. The map's dwell soften is focus on a crowded map, not a surface treatment, and never applies to panels. The only gradients on the page are data: the choropleth classes, the colour-scheme swatch, and the no-data hatch.
 
 ## Shapes
 
@@ -322,7 +329,7 @@ Rows run highest class first: a 20 by 14px swatch, the class range in tabular fi
 An ink-reversed sticky header band (`.table-head`: `ink` ground, `ground` lettering, `rule` for unsorted labels; the well at night), a sticky footer band in `fill`, rows separated by `rule`, row hover `fill`. Figures right-aligned in `.num`. The selected region's rank sits on a yellow plate.
 
 ### Charts
-Up to five coloured series, 2px lines; selected or hovered 3px; compared 2.25px dashed `6 3`; de-emphasised 1.25px grey. Grid is horizontal only, dotted `2 4`. The current year is a dashed neutral-ink reference line. Suspect points are ringed in `warn`. Names always sit beside the colour.
+Up to five coloured series, 2px lines; selected or hovered 3px; compared 2.25px dashed `6 3`; de-emphasised 1.25px grey. Grid is horizontal only, dotted `2 4`. The current year is a dashed neutral-ink reference line. Suspect points are ringed in `warn`. Names always sit beside the colour. Every chart is drawn the same way: d3 computes scales, ticks and paths (`src/components/charts`), React renders the SVG, and colours come from the theme tokens and palette modules. On a canvas under 360px wide the line chart drops its direct end labels and the legend chips carry names and values.
 
 ### Inputs
 MUI outlined fields: `rule-strong` outline, `ink` on hover, `focus` when focused. Tooltips are ink-reversed at `s`. Menus and popovers take the 1px `rule` border and the float shadow.
@@ -333,6 +340,7 @@ A `warn` icon or `warn` text beside the affected value; alert blocks use a `warn
 ## Do's and Don'ts
 
 ### Do:
+- **Do** keep every neutral warm, and keep the night ground and surface at the first theme's green-black.
 - **Do** take every shell colour from `src/lib/themeTokens.ts` via its CSS variable or Tailwind name; add a token there before using a new colour.
 - **Do** put the yellow plate on the one current or selected thing in a group, and leave the others their own colour.
 - **Do** set figures in `.num` and show the unit once per context in `.unit`.
@@ -351,3 +359,5 @@ A `warn` icon or `warn` text beside the affected value; alert blocks use a `warn
 - **Don't** round buttons, chips or cards beyond 3px; `full` is for data dots only.
 - **Don't** hand-mix or interpolate a data colour, or fade a hue to de-emphasise a series; use the grey.
 - **Don't** put a shadow on a panel that is not floating.
+- **Don't** introduce a cool or blue-tinted grey, and don't bring terracotta back as a shell colour; it is a series colour.
+- **Don't** blur the map on hover unless three or more context layers are on.

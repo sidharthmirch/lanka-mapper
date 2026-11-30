@@ -545,8 +545,8 @@ button,
   transform: perspective(1400px) rotateX(7deg) translateY(-6px) scale(1.04);
   filter:
     drop-shadow(0 0 4px rgba(255, 255, 255, 0.7))
-    drop-shadow(0 3px 4px rgba(17, 26, 39, 0.22))
-    drop-shadow(0 14px 18px rgba(17, 26, 39, 0.28));
+    drop-shadow(0 3px 4px rgba(34, 32, 28, 0.22))
+    drop-shadow(0 14px 18px rgba(34, 32, 28, 0.28));
 }
 
 [data-theme='dark'] .leaflet-region-lift-pane[data-lifted] {
@@ -561,7 +561,7 @@ button,
   clip-path: url(#region-lift-clip);
 }
 
-/* After a short dwell the rest of the map softens so the lifted region reads first. Every layer
+/* With three or more context layers on, a short dwell softens the rest of the map so the lifted region reads first. Every layer
    below the lift softens alike; the lifted region carries sharp copies of its own lines, names and plants. */
 .sri-lanka-map .leaflet-overlay-pane,
 .sri-lanka-map .leaflet-reference-lines-pane,

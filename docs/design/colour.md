@@ -17,7 +17,9 @@ tests read the same values.
 | `warn` | `#b3261e` | `#ff8f84` | Warnings, suspect values, errors only |
 | `link` / `focus` | `#0b4fb3` | `#8fb5ff` | Links and focus rings |
 
-Light is the default theme. Dark uses the same roles on a blue-black ground. The
+Light is the default theme, on warm paper (`#f4f0e8`). Dark uses the same roles on the
+first theme's green-black ground (`#0f1311`). Every neutral is warm in both themes; blue
+appears only in the rail, links and the focus ring (DESIGN.md, the Warm Ground Rule). The
 theme toggle sits on the rail; the choice is persisted and applied before first paint.
 Text contrast is AA or better in both themes; `mapPalette.test.ts` checks each pair.
 

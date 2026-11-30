@@ -17,10 +17,10 @@ export const SERIES_PALETTE_DARK = ['#56b4e9', '#e69f00', '#009e73', '#cc79a7', 
 export const SERIES_PALETTE_LIGHT = ['#3a8cb8', '#7a5200', '#007c5a', '#a8638a', '#d55e00'] as const
 
 /** De-emphasised lines (not selected while a selection exists) are grey, not a faded hue (D31, D58). */
-export const SERIES_MUTED = { dark: '#56637a', light: '#b3bcc7' } as const
+export const SERIES_MUTED = { dark: '#5c6459', light: '#bcb5a8' } as const
 
 /** The current-year marker: neutral ink, never a series hue or the plate colour (D31). */
-export const SERIES_REFERENCE = { dark: '#c2cbd8', light: '#3a4555' } as const
+export const SERIES_REFERENCE = { dark: '#c5c8ba', light: '#463f35' } as const
 
 export function seriesPalette(isDark: boolean): readonly string[] {
   return isDark ? SERIES_PALETTE_DARK : SERIES_PALETTE_LIGHT
