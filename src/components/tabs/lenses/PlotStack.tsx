@@ -108,7 +108,18 @@ export default function PlotStack(props: LensViewProps & { mode: 'absolute' | 's
               <line x1={xOf(currentYear)} x2={xOf(currentYear)} y1={m.top} y2={h - m.bottom} stroke="var(--ink)" strokeDasharray="4 3" pointerEvents="none" />
             )}
             {stack.years.map((yr) => (
-              <rect key={`hit-${yr}`} x={xOf(yr) - (bars ? bandW : plotW / Math.max(1, stack.years.length - 1)) / 2} y={m.top} width={bars ? bandW : plotW / Math.max(1, stack.years.length - 1)} height={h - m.top - m.bottom} fill="transparent" onMouseEnter={() => setReadYear(yr)} onClick={() => onYearChange(yr)} style={{ cursor: 'pointer' }} pointerEvents={bars ? 'none' : 'all'} />
+              <rect key={`hit-${yr}`} x={xOf(yr) - (bars ? bandW : plotW / Math.max(1, stack.years.length - 1)) / 2} y={m.top} width={bars ? bandW : plotW / Math.max(1, stack.years.length - 1)} height={h - m.top - m.bottom} fill="transparent" onMouseEnter={() => setReadYear(yr)}
+                onClick={(e) => {
+                  onYearChange(yr)
+                  // These rects sit over the area bands, so the band under the pointer is selected here.
+                  const top = e.currentTarget.ownerSVGElement?.getBoundingClientRect().top ?? 0
+                  const py = e.clientY - top
+                  const band = stack.bands.find((b) => b.key !== OTHER_BAND && b.points.some((p) => p.year === yr && py >= y(p.y1) && py <= y(p.y0)))
+                  if (band) onSelectRegion(band.key)
+                }}
+                style={{ cursor: 'pointer' }}
+                pointerEvents={bars ? 'none' : 'all'}
+              />
             ))}
             {stack.years.filter((yr, i) => i === 0 || i === stack.years.length - 1 || i % Math.max(1, bars ? Math.ceil(36 / bandW) : Math.ceil(stack.years.length / 6)) === 0).map((yr) => (
               <text key={`x-${yr}`} x={xOf(yr)} y={h - m.bottom + 16} textAnchor="middle" fontSize={12} fontWeight={yr === currentYear ? 700 : 400} fill="var(--ink-2)" className="num" {...pressable(`Show ${yr}`, () => onYearChange(yr))}>{yr}</text>

@@ -93,7 +93,7 @@ export default function DatasetSearch({ datasetManifest, onSelectDataset, classN
         <li {...props} key={option.id} className={`${props.className ?? ''} !border-b !border-rule !px-3 !py-2`}>
           <div className="flex w-full min-w-0 items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <div className="truncate text-m font-semibold text-ink" title={option.originalName ?? option.name}>{option.name}</div>
+              <div className="line-clamp-2 text-m font-semibold text-ink" title={option.originalName ?? option.name}>{option.name}</div>
               <div className="truncate text-s text-ink-3">
                 {option.category ? `${option.category} · ` : ''}
                 {publisherOf(option).label}

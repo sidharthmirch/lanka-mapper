@@ -100,7 +100,7 @@ type RegionFeature = Feature<Geometry, RegionProperties>
 
 /**
  * The hovered region is redrawn, lifted, in its own SVG pane above the choropleth canvas (400)
- * and the reference lines (430), below the labels (450). Copies of the lines are clipped to it
+ * and everything drawn on the island (lines 430, labels 434, plants 436, circles 437). Copies of the lines are clipped to it
  * there (`LIFT_CLIP_ID`), so they rise with it. The base polygons are never restyled or reordered.
  */
 const LIFT_PANE = MAP_PANES.lift.name
@@ -330,7 +330,7 @@ function measureOverlays(container: HTMLElement): OverlayRect[] | undefined {
     .map((r) => ({ left: r.left - box.left, top: r.top - box.top, right: r.right - box.left, bottom: r.bottom - box.top }))
 }
 
-/** The one framing route: mount, reset and layout changes only, never data, year or playback, so the reader's pan and zoom stay put. */
+/** The one framing route. It frames the island on mount and on Reset, and follows overlay and layout changes only until the reader pans or zooms; after that the view is theirs. */
 function SriLankaViewport({
   placement,
   rankingsVisible,
@@ -371,27 +371,63 @@ function SriLankaViewport({
     container.dataset.mapFramePlacement = placement
     container.dataset.mapFrameX = canvasFraction.toFixed(4)
     container.dataset.mapInsets = `${insets.top} ${insets.right} ${insets.bottom} ${insets.left}`
+    // Counted so a test can prove that nothing reframed a view the reader moved.
+    container.dataset.mapFits = String(Number(container.dataset.mapFits ?? 0) + 1)
+    fittingRef.current = true
     map.fitBounds(SRI_LANKA_FIT_BOUNDS, {
       animate: false,
       paddingTopLeft: [insets.left, insets.top],
       paddingBottomRight: [insets.right, insets.bottom],
     })
+    fittingRef.current = false
   }, [map, placement, rankingsVisible, railVisible, selectionVisible])
 
+  // Once the reader pans or zooms, the view is theirs: only Reset frames the island again.
+  const movedByReaderRef = useRef(false)
+  const fittingRef = useRef(false)
   useEffect(() => {
-    const frame = requestAnimationFrame(fit)
-    const settle = window.setTimeout(fit, 360)
+    const onMove = () => {
+      if (!fittingRef.current) movedByReaderRef.current = true
+    }
+    map.on('zoomstart dragstart', onMove)
+    return () => {
+      map.off('zoomstart dragstart', onMove)
+    }
+  }, [map])
+  const fitUnlessMoved = useCallback(() => {
+    if (!movedByReaderRef.current) fit()
+  }, [fit])
+
+  // Reset (and mount) always frames the island.
+  const fitRef = useRef(fit)
+  fitRef.current = fit
+  useEffect(() => {
+    movedByReaderRef.current = false
+    const frame = requestAnimationFrame(() => fitRef.current())
+    const settle = window.setTimeout(() => {
+      if (!movedByReaderRef.current) fitRef.current()
+    }, 360)
     return () => {
       cancelAnimationFrame(frame)
       clearTimeout(settle)
     }
-  }, [fit, resetEpoch])
+  }, [resetEpoch])
+
+  // A layout change (an overlay appearing, the rail collapsing) reframes only an untouched view.
+  useEffect(() => {
+    const frame = requestAnimationFrame(fitUnlessMoved)
+    const settle = window.setTimeout(fitUnlessMoved, 360)
+    return () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(settle)
+    }
+  }, [fitUnlessMoved])
 
   useEffect(() => {
     let frame = 0
     const observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(fit)
+      frame = requestAnimationFrame(fitUnlessMoved)
     })
     observer.observe(map.getContainer())
     // Refit when an overlay resizes or mounts later (the legend arrives with the data).
@@ -417,7 +453,7 @@ function SriLankaViewport({
     const mutations = new MutationObserver(() => {
       if (!watchOverlays()) return
       cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(fit)
+      frame = requestAnimationFrame(fitUnlessMoved)
     })
     if (canvas) mutations.observe(canvas, { childList: true, subtree: true })
     return () => {
@@ -425,7 +461,7 @@ function SriLankaViewport({
       mutations.disconnect()
       observer.disconnect()
     }
-  }, [fit, map])
+  }, [fitUnlessMoved, map])
 
   return null
 }
@@ -651,7 +687,7 @@ export default function SriLankaMap({
   }, [needProvinceShapes, provinceGeojson, boundaryRetry])
 
   // Districts: painting districts, district-level circles, or outlining a selection at city level.
-  const needDistrictShapes = renderLevel === 'district' || (showCircles && !isProvinceData) || (renderLevel === 'city' && Boolean(selectedDistrict))
+  const needDistrictShapes = renderLevel === 'district' || (showCircles && !isProvinceData) || (renderLevel === 'city' && (Boolean(selectedDistrict) || Boolean(selectedProvince) || comparisonRegions.length > 0))
   useEffect(() => {
     if (!needDistrictShapes || districtGeojson) return
     let cancelled = false
@@ -925,7 +961,21 @@ export default function SriLankaMap({
   }
 
   /** Remount only when the layer shape changes (level, choropleth or tooltips on/off, theme). Per-frame playback values go through `setStyle()` below, not a rebuild every ~80ms. */
-  const geoJsonKey = `${renderLevel}-${showChoropleth}-${isDarkMode ? 'dark' : 'light'}`
+  // The handlers bound per mount read the dataset level, so a province/district switch at the same shading remounts too.
+  const geoJsonKey = `${renderLevel}-${isProvinceData ? 'p' : 'd'}-${showChoropleth}-${isDarkMode ? 'dark' : 'light'}`
+
+  // The canvas fires mouseover only when the hovered region changes, so a tooltip resting on one region
+  // through playback or a year step is refreshed here with that year's value.
+  useEffect(() => {
+    if (!mapHover) return
+    setHoverTooltip((prev) => {
+      if (!prev || prev.centroid) return prev
+      const row = rowForPropsRef.current(mapHover.feature.properties ?? undefined)
+      const owner = isProvinceData ? (row?.region ?? prev.provinceName) : prev.districtName
+      return { ...prev, ...describeHoverRef.current(owner, row) }
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh on data or year, not on every hover
+  }, [rowsByName, year])
 
   useEffect(() => {
     const layer = geoJsonRef.current

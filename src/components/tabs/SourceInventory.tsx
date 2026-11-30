@@ -139,8 +139,8 @@ export function SourceList() {
     <section aria-labelledby="inventory-heading" data-testid="source-list" className="mt-8">
       <h2 id="inventory-heading" className="font-semi text-l font-bold text-ink">Data sources</h2>
       <p className="mt-1 max-w-[72ch] text-m text-ink-2">
-        Every source the app draws on. Open one to see the exact tables we pulled, the ones we withhold or flag, and
-        the tables that exist upstream that we did not pull, with the reason for each.
+        Open a source for its licence, the tables shown here, the values withheld or flagged, and what was left out
+        and why.
       </p>
       <ul className="mt-3 divide-y divide-rule border-y border-rule">
         {sources.map((s) => (
@@ -462,7 +462,7 @@ export function SourceDetailView({ sourceId, section, datasetManifest, activeDat
                 setSourceView({ id: source.id, section: s })
                 document.getElementById(`sec-${s}`)?.scrollIntoView({ block: 'start' })
               }}
-              className={`inline-flex min-h-[30px] items-center gap-1.5 rounded border px-2.5 text-s font-semibold no-underline ${section === s ? 'plate-current' : 'border-rule-strong bg-surface text-ink hover:border-ink hover:bg-fill'}`}
+              className={`inline-flex min-h-[30px] items-center gap-1.5 rounded border px-2.5 text-s font-semibold no-underline ${section === s ? 'option-on' : 'border-rule-strong bg-surface text-ink hover:border-ink hover:bg-fill'}`}
             >
               <span>{SECTION_LABEL[s]}</span>
               <span className="num">{formatCount(counts[s])}</span>

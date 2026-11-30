@@ -106,6 +106,8 @@ export default function DatasetSummary({
   const recency = active ? datasetRecency(active) : null
   const pickerLabel = currentTab === 'map' ? 'Map-compatible datasets' : currentTab === 'plots' ? 'Datasets with a time series' : 'All datasets'
 
+  const pickerNoun = currentTab === 'map' ? 'datasets can be mapped' : currentTab === 'plots' ? 'datasets have a time series' : 'datasets'
+
   // Rows the data layer left out of this year's regions (totals, unknown labels).
   const diagnostics = active ? getParseDiagnostics()[`${active.path}@${year}`] : undefined
   // Reviewed upstream findings (src/data/data-quality.json); details in the Sources tab.
@@ -170,13 +172,13 @@ export default function DatasetSummary({
         </Select>
       </FormControl>
       <p className="text-s text-ink-3">
-        {pickerLabel}: {compatibleCount > MAX_OPTIONS ? `first ${MAX_OPTIONS} of ${compatibleCount}. ` : `${compatibleCount}. `}
+        {compatibleCount > MAX_OPTIONS ? `First ${MAX_OPTIONS} of ${compatibleCount}` : compatibleCount} {pickerNoun}.{' '}
         {filtering ? (
           <>
             Filtered to {filterText}.{' '}
             <button type="button" onClick={clearFilters} className="font-semibold text-link underline underline-offset-[3px]">Clear filters</button>
           </>
-        ) : 'Search above finds any dataset.'}
+        ) : 'Search finds any dataset.'}
       </p>
 
       {active && domain && (
@@ -242,7 +244,7 @@ export default function DatasetSummary({
             {agency}
             {' · '}{yearCoverage(active.years)}
             {' · '}{active.level === 'national' ? 'national' : `by ${active.level}`}
-            {unit ? <> · <span className="num">{unit}</span> ({KIND_LABEL[measure.kind]})</> : ` · ${KIND_LABEL[measure.kind]}`}
+            {unit ? <> · <span className="num">{unit}</span></> : ` · ${KIND_LABEL[measure.kind]}`}
           </p>
           {(latest || fetched) && (
             <p className={recency?.overdue ? 'text-warn' : 'text-ink-3'} data-testid="summary-recency">
@@ -265,10 +267,10 @@ export default function DatasetSummary({
           )}
           {(withheldCount > 0 || flaggedCount > 0) && (
             <p data-testid="summary-quality" className="text-ink-3">
-              Reviewed upstream issues: {[
-                withheldCount ? `${withheldCount} withheld as no data` : null,
-                flaggedCount ? `${flaggedCount} marked suspect` : null,
-              ].filter(Boolean).join(', ')}. Details under View source.
+              {[
+                withheldCount ? `${withheldCount} value${withheldCount === 1 ? '' : 's'} withheld` : null,
+                flaggedCount ? `${flaggedCount} value${flaggedCount === 1 ? '' : 's'} marked suspect` : null,
+              ].filter(Boolean).join(', ')}; the reasons are under View source.
             </p>
           )}
           <button

@@ -81,16 +81,18 @@ export function useDisplayedValues(): DisplayedValues {
   const expected = level === 'province' ? PROVINCE_COUNT : DISTRICT_COUNT
   const frameModel = useMemo(() => buildDisplayFrame(base, data, year, frame, expected), [base, data, year, frame, expected])
 
+  // During playback the model names the year on screen (the frame's nearer data year), not the year playback started from.
+  const shownYear = frame ? (frame.t < 0.5 ? frame.y0 : frame.y1) : year
   const model = useMemo(
     () => buildRegionModel({
       data: frameModel.rows,
       level,
-      year,
+      year: shownYear,
       additive: base.measure.additive,
       seriesData: base.series.values,
       baseYear: changeBase,
     }),
-    [frameModel.rows, level, year, base.measure.additive, base.series.values, changeBase],
+    [frameModel.rows, level, shownYear, base.measure.additive, base.series.values, changeBase],
   )
 
   return { ...base, ...frameModel, rawRows: data ?? NO_ROWS, model }

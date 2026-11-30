@@ -34,6 +34,7 @@ import PlotSeriesPicker from '@/components/tabs/PlotSeriesPicker'
 import DatasetSummary from '@/components/inspector/DatasetSummary'
 import RegionProfile from '@/components/inspector/RegionProfile'
 import RegionCompare from '@/components/inspector/RegionCompare'
+import { useActivateRegion } from '@/hooks/useActivateRegion'
 import ViewColumnIcon from '@mui/icons-material/ViewColumn'
 import { formatValue } from '@/lib/formatDataValue'
 import SnapshotStats from '@/components/inspector/SnapshotStats'
@@ -342,6 +343,7 @@ export default function Sidebar({
     })
   }, [selected, comparison])
   const canCompare = compareNames.length >= 2
+  const activateRegion = useActivateRegion()
   const compareMode = inspectorCompare && canCompare
   const [viewportWidth, setViewportWidth] = useState(1280)
   useEffect(() => {
@@ -456,11 +458,12 @@ export default function Sidebar({
       datasetId={active?.id ?? null}
       datasetName={active?.name ?? 'This dataset'}
       manifest={manifest}
-      onSelect={selectRegion}
+      onSelect={activateRegion}
       onUnpin={toggleComparisonRegion}
       onSwitchDataset={onDatasetChange}
     />
-  ) : selected ? (
+  ) : selected && active?.level !== 'national' ? (
+    // A national series has no regional values, so a leftover selection gets the plain note below, not a profile of blanks.
     <RegionProfile
       name={selected}
       model={model}
@@ -480,7 +483,7 @@ export default function Sidebar({
     />
   ) : model ? (
     <>
-      <SnapshotStats model={model} measure={measure} playbackActive={mapPlaybackActive} frameMs={mapPlaybackFrameMs} onSelect={selectRegion} />
+      <SnapshotStats model={model} measure={measure} playbackActive={mapPlaybackActive} frameMs={mapPlaybackFrameMs} onSelect={activateRegion} />
       <p className="text-s text-ink-3">
         Select a {model.level} on the map, in the table or in the plot legend to see its profile.
       </p>
@@ -641,7 +644,7 @@ export default function Sidebar({
                 onViewSource={() => onOpenTab('sources')}
               />
 
-              <div className="space-y-2" aria-live="polite">{analysis}</div>
+              <div className="space-y-2" aria-live={mapPlaybackActive ? 'off' : 'polite'}>{analysis}</div>
 
               {comparison.length > 0 && (
                 <section aria-labelledby="pinned-heading" className="space-y-1.5">
@@ -670,7 +673,7 @@ export default function Sidebar({
                       const row = model?.byName.get(name.toLowerCase()) ?? null
                       return (
                       <li key={name} className="flex items-center gap-1 rounded border border-dashed border-ink py-0.5 pl-2 pr-0.5 text-s font-semibold">
-                        <button type="button" onClick={() => selectRegion(name)} className="hover:underline">
+                        <button type="button" onClick={() => activateRegion(name)} className="hover:underline">
                           {name}
                           {row && model && <span className="num ml-1 font-normal text-ink-2">{formatValue(row.value, measure, 'tooltip', { domain: model.domain })} · #{row.rank}</span>}
                         </button>

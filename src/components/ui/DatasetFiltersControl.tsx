@@ -106,7 +106,7 @@ export default function DatasetFiltersControl({ manifest, currentTab }: { manife
         aria-label={active ? `Dataset filters, ${active} active` : 'Dataset filters'}
         className={`flex h-[34px] shrink-0 items-center gap-1 rounded border px-2 text-s font-semibold ${
           active
-            ? 'border-plate bg-plate text-plate-ink hover:brightness-95'
+            ? 'border-rail-ink bg-surface text-ink hover:bg-fill'
             : 'border-rail-rule bg-rail-hover text-rail-ink hover:border-rail-ink-2'
         }`}
       >

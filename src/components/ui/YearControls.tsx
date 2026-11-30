@@ -1,8 +1,10 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Box, Menu, MenuItem, Slider } from '@mui/material'
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown'
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
+import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { getTimelinePositionForYear, getTimelineYearFromPosition } from '@/lib/mapPlaybackSchedule'
 import { timelineLabelIndices } from '@/lib/timelineLabels'
 
@@ -166,5 +168,47 @@ export function YearSlider({ years, value, disabled = false, fine = false, compa
         sx={sx}
       />
     </Box>
+  )
+}
+
+const STEP_BUTTON = 'flex h-8 w-8 items-center justify-center rounded border border-rule-strong bg-surface text-ink-2 hover:border-ink hover:bg-fill hover:text-ink active:bg-rule disabled:cursor-not-allowed disabled:text-ink-3 disabled:opacity-50 disabled:hover:border-rule-strong disabled:hover:bg-surface'
+
+/** Year steps, a jump list on the year plate, and (for three or more years) the same scrubber as the map. One bar for the Table and Plots tabs; `children` trail it. */
+export function YearBar({ label, testId, year, years, disabled = false, compact = false, onChange, children }: {
+  /** Names the view in accessible labels: "Table year", "Plot year scrubber". */
+  label: string
+  testId: string
+  year: number
+  years: number[]
+  disabled?: boolean
+  compact?: boolean
+  onChange: (y: number) => void
+  children?: ReactNode
+}) {
+  const index = years.indexOf(year)
+  if (years.length <= 1) {
+    return (
+      <div className="mb-2 flex items-center gap-2">
+        <span className={`${YEAR_PLATE} text-title`}>{year}</span>
+        <span className="text-s text-ink-2">Only year published</span>
+      </div>
+    )
+  }
+  return (
+    <div data-testid={`${testId}-year-bar`} className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div role="group" aria-label={`${label} year`} className="flex shrink-0 items-center gap-1">
+        <button type="button" aria-label="Previous year" disabled={disabled || index <= 0} onClick={() => onChange(years[index - 1])} className={STEP_BUTTON}>
+          <ChevronLeftIcon sx={{ fontSize: 18 }} />
+        </button>
+        <YearPlateButton data-testid={`${testId}-year`} label={String(year)} years={years} value={year} disabled={disabled} onChange={onChange} className="text-title" />
+        <button type="button" aria-label="Next year" disabled={disabled || index === -1 || index >= years.length - 1} onClick={() => onChange(years[index + 1])} className={STEP_BUTTON}>
+          <ChevronRightIcon sx={{ fontSize: 18 }} />
+        </button>
+      </div>
+      {years.length >= 3 && (
+        <YearSlider years={years} value={year} compact={compact} disabled={disabled} ariaLabel={`${label} year scrubber`} onChange={onChange} className="min-w-[12rem] flex-1 px-2" />
+      )}
+      {children}
+    </div>
   )
 }

@@ -237,7 +237,7 @@ Rules and the list of schemes kept or removed are in `docs/design/colour.md`; th
 ### Named Rules
 **The Yellow Plate Rule.** Signal yellow means the current or selected thing and nothing else: the current tab, the current year and the selected region. It is never decoration, never a data colour, never a call to action. A chosen option or an engaged toggle is state, not position, so it takes the white or ink plate instead.
 
-**The Red Is Doubt Rule.** Red means a warning, a suspect value or an error. No data ramp ends in red and no ordinary control uses it.
+**The Red Is Doubt Rule.** Red means a warning, a suspect value or an error. No data ramp ends in red and no ordinary control uses it. The one other red is `down`, the decrease end of the change scale (a separate, pinker token), which always carries its minus sign and sits opposite green for increases.
 
 **The Darker Is More Rule.** Sequential ramps run light to dark on both boards, so a darker class always means more and a colour reads the same in either theme. On the night board the darkest class sits nearest the ground, so it must stay at least ΔE2000 20 from the ground, sea, boundaries and no-data fill (the published stops clear it by 25 or more). Reversing the ramp at night was tried and dropped: readers infer "lighter = more" on a dark ground only when the scale seems to fade into it (Schloss et al., 2019), and these ramps end in a saturated colour, not the ground.
 

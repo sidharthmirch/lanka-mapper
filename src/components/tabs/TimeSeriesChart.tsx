@@ -26,6 +26,7 @@ import {
   stripColumns,
   type PlotLensId,
 } from '@/lib/plotLens'
+import { YearBar } from '@/components/ui/YearControls'
 import { plotDecisionFor } from '@/lib/plotDecisions'
 import LensSwitch from '@/components/tabs/lenses/LensSwitch'
 import PlotRanked from '@/components/tabs/lenses/PlotRanked'
@@ -544,11 +545,14 @@ export default function TimeSeriesChart({
     )
   }
 
+  // The visible heading drops the dataset name the rail already shows; the text summary keeps the full title.
+  const headingRest = datasetName && measureTitle.startsWith(datasetName) ? measureTitle.slice(datasetName.length).replace(/^[\s,]+/, '') : measureTitle
+  const headingMeasure = headingRest ? headingRest.charAt(0).toUpperCase() + headingRest.slice(1) : measureTitle
   const headerTitle = (
     <div className="min-w-0">
       {/* The rail already names the dataset; the card heads with what is plotted, over which years. */}
       <h2 data-testid="plot-subtitle" className="font-semi text-m font-bold text-ink">
-        {measureTitle}
+        {headingMeasure}
         {shownLens === 'ranked'
           ? (shownYear !== undefined ? `, ${shownYear}` : '')
           : shownLens === 'slope' && slopeEnds
@@ -592,6 +596,12 @@ export default function TimeSeriesChart({
           fallbackNote={resolved.fellBack && lens ? `${PLOT_LENS_LABELS[lens]} isn’t available here: ${resolved.reason}` : null}
           onChange={(next) => onLensChange?.(next)}
         />
+        {/* The shared year, stepped and scrubbed here as on the Table tab; every lens marks it. */}
+        {filteredYears.length > 1 && (
+          <div className="mt-2">
+            <YearBar label="Plot" testId="plot" year={currentYear} years={filteredYears} compact={narrowCanvas} onChange={onYearChange} />
+          </div>
+        )}
 
         {plotMode === 'line' && (
           <>
@@ -615,7 +625,7 @@ export default function TimeSeriesChart({
                   </span>
                   <span className="text-s text-ink-3">
                     {filteredYears.length} observation{filteredYears.length === 1 ? '' : 's'}, {minYear}–{maxYear}
-                    {ordered.length > rendered.length ? ` · ${rendered.length} of ${ordered.length} selected series drawn (at most ${MAX_SERIES_COLORS})` : ''}
+                    {ordered.length > rendered.length ? ` · showing ${rendered.length} of ${ordered.length} selected (${MAX_SERIES_COLORS} at most)` : ''}
                     {hasGaps ? ' · breaks mark years with no value' : ''}
                   </span>
                 </div>

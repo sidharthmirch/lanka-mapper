@@ -38,6 +38,18 @@ export const REFERENCE_LAYER_STYLE = {
   dark: { river: '#5fa8d3', grid: '#c99a55', basin: '#6fc2b4' },
 } as const
 
+/** Name labels for rivers and basins: the line hue, darkened (lightened at night) to read as text on any class colour. */
+export const REFERENCE_LABEL_INK = {
+  light: { river: '#1f5f8b', basin: '#24685e' },
+  dark: { river: '#8cc4e6', basin: '#8fd3c7' },
+} as const
+
+/** The label inks as CSS custom properties, inlined beside the theme tokens. */
+export function referenceLabelCss(): string {
+  const vars = (t: { river: string; basin: string }) => `--river-label:${t.river};--basin-label:${t.basin};`
+  return `:root{${vars(REFERENCE_LABEL_INK.light)}}:root[data-theme='dark']{${vars(REFERENCE_LABEL_INK.dark)}}`
+}
+
 /** Parts of each reference line layer the reader can switch on and off independently. */
 export const REFERENCE_PARTS = {
   river: [

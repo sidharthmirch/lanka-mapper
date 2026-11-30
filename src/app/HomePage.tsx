@@ -49,7 +49,8 @@ import { rankingScale } from '@/lib/rankingScale'
 import { summarizeRanking } from '@/lib/viewSummary'
 import { compatibleWithTab, matchesFilters } from '@/lib/datasetFilters'
 import { datasetRecency } from '@/lib/datasetRecency'
-import { activationHadShift, useShiftActivation } from '@/lib/shiftActivation'
+import { useShiftActivation } from '@/lib/shiftActivation'
+import { useActivateRegion } from '@/hooks/useActivateRegion'
 
 /** Set once the first-load map hint is dismissed (or a region is picked). */
 const MAP_HINT_KEY = 'lanka-mapper:map-hint-dismissed'
@@ -187,10 +188,7 @@ export default function HomePage() {
   const toggleComparisonRegion = useAppStore((s) => s.toggleComparisonRegion)
   useShiftActivation()
   // Every view reports a region click here: Shift+click pins it for comparison, a plain click selects it.
-  const activateRegion = useCallback((name: string) => {
-    if (activationHadShift()) toggleComparisonRegion(name)
-    else selectRegion(name)
-  }, [selectRegion, toggleComparisonRegion])
+  const activateRegion = useActivateRegion()
   const setShowChoropleth = useAppStore((s) => s.setShowChoropleth)
   const setShowCentroids = useAppStore((s) => s.setShowCentroids)
   const setMapAdminLevel = useAppStore((s) => s.setMapAdminLevel)
@@ -281,12 +279,14 @@ export default function HomePage() {
     }
   }, [])
   useEffect(() => {
+    // A region that arrives with the link is not the reader's first selection.
+    if (!urlReady) return
     if (initialSelectionRef.current === undefined) {
       initialSelectionRef.current = selectedRegionName
       return
     }
     if (selectedRegionName && selectedRegionName !== initialSelectionRef.current && !mapHintDismissed) dismissMapHint()
-  }, [selectedRegionName, mapHintDismissed, dismissMapHint])
+  }, [selectedRegionName, mapHintDismissed, dismissMapHint, urlReady])
 
   // A dataset paints at its native level or any finer one (values inherit downward).
   const availableAdminLevels = useMemo<MapAdminLevel[]>(() => {
@@ -599,7 +599,7 @@ export default function HomePage() {
     <div
       data-map-overlay-role="selection"
       role="status"
-      aria-live="polite"
+      aria-live={mapPlaybackActive ? 'off' : 'polite'}
       className={`pointer-events-auto rounded border border-ink bg-surface shadow-float ${
         isMobileLayout ? 'flex items-center gap-2 py-1 pl-3 pr-1' : 'w-fit min-w-[12rem] max-w-full self-end px-3 py-2'
       }`}
@@ -614,7 +614,7 @@ export default function HomePage() {
               )}
             </div>
             <div className="num text-m font-bold text-ink">
-              {selectedRow ? formatValue(selectedRow.value, mapMeasure, 'tooltip', { domain: mapModel?.domain }) : `No data for ${currentYear}`}
+              {selectedRow ? formatValue(selectedRow.value, mapMeasure, 'tooltip', { domain: mapModel?.domain }) : `No data for ${tooltipYear}`}
             </div>
           </div>
           <button
@@ -639,10 +639,10 @@ export default function HomePage() {
             <div className="min-w-0">
               <div className="truncate text-m font-semibold text-ink">{selectedRegionName}</div>
               <div className="num mt-0.5 text-l font-bold text-ink">
-                {selectedRow ? formatValue(selectedRow.value, mapMeasure, 'tooltip', { domain: mapModel?.domain }) : `No data for ${currentYear}`}
+                {selectedRow ? formatValue(selectedRow.value, mapMeasure, 'tooltip', { domain: mapModel?.domain }) : `No data for ${tooltipYear}`}
               </div>
               {selectedRow && mapModel && (
-                <div className="num text-s text-ink-2">{formatRank(selectedRow.rank, mapModel.count)} · {currentYear}</div>
+                <div className="num text-s text-ink-2">{formatRank(selectedRow.rank, mapModel.count)} · {tooltipYear}</div>
               )}
             </div>
             <button
@@ -680,7 +680,7 @@ export default function HomePage() {
               datasetName={activeDataset?.name ?? null}
               subtitle={subtitle}
               source={currentDatasetSource}
-              year={activeDataset ? currentYear : null}
+              year={activeDataset ? tooltipYear : null}
               regionName={selectedRegionName}
               onClearRegion={() => selectRegion(null)}
               catalogCounts={catalogCounts}
@@ -914,7 +914,7 @@ export default function HomePage() {
                             <span>
                               {isMobileLayout
                                 ? `Tap a ${hintNoun} for details.`
-                                : `Hover a ${hintNoun} for its value. Click to select it in every tab; Shift+click to pin more for side-by-side comparison.`}
+                                : `Click a ${hintNoun} to select it. Shift+click more to compare them.`}
                             </span>
                             <button
                               type="button"

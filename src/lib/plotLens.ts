@@ -377,7 +377,7 @@ export function defaultLensDecision(profile: PlotDataProfile, measure: MeasureSp
   if (seriesKind === 'months' && ok.has('heatmap')) return { lens: 'heatmap', reason: 'Months by year: the grid shows the season and the trend at once.' }
   if (n > LINE_CAP && tp <= FEW_TIME_POINTS) {
     if (ok.has('strip')) return { lens: 'strip', reason: `${n} regions over only ${tp} years: every region is shown, not just ${LINE_CAP} lines.` }
-    if (ok.has('ranked')) return { lens: 'ranked', reason: `${n} series over only ${tp} years: sorted at one year, not ${LINE_CAP} of ${n} lines.` }
+    if (ok.has('ranked')) return { lens: 'ranked', reason: `${n} series over ${tp} years: all ranked at one year, since lines can show only ${LINE_CAP}.` }
   }
   return { lens: 'line', reason: tp >= 2 ? 'A trend over time.' : 'No time axis.' }
 }

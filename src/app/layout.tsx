@@ -1,6 +1,7 @@
 import './globals.css'
 import localFont from 'next/font/local'
 import { THEME_TOKENS, themeTokenCss } from '@/lib/themeTokens'
+import { referenceLabelCss } from '@/lib/mapLayerPalette'
 
 const barlow = localFont({
   src: [
@@ -68,7 +69,7 @@ export default function RootLayout({
         />
         <link rel="icon" type="image/svg+xml" href={`${basePath}/favicon.svg`} />
         <title>Lanka Mapper</title>
-        <style dangerouslySetInnerHTML={{ __html: themeTokenCss() }} />
+        <style dangerouslySetInnerHTML={{ __html: themeTokenCss() + referenceLabelCss() }} />
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
       </head>
       <body>

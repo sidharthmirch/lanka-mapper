@@ -15,8 +15,6 @@ test('small map viewport keeps controls from colliding', async ({ page }) => {
   await page.setViewportSize(SMALL_VIEWPORT)
   await openTimeMapDataset(page)
 
-  await expect(page.getByText('Current year')).toHaveCount(0)
-
   const overlayState = await page.evaluate(() => {
     const area = (a: DOMRect, b: DOMRect) => {
       const x = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
@@ -44,7 +42,8 @@ test('small map viewport keeps controls from colliding', async ({ page }) => {
       return null
     }
 
-    const scalePanel = panelForText('Scale')
+    // At this width the legend is its compact strip, which has no "Scale" text: find it by role.
+    const scalePanel = document.querySelector('#main-content [data-map-overlay-role="legend"]')
     const playerPanel = document.querySelector('#main-content [data-testid="map-time-toolbar"]')
     const regionsPanel = panelForText('Top Regions')
     const regionRows = regionsPanel
@@ -61,6 +60,7 @@ test('small map viewport keeps controls from colliding', async ({ page }) => {
     }
   })
 
+  expect(overlayState.scaleVisible).toBe(true)
   expect(overlayState.scalePlayerOverlap).toBe(0)
   // Rankings auto-collapse on a short/narrow viewport so they don't cover the map.
   expect(await page.locator('[data-testid="ranking-row"]:visible').count()).toBe(0)
@@ -73,6 +73,23 @@ test('small map viewport keeps controls from colliding', async ({ page }) => {
   await expect
     .poll(() => page.locator('[data-testid="ranking-row"]:visible').count(), { timeout: 5000 })
     .toBeGreaterThan(0)
+})
+
+test('a view the reader moved stays put when a panel opens, a layer toggles or the year steps', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await openTimeMapDataset(page)
+  const map = page.locator('.sri-lanka-map')
+  await page.locator('.leaflet-control-zoom-in').click()
+  await page.waitForTimeout(700)
+  const fits = await map.getAttribute('data-map-fits')
+  expect(Number(fits)).toBeGreaterThan(0)
+
+  await page.locator('[data-map-overlay-role="layers-button"]').click()
+  await page.getByRole('checkbox', { name: 'Power plants' }).check()
+  await page.getByTestId('map-time-toolbar').getByRole('button', { name: 'Previous year' }).click()
+  await page.waitForTimeout(900)
+
+  expect(await map.getAttribute('data-map-fits')).toBe(fits)
 })
 
 test('viewport framing controls preserve placement and reset the active framing', async ({ page }) => {

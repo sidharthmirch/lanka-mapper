@@ -1,13 +1,11 @@
 'use client'
 
-import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Box, TextField, useMediaQuery } from '@mui/material'
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward'
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward'
-import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
-import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
-import { YEAR_PLATE, YearPlateButton, YearSlider } from '@/components/ui/YearControls'
+import { YearBar } from '@/components/ui/YearControls'
 import { seriesValues } from '@/lib/displayedValues'
 import { onRadioGroupKeyDown } from '@/lib/radioGroupKeys'
 import ChangeBaseSelect from '@/components/ui/ChangeBaseSelect'
@@ -59,7 +57,7 @@ interface DataTableProps {
   } | null
 }
 
-type SortKey = 'rank' | 'name' | 'province' | 'share' | 'change' | 'rate'
+type SortKey = 'rank' | 'name' | 'province' | 'value' | 'share' | 'change' | 'rate'
 
 const toneOf = (row: RegionRow, measure: MeasureSpec): number | null => changeToneOf(row.value, row.previous?.value, measure.kind)
 
@@ -100,38 +98,6 @@ function pooledChanges(series: Record<string, Record<number, number>> | undefine
     for (let i = 1; i < ordered.length; i++) changes.push(ordered[i][1] - ordered[i - 1][1])
   }
   return changes.length > 0 ? changes : fallback
-}
-
-const STEP_BUTTON = 'flex h-8 w-8 items-center justify-center rounded border border-rule-strong bg-surface text-ink-2 hover:border-ink hover:bg-fill hover:text-ink active:bg-rule disabled:cursor-not-allowed disabled:text-ink-3 disabled:opacity-50 disabled:hover:border-rule-strong disabled:hover:bg-surface'
-
-/** Year steps, a jump list on the year plate, and (for three or more years) the same scrubber as the map. */
-function YearBar({ year, years, disabled, compact, onChange }: { year: number; years: number[]; disabled: boolean; compact: boolean; onChange: (y: number) => void }) {
-  const index = years.indexOf(year)
-  if (years.length <= 1) {
-    return (
-      <div className="mb-2 flex items-center gap-2">
-        <span className={`${YEAR_PLATE} text-title`}>{year}</span>
-        <span className="text-s text-ink-2">Only year published</span>
-      </div>
-    )
-  }
-  return (
-    <div data-testid="table-year-bar" className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-      <div role="group" aria-label="Table year" className="flex shrink-0 items-center gap-1">
-        <button type="button" aria-label="Previous year" disabled={disabled || index <= 0} onClick={() => onChange(years[index - 1])} className={STEP_BUTTON}>
-          <ChevronLeftIcon sx={{ fontSize: 18 }} />
-        </button>
-        <YearPlateButton data-testid="table-year" label={String(year)} years={years} value={year} disabled={disabled} onChange={onChange} className="text-title" />
-        <button type="button" aria-label="Next year" disabled={disabled || index === -1 || index >= years.length - 1} onClick={() => onChange(years[index + 1])} className={STEP_BUTTON}>
-          <ChevronRightIcon sx={{ fontSize: 18 }} />
-        </button>
-      </div>
-      {years.length >= 3 && (
-        <YearSlider years={years} value={year} compact={compact} disabled={disabled} ariaLabel="Table year scrubber" onChange={onChange} className="min-w-[12rem] flex-1 px-2" />
-      )}
-      <ChangeBaseSelect className={years.length >= 3 ? '' : 'ml-auto'} />
-    </div>
-  )
 }
 
 /**
@@ -205,6 +171,7 @@ export default function DataTable({
       if (sort.key === 'name') return a.name.localeCompare(b.name) * dir
       // Grouped: provinces in name order, each province's districts by # within it.
       if (sort.key === 'province') return (a.province ?? '').localeCompare(b.province ?? '') * dir || rankOf(a) - rankOf(b)
+      if (sort.key === 'value') return (a.value - b.value) * dir || a.name.localeCompare(b.name)
       if (sort.key === 'rate') return (rateOf(a) - rateOf(b)) * dir || a.name.localeCompare(b.name)
       if (sort.key === 'share') return ((a.share ?? 0) - (b.share ?? 0)) * dir
       if (sort.key === 'change') return (changeOf(a) - changeOf(b)) * dir
@@ -244,7 +211,7 @@ export default function DataTable({
   }
   const ariaSort = (key: SortKey): 'ascending' | 'descending' | 'none' => (sort.key === key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none')
 
-  const sortHeader = (key: SortKey, label: string, align: 'left' | 'right' = 'right', title?: string) => (
+  const sortHeader = (key: SortKey, label: ReactNode, align: 'left' | 'right' = 'right', title?: string) => (
     <th scope="col" aria-sort={ariaSort(key)} className={`border-b border-ink px-2 py-1.5 sm:px-3 ${align === 'right' ? 'text-right' : 'text-left'}`}>
       <button type="button" title={title} onClick={() => toggleSort(key)} className={`label inline-flex min-h-[24px] items-center gap-1 ${sort.key === key ? 'is-sorted' : ''} ${align === 'right' ? 'flex-row-reverse' : ''}`}>
         <span>{label}</span>
@@ -256,12 +223,26 @@ export default function DataTable({
   )
 
   // Raw source rows
+  const [rawSort, setRawSort] = useState<{ column: number; dir: 'asc' | 'desc' } | null>(null)
+  const toggleRawSort = (column: number, numeric: boolean) => setRawSort((current) => (
+    current?.column === column ? { column, dir: current.dir === 'asc' ? 'desc' : 'asc' } : { column, dir: numeric ? 'desc' : 'asc' }
+  ))
   const rawRows = useMemo(() => {
     if (!tableData) return []
     const q = deferredQuery.trim().toLowerCase()
-    if (!q) return tableData.rows
-    return tableData.rows.filter((row) => row.some((cell) => String(cell ?? '').toLowerCase().includes(q)))
-  }, [tableData, deferredQuery])
+    const rows = q ? tableData.rows.filter((row) => row.some((cell) => String(cell ?? '').toLowerCase().includes(q))) : tableData.rows
+    if (!rawSort || rawSort.column >= tableData.columns.length) return rows
+    // Published order until a header is clicked; numbers sort as numbers, blanks last.
+    const dir = rawSort.dir === 'asc' ? 1 : -1
+    const { column } = rawSort
+    return [...rows].sort((a, b) => {
+      const [x, y] = [a[column], b[column]]
+      const blank = (c: unknown) => c === null || c === undefined || c === ''
+      if (blank(x) || blank(y)) return Number(blank(x)) - Number(blank(y))
+      const [nx, ny] = [numericCell(x), numericCell(y)]
+      return (nx !== null && ny !== null ? nx - ny : String(x).localeCompare(String(y), undefined, { numeric: true })) * dir
+    })
+  }, [tableData, deferredQuery, rawSort])
   const rawColumnDomains = useMemo(() => {
     if (!tableData) return []
     return tableData.columns.map((_, i) => {
@@ -350,7 +331,7 @@ export default function DataTable({
             </h2>
             {effectiveView === 'regions' && rate && (
               <p data-testid="table-rate-note" className="text-s text-ink-3">
-                {isMobile ? 'Second figure' : 'Rate column'}: the published value {rate.label}, as the map shows it. # follows the rate{rate.denominator ? `. ${rate.denominator}` : ''}
+                Ranked by the {isMobile ? 'second figure' : 'rate column'}, {rate.label}, as on the map{rate.denominator ? `. ${rate.denominator}` : ''}
               </p>
             )}
           </div>
@@ -391,7 +372,9 @@ export default function DataTable({
           />
         </header>
 
-        <YearBar year={year} years={years} disabled={loading} compact={isMobile} onChange={onYearChange} />
+        <YearBar label="Table" testId="table" year={year} years={years} disabled={loading} compact={isMobile} onChange={onYearChange}>
+          <ChangeBaseSelect className={years.length >= 3 ? '' : 'ml-auto'} />
+        </YearBar>
 
         {effectiveView === 'regions' && model ? (
           regionRows.length === 0 ? (
@@ -426,10 +409,7 @@ export default function DataTable({
                     {sortHeader('rank', '#', 'right', '#1 is the highest value')}
                     {sortHeader('name', noun === 'province' ? 'Province' : 'District', 'left')}
                     {showProvinceColumn && sortHeader('province', 'Province', 'left', 'Sort by province to group districts under a province subtotal')}
-                    <th scope="col" aria-sort={ariaSort('rank')} className="border-b border-ink px-2 py-1.5 text-right sm:px-3">
-                      <span className="label num">{year}</span>
-                      {unit && !isMobile && <span className="unit ml-1.5">{unit}</span>}
-                    </th>
+                    {sortHeader('value', <><span className="num">{year}</span>{unit && !isMobile && <span className="unit ml-1.5">{unit}</span>}</>, 'right', 'Sort by the published value')}
                     {rate && !isMobile && sortHeader('rate', rate.label, 'right', `${rate.label}, computed from the published value`)}
                     {total !== null && !isMobile && sortHeader('share', 'Share')}
                     {hasChange && !isMobile && sortHeader('change', changeHeader, 'right', 'Green for increases, red for decreases, grey near no change')}
@@ -597,8 +577,22 @@ export default function DataTable({
               <thead className="table-head sticky top-0 z-10">
                 <tr>
                   {tableData.columns.map((column, i) => (
-                    <th key={column} scope="col" className={`label border-b border-ink px-2 py-1.5 sm:px-3 ${rawColumnDomains[i] ? 'text-right' : 'text-left'}`}>
-                      {column}
+                    <th
+                      key={column}
+                      scope="col"
+                      aria-sort={rawSort?.column === i ? (rawSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                      className={`border-b border-ink px-2 py-1.5 sm:px-3 ${rawColumnDomains[i] ? 'text-right' : 'text-left'}`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleRawSort(i, Boolean(rawColumnDomains[i]))}
+                        className={`label inline-flex min-h-[24px] items-center gap-1 ${rawSort?.column === i ? 'is-sorted' : ''} ${rawColumnDomains[i] ? 'flex-row-reverse' : ''}`}
+                      >
+                        <span>{column}</span>
+                        <span aria-hidden className="inline-flex w-3">
+                          {rawSort?.column === i ? (rawSort.dir === 'asc' ? <ArrowUpwardIcon sx={{ fontSize: 13 }} /> : <ArrowDownwardIcon sx={{ fontSize: 13 }} />) : null}
+                        </span>
+                      </button>
                     </th>
                   ))}
                 </tr>
@@ -646,8 +640,8 @@ export default function DataTable({
         <footer className="mt-2 flex flex-wrap items-center justify-between gap-2 text-s text-ink-3">
           <span>
             {effectiveView === 'regions'
-              ? 'Select a row to select it on the map and in the plot; Shift+click pins it. #1 is the highest value.'
-              : 'Numbers as published, grouped for reading; labels display-normalized.'}
+              ? 'Click a row to select it everywhere; Shift+click to compare. #1 is the highest value.'
+              : 'As published; only digit grouping and label spelling are tidied.'}
           </span>
           <span className="flex gap-3">
             {dataset?.hasGeo && <button type="button" onClick={() => onOpenTab('map')} className="min-h-[24px] font-semibold text-link underline underline-offset-[3px] hover:decoration-2">Show on map</button>}

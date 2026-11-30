@@ -244,7 +244,8 @@ export default function RankingsChart({
             <span className="font-semi text-m font-bold text-ink">Top Regions</span>
             <span className="num text-s text-ink-2">{model.year}</span>
           </span>
-          <span className="block text-s text-ink-3 line-clamp-2" title={shown}>{shown}</span>
+          {/* The rail names the dataset and how it is shown; the card repeats only the unit. */}
+          <span className="block text-s text-ink-3 line-clamp-2" title={shown}>{unit === '%' ? 'Percent' : unit || shown}</span>
         </span>
         {effectiveCollapsed ? (
           <KeyboardArrowDownIcon fontSize="small" sx={{ color: 'var(--ink-2)' }} />
@@ -272,7 +273,7 @@ export default function RankingsChart({
             </div>
           )}
           <div className="space-y-0.5 px-1.5 pb-0.5 pt-1.5 text-s text-ink-3">
-            {model.count > VISIBLE_ROWS && <p>Top {VISIBLE_ROWS} of {model.count} {levelNoun}. The Table tab lists all.</p>}
+            {model.count > VISIBLE_ROWS && <p>Top {VISIBLE_ROWS} of {model.count} {levelNoun}; all are in Table.</p>}
             {coverage && <p>{coverage}</p>}
             <p>{scaleCaption(scale, measure, model.domain, multiYear)}</p>
           </div>
