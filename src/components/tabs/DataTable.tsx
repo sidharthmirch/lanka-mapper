@@ -246,7 +246,7 @@ export default function DataTable({
 
   const sortHeader = (key: SortKey, label: string, align: 'left' | 'right' = 'right', title?: string) => (
     <th scope="col" aria-sort={ariaSort(key)} className={`border-b border-ink px-2 py-1.5 sm:px-3 ${align === 'right' ? 'text-right' : 'text-left'}`}>
-      <button type="button" title={title} onClick={() => toggleSort(key)} className={`label inline-flex items-center gap-1 ${sort.key === key ? 'is-sorted' : ''} ${align === 'right' ? 'flex-row-reverse' : ''}`}>
+      <button type="button" title={title} onClick={() => toggleSort(key)} className={`label inline-flex min-h-[24px] items-center gap-1 ${sort.key === key ? 'is-sorted' : ''} ${align === 'right' ? 'flex-row-reverse' : ''}`}>
         <span>{label}</span>
         <span aria-hidden className="inline-flex w-3">
           {sort.key === key ? (sort.dir === 'asc' ? <ArrowUpwardIcon sx={{ fontSize: 13 }} /> : <ArrowDownwardIcon sx={{ fontSize: 13 }} />) : null}
@@ -650,9 +650,9 @@ export default function DataTable({
               : 'Numbers as published, grouped for reading; labels display-normalized.'}
           </span>
           <span className="flex gap-3">
-            {dataset?.hasGeo && <button type="button" onClick={() => onOpenTab('map')} className="font-semibold text-link underline underline-offset-[3px] hover:decoration-2">Show on map</button>}
-            {dataset?.hasTime && <button type="button" onClick={() => onOpenTab('plots')} className="font-semibold text-link underline underline-offset-[3px] hover:decoration-2">Plot over time</button>}
-            <button type="button" onClick={() => onOpenTab('sources')} className="font-semibold text-link underline underline-offset-[3px] hover:decoration-2">View source</button>
+            {dataset?.hasGeo && <button type="button" onClick={() => onOpenTab('map')} className="min-h-[24px] font-semibold text-link underline underline-offset-[3px] hover:decoration-2">Show on map</button>}
+            {dataset?.hasTime && <button type="button" onClick={() => onOpenTab('plots')} className="min-h-[24px] font-semibold text-link underline underline-offset-[3px] hover:decoration-2">Plot over time</button>}
+            <button type="button" onClick={() => onOpenTab('sources')} className="min-h-[24px] font-semibold text-link underline underline-offset-[3px] hover:decoration-2">View source</button>
           </span>
         </footer>
       </div>

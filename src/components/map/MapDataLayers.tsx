@@ -344,7 +344,8 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
       }, [Infinity, Infinity, -Infinity, -Infinity])
       const span = Math.hypot(maxX - minX, maxY - minY)
       Array.from(best.entries())
-        .filter(([, b]) => b.length >= span * 0.25)
+        // A basin already named after its river says it once.
+        .filter(([name, b]) => b.length >= span * 0.25 && !labels.some((l) => l.name === name))
         .sort((a, b) => b[1].length - a[1].length)
         .slice(0, riverSlots)
         .forEach(([name, { run }]) => {

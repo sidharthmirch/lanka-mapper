@@ -162,7 +162,7 @@ export default function RegionCompare({
               <button
                 type="button"
                 onClick={() => onSelect(n)}
-                className="min-w-0 text-right font-semi text-m font-bold leading-tight text-ink hover:underline"
+                className="min-h-[24px] min-w-0 text-right font-semi text-m font-bold leading-tight text-ink hover:underline"
                 title={n === selected ? 'Selected' : `Select ${n}`}
               >
                 {n === selected ? <span className="plate plate-current px-1 text-m">{n}</span> : n}

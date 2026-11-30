@@ -423,6 +423,11 @@ export function SourceDetailView({ sourceId, section, datasetManifest, activeDat
             <dd className="min-w-0 text-ink">
               {source.licence.url ? <ExternalLink href={source.licence.url}>{source.licence.label}</ExternalLink> : source.licence.label}
               <span className="block text-ink-3">{source.licence.basis}</span>
+              {source.licence.terms && (
+                <ul className="mt-1 list-disc space-y-1 pl-4 text-ink-3">
+                  {source.licence.terms.map((term) => <li key={term}>{term}</li>)}
+                </ul>
+              )}
             </dd>
           </div>
           <div className="flex gap-2 border-b border-rule pb-1">

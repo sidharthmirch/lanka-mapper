@@ -463,7 +463,8 @@ function PlainDoubleClickZoom() {
 /** A pinned outline's weight and opacity: the newest pin is the strongest, earlier ones step down. */
 function pinEmphasis(index: number, count: number): { weight: number; opacity: number } {
   const t = count <= 1 ? 1 : index / (count - 1)
-  return { weight: 2 + t, opacity: 0.55 + 0.45 * t }
+  // Weight carries most of the step; opacity stays high enough that the oldest pin still reads as an outline.
+  return { weight: 1.75 + 1.5 * t, opacity: 0.72 + 0.28 * t }
 }
 
 function MapEdgeReset({ geoJsonRef, lastHoveredRef, onClearTooltip }: MapEdgeResetProps) {
@@ -690,11 +691,17 @@ export default function SriLankaMap({
   const selectedOutline = useMemo(() => {
     const name = (renderLevel === 'province' ? selectedProvince : selectedDistrict)?.toLowerCase()
     const source = renderLevel === 'province' ? provinceGeojson : districtGeojson
-    if (!name || !source) return null
-    const features = source.features.filter((f) => (f.properties?.name ?? '').toLowerCase() === name)
+    if (!source) return null
+    // A province selected while its data is shaded by district: outline each of its districts.
+    const province = renderLevel !== 'province' && isProvinceData ? selectedProvince?.toLowerCase() : undefined
+    if (!name && !province) return null
+    const features = source.features.filter((f) => {
+      const own = f.properties?.name ?? ''
+      return own.toLowerCase() === name || (province !== undefined && (DISTRICT_TO_PROVINCE[own] ?? '').toLowerCase() === province)
+    })
     if (features.length === 0) return null
-    return { key: `${renderLevel}-${name}`, geojson: { type: 'FeatureCollection' as const, features } }
-  }, [renderLevel, selectedProvince, selectedDistrict, provinceGeojson, districtGeojson])
+    return { key: `${renderLevel}-${name ?? province}`, geojson: { type: 'FeatureCollection' as const, features } }
+  }, [renderLevel, selectedProvince, selectedDistrict, provinceGeojson, districtGeojson, isProvinceData])
 
   /** Pinned regions as outlines, oldest first so the newest draws on top. A region that is also selected keeps the selection outline only. */
   const pinnedOutlines = useMemo(() => {
@@ -957,9 +964,16 @@ export default function SriLankaMap({
     const release = (e: LeafletMouseEvent) => {
       if (!(e.originalEvent.target as Element | null)?.closest?.(OWN_MARKS)) setHeldRegion(null)
     }
+    // Escape lets it down from the keyboard.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHeldRegion(null)
+    }
+    const container = mapInstance.getContainer()
     mapInstance.on('click', release)
+    container.addEventListener('keydown', onKey)
     return () => {
       mapInstance.off('click', release)
+      container.removeEventListener('keydown', onKey)
     }
   }, [mapInstance])
 
@@ -1019,14 +1033,15 @@ export default function SriLankaMap({
     const base = polygonStyle(feature)
     const name = (feature.properties?.name ?? '').toLowerCase()
     const selected = selectedNames.has(name)
+    const pin = pinIndex(name)
     // The exact class colour, opaque: the lifted sheet shows the published stop, never a mix (D24).
     const fill = typeof base.fillColor === 'string' && base.fillColor !== 'transparent' && (base.fillOpacity ?? 0) > 0 ? base.fillColor : null
     return {
       fill: fill !== null,
       fillColor: fill ?? undefined,
       fillOpacity: 1,
-      color: selected ? MAP_SELECTION.companion : liftEdge,
-      weight: selected ? MAP_SELECTION.companionWeight : 1.5,
+      color: selected ? MAP_SELECTION.companion : pin >= 0 ? themeTokens(isDarkMode).surface : liftEdge,
+      weight: selected ? MAP_SELECTION.companionWeight : pin >= 0 ? pinEmphasis(pin, comparisonRegions.length).weight + 2.5 : 1.5,
       opacity: 1,
       lineJoin: 'round',
     }
@@ -1035,9 +1050,9 @@ export default function SriLankaMap({
   const liftOutline = (feature: RegionFeature): PathOptions | null => {
     const name = (feature.properties?.name ?? '').toLowerCase()
     if (selectedNames.has(name)) return { color: MAP_SELECTION.outline, weight: MAP_SELECTION.outlineWeight, fill: false, opacity: 1, lineJoin: 'round' }
-    // At night the rim is ink, so the dashes take the ground colour to stay visible on it.
+    // A lifted pin keeps its resting look: ink dashes over the surface-coloured edge.
     const pin = pinIndex(name)
-    if (pin >= 0) return { color: isDarkMode ? themeTokens(true).ground : themeTokens(false).ink, weight: pinEmphasis(pin, comparisonRegions.length).weight, dashArray: '6 4', fill: false, opacity: 1 }
+    if (pin >= 0) return { color: themeTokens(isDarkMode).ink, weight: pinEmphasis(pin, comparisonRegions.length).weight, dashArray: '6 4', fill: false, opacity: 1 }
     return null
   }
 

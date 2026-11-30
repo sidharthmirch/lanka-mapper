@@ -594,18 +594,31 @@ export default function Sidebar({
             <Box className="flex items-center justify-between gap-2 border-b border-rule px-3 py-2">
               <h2 className="font-semi text-l font-bold text-ink">Inspector</h2>
               {canCompare && (
-                <Tooltip title={compareMode ? 'Back to one region' : 'Selection and pinned regions side by side'}>
-                  <button
-                    type="button"
-                    aria-pressed={compareMode}
-                    data-testid="inspector-compare-toggle"
-                    onClick={() => setInspectorCompare(!inspectorCompare)}
-                    className={`ml-auto flex min-h-[30px] items-center gap-1 rounded border px-2 text-s font-semibold ${compareMode ? 'toggle-on' : 'border-rule-strong bg-surface text-ink hover:border-ink hover:bg-fill'}`}
-                  >
-                    <ViewColumnIcon aria-hidden sx={{ fontSize: 16 }} />
-                    Compare {compareNames.length}
-                  </button>
-                </Tooltip>
+                <span className="ml-auto flex items-stretch">
+                  <Tooltip title={compareMode ? 'Back to one region' : 'Selection and pinned regions side by side'}>
+                    <button
+                      type="button"
+                      aria-pressed={compareMode}
+                      data-testid="inspector-compare-toggle"
+                      onClick={() => setInspectorCompare(!inspectorCompare)}
+                      className={`flex min-h-[30px] items-center gap-1 rounded-l border px-2 text-s font-semibold ${compareMode ? 'toggle-on' : 'border-rule-strong bg-surface text-ink hover:border-ink hover:bg-fill'}`}
+                    >
+                      <ViewColumnIcon aria-hidden sx={{ fontSize: 16 }} />
+                      Compare {compareNames.length}
+                    </button>
+                  </Tooltip>
+                  <Tooltip title="Unpin every region">
+                    <button
+                      type="button"
+                      aria-label="Unpin every region"
+                      data-testid="inspector-compare-clear"
+                      onClick={clearComparisonRegions}
+                      className="flex min-h-[30px] min-w-[30px] items-center justify-center rounded-r border border-l-0 border-rule-strong bg-surface text-ink hover:bg-fill active:bg-rule"
+                    >
+                      <CloseIcon aria-hidden sx={{ fontSize: 16 }} />
+                    </button>
+                  </Tooltip>
+                </span>
               )}
               <IconButton data-sidebar-close onClick={onClose} size="small" aria-label="Collapse sidebar" className="shrink-0 bg-fill hover:bg-rule active:bg-rule-strong">
                 <ChevronRightIcon />

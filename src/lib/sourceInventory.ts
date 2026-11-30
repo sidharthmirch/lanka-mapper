@@ -102,6 +102,8 @@ export interface InventoryLicence {
   url?: string
   /** How the licence was established, e.g. "GitHub license API" or "not stated on the pages fetched". */
   basis: string
+  /** One line per licence or rights holder, when a source carries several. */
+  terms?: string[]
 }
 
 export interface SourceSummary {

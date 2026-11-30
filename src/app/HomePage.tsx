@@ -601,7 +601,7 @@ export default function HomePage() {
       role="status"
       aria-live="polite"
       className={`pointer-events-auto rounded border border-ink bg-surface shadow-float ${
-        isMobileLayout ? 'flex items-center gap-2 py-1 pl-3 pr-1' : 'w-full min-w-[12rem] px-3 py-2'
+        isMobileLayout ? 'flex items-center gap-2 py-1 pl-3 pr-1' : 'w-fit min-w-[12rem] max-w-full self-end px-3 py-2'
       }`}
     >
       {isMobileLayout ? (
