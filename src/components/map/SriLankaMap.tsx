@@ -1011,15 +1011,16 @@ export default function SriLankaMap({
     return () => window.clearTimeout(timer)
   }, [liftKey])
 
-  // After a dwell the rest of the map softens; quick moves between regions keep it.
+  // After a dwell the rest of the map softens, but only when enough context layers are drawn to crowd the lifted region.
+  const softenOnDwell = [showRivers, showBasins, showPlants, showGrid].filter(Boolean).length >= 3
   const [dwell, setDwell] = useState(false)
   useEffect(() => {
     const timer = window.setTimeout(() => setDwell(Boolean(mapHover)), mapHover ? DWELL_MS : DWELL_RELEASE_MS)
     return () => window.clearTimeout(timer)
   }, [mapHover])
   useEffect(() => {
-    mapInstance?.getContainer().classList.toggle('map-dwell', dwell && Boolean(mapHover))
-  }, [mapInstance, dwell, mapHover])
+    mapInstance?.getContainer().classList.toggle('map-dwell', softenOnDwell && dwell && Boolean(mapHover))
+  }, [mapInstance, dwell, mapHover, softenOnDwell])
 
   useEffect(() => {
     if (!mapInstance) return
