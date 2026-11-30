@@ -283,7 +283,7 @@ Density is tight: card padding is 8px by 10-12px, control gaps are 4-12px, table
 
 Flat. Panels sit on the ground separated by 1px rules, with no shadow. One shadow, `--shadow` (Tailwind `shadow-float`), exists for things that float: map overlay cards, menus, popovers, Leaflet popups and tooltips, the skip link. It is a short two-layer drop shadow, paired with a 1px border.
 
-The map has one raised thing: the hovered region lifts as a sheet (4% scale, slight tilt, light rim, drop shadow) carrying its own rivers, names and plants. The rest of the map softens (a slight blur and desaturation after a 450ms dwell) only when three or more context layers are drawn (rivers, basins, plants, grid); with fewer layers the lift alone is enough and nothing blurs.
+The map has one raised thing: the hovered region lifts as a flat sheet, 4px straight up with a 1.5px edge and the float shadow, carrying its own rivers, names and plants. It never scales or tilts, so its shape stays true and it does not cover or darken its neighbours. Its footprint underneath is painted `sea` (the bed), so no second copy of the region shows; every class colour is tested clear of `sea`, so a sliver of bed can never read as a class. The rest of the map softens (a slight blur and desaturation after a 450ms dwell) only when three or more context layers are drawn (rivers, basins, plants, grid) and the lifted region is at least 120px across; reduced motion never softens. A lifted region under 80px gets no redrawn names, and any region gets four at most.
 
 ### Shadow Vocabulary
 - **Float, light** (`box-shadow: 0 1px 2px rgba(34, 32, 28, 0.14), 0 4px 12px rgba(34, 32, 28, 0.10)`): overlays over the map and menus.
@@ -361,3 +361,4 @@ A `warn` icon or `warn` text beside the affected value; alert blocks use a `warn
 - **Don't** put a shadow on a panel that is not floating.
 - **Don't** introduce a cool or blue-tinted grey, and don't bring terracotta back as a shell colour; it is a series colour.
 - **Don't** blur the map on hover unless three or more context layers are on.
+- **Don't** scale, tilt or glow the lifted region, and don't give it a heavier shadow than `shadow-float`.

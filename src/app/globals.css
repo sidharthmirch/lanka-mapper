@@ -533,27 +533,24 @@ button,
   }
 }
 
-/* The hovered region lifts as one sheet: fill, white edge and the clipped rivers, basins and grid
-   rise, tilt and cast the float shadow (DESIGN.md Elevation). It is the only raised thing on the map. */
+/* The hovered region lifts as one flat sheet: fill, edge and the clipped rivers, basins and grid rise 4px
+   and cast the float shadow (DESIGN.md Elevation). No scale or tilt, so its shape and its neighbours stay true.
+   Its footprint below is painted sea (the bed pane). It is the only raised thing on the map. */
 .leaflet-region-lift-pane {
-  transition:
-    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
-    filter 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .leaflet-region-lift-pane[data-lifted] {
-  transform: perspective(1400px) rotateX(7deg) translateY(-6px) scale(1.04);
+  transform: translateY(-4px);
   filter:
-    drop-shadow(0 0 4px rgba(255, 255, 255, 0.7))
-    drop-shadow(0 3px 4px rgba(34, 32, 28, 0.22))
-    drop-shadow(0 14px 18px rgba(34, 32, 28, 0.28));
+    drop-shadow(0 1px 2px rgba(34, 32, 28, 0.14))
+    drop-shadow(0 4px 12px rgba(34, 32, 28, 0.1));
 }
 
 [data-theme='dark'] .leaflet-region-lift-pane[data-lifted] {
   filter:
-    drop-shadow(0 0 4px rgba(214, 222, 235, 0.35))
-    drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5))
-    drop-shadow(0 14px 20px rgba(0, 0, 0, 0.55));
+    drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45))
+    drop-shadow(0 4px 14px rgba(0, 0, 0, 0.35));
 }
 
 /* Reference lines copied into the lift, cut to the lifted outline. */
@@ -572,8 +569,8 @@ button,
   transition: filter 220ms ease-out;
 }
 
-/* Touch has no hover to end, so the soften waits for a pointer that can leave. */
-@media (hover: hover) {
+/* Touch has no hover to end, so the soften waits for a pointer that can leave; reduced motion never softens. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .sri-lanka-map.map-dwell .leaflet-overlay-pane,
   .sri-lanka-map.map-dwell .leaflet-reference-lines-pane,
   .sri-lanka-map.map-dwell .leaflet-reference-labels-pane,
@@ -585,7 +582,7 @@ button,
   }
 }
 
-/* Names redrawn on the lifted region come into focus rather than pop in. */
+/* Names redrawn on the lifted region fade in rather than pop in. */
 .lift-label > span {
   animation: lift-label-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -593,17 +590,12 @@ button,
 @keyframes lift-label-in {
   from {
     opacity: 0;
-    filter: blur(2px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .lift-label > span {
     animation: none;
-  }
-
-  .leaflet-region-lift-pane[data-lifted] {
-    transform: translateY(-4px);
   }
 
   .leaflet-region-lift-pane,

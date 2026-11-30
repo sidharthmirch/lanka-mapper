@@ -27,7 +27,7 @@ import {
   type OverlayRect,
 } from '@/lib/mapViewport'
 import MapDataLayers from './MapDataLayers'
-import { LIFT_LABEL_DELAY_MS, MAP_PANES } from '@/lib/mapPanes'
+import { LIFT_LABEL_DELAY_MS, LIFT_LABEL_MIN_PX, LIFT_SOFTEN_MIN_PX, MAP_PANES } from '@/lib/mapPanes'
 import FilterCenterFocusIcon from '@mui/icons-material/FilterCenterFocus'
 
 interface SriLankaMapProps {
@@ -921,13 +921,29 @@ export default function SriLankaMap({
   )
   const liftsSelection = liftFeatures.some((f) => selectedNames.has((f.properties?.name ?? '').toLowerCase()))
   const liftRenderer = useMemo(() => L.svg({ pane: LIFT_PANE }), [])
+  const bedRenderer = useMemo(() => L.svg({ pane: MAP_PANES.bed.name }), [])
+  const bedLayerOptions = { renderer: bedRenderer } as object
   // Circles draw in SVG, not canvas: only the circles take the pointer, so the regions below keep their hover.
   const symbolRenderer = useMemo(() => L.svg({ pane: MAP_PANES.symbols.name }), [])
   const symbolLayerOptions = { renderer: symbolRenderer } as object
   // Leaflet reads `renderer` when it creates each path, so it must be a layer option.
   const liftLayerOptions = { renderer: liftRenderer } as object
   // A light edge in both themes; the selection keeps its yellow-over-dark outline (DESIGN.md: yellow = selected).
-  const liftEdge = isDarkMode ? themeTokens(true).ink : '#ffffff'
+  const liftEdge = isDarkMode ? themeTokens(true).ink : themeTokens(false).boundary
+  const isPinned = (name: string) => comparisonRegions.some((r) => r.toLowerCase() === name)
+  // The footprint under a lifted region is sea: every class colour is tested clear of it, so a sliver never reads as a class.
+  // A pinned region's dashes are part of the canvas polygon, so its bed edge is wide enough to cover them.
+  const bedStyle = (feature: RegionFeature): PathOptions => {
+    const tokens = themeTokens(isDarkMode)
+    return {
+      fillColor: tokens.sea,
+      fillOpacity: 1,
+      color: tokens.boundary,
+      weight: isPinned((feature.properties?.name ?? '').toLowerCase()) ? 3.5 : 1,
+      opacity: 1,
+      lineJoin: 'round',
+    }
+  }
   const liftStyle = (feature: RegionFeature): PathOptions => {
     const base = polygonStyle(feature)
     const name = (feature.properties?.name ?? '').toLowerCase()
@@ -939,7 +955,7 @@ export default function SriLankaMap({
       fillColor: fill ?? undefined,
       fillOpacity: 1,
       color: selected ? MAP_SELECTION.companion : liftEdge,
-      weight: selected ? MAP_SELECTION.companionWeight : 2.5,
+      weight: selected ? MAP_SELECTION.companionWeight : 1.5,
       opacity: 1,
       lineJoin: 'round',
     }
@@ -948,7 +964,8 @@ export default function SriLankaMap({
   const liftOutline = (feature: RegionFeature): PathOptions | null => {
     const name = (feature.properties?.name ?? '').toLowerCase()
     if (selectedNames.has(name)) return { color: MAP_SELECTION.outline, weight: MAP_SELECTION.outlineWeight, fill: false, opacity: 1, lineJoin: 'round' }
-    if (comparisonRegions.some((r) => r.toLowerCase() === name)) return { color: themeTokens(isDarkMode).ink, weight: 2, dashArray: '5 4', fill: false, opacity: 1 }
+    // At night the rim is ink, so the dashes take the ground colour to stay visible on it.
+    if (isPinned(name)) return { color: isDarkMode ? themeTokens(true).ground : themeTokens(false).ink, weight: 2, dashArray: '5 4', fill: false, opacity: 1 }
     return null
   }
 
@@ -959,38 +976,36 @@ export default function SriLankaMap({
   const onLiftFillAdd = useCallback((e: L.LeafletEvent) => {
     const group = e.target as L.GeoJSON
     group.eachLayer((l) => (l as L.Path).bringToBack())
-    setLiftFills((current) => new Set(current).add(group))
+    // react-leaflet drops handlers before it removes a layer, so `remove` never arrives: prune here.
+    setLiftFills((current) => new Set(Array.from(current).filter((g) => mapInstance?.hasLayer(g))).add(group))
     setLiftVersion((v) => v + 1)
-  }, [])
-  const onLiftFillRemove = useCallback((e: L.LeafletEvent) => {
-    const group = e.target as L.GeoJSON
-    setLiftFills((current) => {
-      const next = new Set(current)
-      next.delete(group)
-      return next
-    })
-  }, [])
+  }, [mapInstance])
   const onLiftOutlineAdd = useCallback((e: L.LeafletEvent) => {
     (e.target as L.GeoJSON).eachLayer((l) => (l as L.Path).bringToFront())
   }, [])
 
-  // The lift pane transforms about the lifted region's centre.
+  // The lifted region's smaller screen dimension: small regions get no redrawn names and no dwell soften.
+  const [liftBoxPx, setLiftBoxPx] = useState(0)
   useEffect(() => {
     const pane = mapInstance?.getPane(LIFT_PANE)
     if (!mapInstance || !pane) return undefined
     if (liftFeatures.length === 0) {
       delete pane.dataset.lifted
+      setLiftFills((current) => (current.size === 0 ? current : new Set()))
+      setLiftBoxPx(0)
       return undefined
     }
-    const place = () => {
-      const centre = mapInstance.latLngToLayerPoint(L.geoJSON(liftFeatures as Feature[]).getBounds().getCenter())
-      pane.style.transformOrigin = `${centre.x}px ${centre.y}px`
+    const measure = () => {
+      const bounds = L.geoJSON(liftFeatures as Feature[]).getBounds()
+      const a = mapInstance.latLngToLayerPoint(bounds.getNorthWest())
+      const b = mapInstance.latLngToLayerPoint(bounds.getSouthEast())
+      setLiftBoxPx(Math.min(Math.abs(b.x - a.x), Math.abs(b.y - a.y)))
     }
-    place()
+    measure()
     pane.dataset.lifted = ''
-    mapInstance.on('zoomend viewreset', place)
+    mapInstance.on('zoomend viewreset', measure)
     return () => {
-      mapInstance.off('zoomend viewreset', place)
+      mapInstance.off('zoomend viewreset', measure)
     }
   }, [mapInstance, liftFeatures])
 
@@ -1003,7 +1018,7 @@ export default function SriLankaMap({
   // Labels redraw on the lifted region after it holds still briefly.
   const liftKey = liftFeatures.map((f) => `${f.properties?.name ?? ''}|${f.properties?.district ?? ''}`).join(',')
   const [liftSettled, setLiftSettled] = useState(false)
-  const lift = useMemo(() => ({ renderer: liftRenderer, features: liftFeatures, settled: liftSettled }), [liftRenderer, liftFeatures, liftSettled])
+  const lift = useMemo(() => ({ renderer: liftRenderer, features: liftFeatures, settled: liftSettled && liftBoxPx >= LIFT_LABEL_MIN_PX }), [liftRenderer, liftFeatures, liftSettled, liftBoxPx])
   useEffect(() => {
     setLiftSettled(false)
     if (!liftKey) return undefined
@@ -1019,8 +1034,8 @@ export default function SriLankaMap({
     return () => window.clearTimeout(timer)
   }, [mapHover])
   useEffect(() => {
-    mapInstance?.getContainer().classList.toggle('map-dwell', softenOnDwell && dwell && Boolean(mapHover))
-  }, [mapInstance, dwell, mapHover, softenOnDwell])
+    mapInstance?.getContainer().classList.toggle('map-dwell', softenOnDwell && liftBoxPx >= LIFT_SOFTEN_MIN_PX && dwell && Boolean(mapHover))
+  }, [mapInstance, dwell, mapHover, softenOnDwell, liftBoxPx])
 
   useEffect(() => {
     if (!mapInstance) return
@@ -1085,6 +1100,18 @@ export default function SriLankaMap({
           </>
         )}
 
+        <Pane name={MAP_PANES.bed.name} style={{ zIndex: MAP_PANES.bed.zIndex, pointerEvents: 'none' }}>
+          {liftFeatures.map((feature, i) => (
+            <GeoJSON
+              key={`bed-${geoJsonKey}-${feature.properties?.name ?? i}-${feature.properties?.district ?? ''}-${isDarkMode}`}
+              data={feature}
+              interactive={false}
+              style={() => bedStyle(feature)}
+              {...bedLayerOptions}
+            />
+          ))}
+        </Pane>
+
         <Pane name={LIFT_PANE} style={{ zIndex: MAP_PANES.lift.zIndex, pointerEvents: 'none' }}>
           {liftFeatures.map((feature, i) => {
             const name = feature.properties?.name ?? String(i)
@@ -1092,7 +1119,7 @@ export default function SriLankaMap({
             const key = `lift-${geoJsonKey}-${name}-${feature.properties?.district ?? ''}`
             return (
               <Fragment key={key}>
-                <GeoJSON data={feature} interactive={false} style={() => liftStyle(feature)} eventHandlers={{ add: onLiftFillAdd, remove: onLiftFillRemove }} {...liftLayerOptions} />
+                <GeoJSON data={feature} interactive={false} style={() => liftStyle(feature)} eventHandlers={{ add: onLiftFillAdd }} {...liftLayerOptions} />
                 {outline && <GeoJSON data={feature} interactive={false} style={() => outline} eventHandlers={{ add: onLiftOutlineAdd }} {...liftLayerOptions} />}
               </Fragment>
             )

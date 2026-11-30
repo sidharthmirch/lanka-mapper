@@ -24,8 +24,9 @@ const PLANT_R_MIN = 2.5
 const LABEL_PANE = MAP_PANES.labels.name
 const LINE_PANE = MAP_PANES.lines.name
 const PLANT_PANE = MAP_PANES.plants.name
-/** At most this many river names on a lifted region, longest stretch first. */
-const LIFT_RIVER_NAMES = 4
+/** At most this many names on a lifted region: up to two basins (largest first), then rivers by longest stretch. */
+const LIFT_NAMES = 4
+const LIFT_BASIN_NAMES = 2
 /** Class on the line copies in the lift pane; globals.css clips it to the lifted region. */
 const LIFT_CLIPPED = 'region-lift-clipped'
 
@@ -299,6 +300,14 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
     if (liftPolygons.length === 0) return []
     const inside = (p: Position) => liftPolygons.some((poly) => booleanPointInPolygon(p as [number, number], poly))
     const labels: Array<{ kind: 'river' | 'basin'; name: string; at: [number, number]; angle: number }> = []
+    if (showBasins && showBasinLabels) {
+      basinLabels
+        .filter((b) => referenceParts.includes(basinPart(b.rank)) && inside([b.at[1], b.at[0]]))
+        .sort((a, b) => a.rank - b.rank)
+        .slice(0, LIFT_BASIN_NAMES)
+        .forEach((b) => labels.push({ kind: 'basin', name: b.name, at: b.at, angle: 0 }))
+    }
+    const riverSlots = LIFT_NAMES - labels.length
     if (showRivers && showRiverLabels) {
       const best = new Map<string, { run: Position[]; length: number }>()
       for (const tier of tiers) {
@@ -335,16 +344,11 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
       Array.from(best.entries())
         .filter(([, b]) => b.length >= span * 0.25)
         .sort((a, b) => b[1].length - a[1].length)
-        .slice(0, LIFT_RIVER_NAMES)
+        .slice(0, riverSlots)
         .forEach(([name, { run }]) => {
           const place = lineLabelPlacement({ type: 'LineString', coordinates: run })
           if (place) labels.push({ kind: 'river', name, ...place })
         })
-    }
-    if (showBasins && showBasinLabels) {
-      for (const b of basinLabels) {
-        if (referenceParts.includes(basinPart(b.rank)) && inside([b.at[1], b.at[0]])) labels.push({ kind: 'basin', name: b.name, at: b.at, angle: 0 })
-      }
     }
     return labels
     // eslint-disable-next-line react-hooks/exhaustive-deps -- partsKey stands for referenceParts; tiers follows it
