@@ -24,6 +24,7 @@
  *   - copied-row: within one dataset, a region repeats another region's figures
  *     exactly (a row of every metric, or a run of three or more years).
  */
+import { median as d3Median } from 'd3-array'
 import type { MeasureSpec } from '@/types'
 import { formatValue, inferSourceDecimals } from './formatDataValue'
 import { yearSpan } from './timelineLabels'
@@ -75,10 +76,7 @@ const DUPLICATE_MIN_CELLS = 20
 
 
 function median(values: readonly number[]): number {
-  if (values.length === 0) return Number.NaN
-  const s = [...values].sort((a, b) => a - b)
-  const mid = s.length / 2
-  return s.length % 2 ? s[Math.floor(mid)] : (s[mid - 1] + s[mid]) / 2
+  return d3Median(values) ?? Number.NaN
 }
 
 function sortedPoints(values: Record<number, number>): Array<[number, number]> {

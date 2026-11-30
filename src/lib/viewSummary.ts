@@ -4,6 +4,8 @@
  * (`formatValue`) so the text matches the view digit for digit.
  */
 
+import { median as d3Median } from 'd3-array'
+
 interface RankedValue {
   name: string
   value: number
@@ -22,11 +24,6 @@ export interface RankingSummaryInput {
   format: (value: number) => string
 }
 
-function median(sorted: readonly number[]): number {
-  const mid = Math.floor(sorted.length / 2)
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
-}
-
 /** "Crime per 100,000 residents, 2012: highest Colombo 471, lowest Nuwara Eliya 117, median 216; 25 of 25 districts." */
 export function summarizeRanking({ measure, year, values, expected, noun, format }: RankingSummaryInput): string {
   const finite = values.filter((v) => Number.isFinite(v.value))
@@ -40,7 +37,7 @@ export function summarizeRanking({ measure, year, values, expected, noun, format
   const highest = tiedTop.length > 1
     ? `highest ${tiedTop.slice(0, 3).map((v) => v.name).join(', ')}${tiedTop.length > 3 ? ` and ${tiedTop.length - 3} more` : ''} ${format(top.value)}`
     : `highest ${top.name} ${format(top.value)}`
-  const mid = median(sorted.map((v) => v.value))
+  const mid = d3Median(sorted, (v) => v.value) as number
   return `${measure}, ${year}: ${highest}, lowest ${bottom.name} ${format(bottom.value)}, median ${format(mid)}; ${coverage}.`
 }
 

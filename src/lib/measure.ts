@@ -12,6 +12,7 @@
  * `scale` comes from the unit, then the title, then source conventions (CBSL
  * population/labour tables are in '000 without saying so), never from values.
  */
+import { median as d3Median } from 'd3-array'
 import type { MeasureKind, MeasureOverrides, MeasureSpec } from '@/types'
 
 type MeasureScale = MeasureSpec['scale']
@@ -106,9 +107,7 @@ export function dropLeadingZeroRun<K extends string | number>(
   if (ratio > 0) {
     // One non-zero observation cannot show a step ("COVID-19 deaths": 0 until 2021).
     if (rest.length < 2) return { kept: sorted, dropped: [], keptBecause: 'ramp' }
-    const magnitudes = rest.map(([, v]) => Math.abs(v)).sort((a, b) => a - b)
-    const mid = magnitudes.length / 2
-    const median = magnitudes.length % 2 ? magnitudes[Math.floor(mid)] : (magnitudes[mid - 1] + magnitudes[mid]) / 2
+    const median = d3Median(rest, ([, v]) => Math.abs(v)) as number
     if (Math.abs(rest[0][1]) < ratio * median) return { kept: sorted, dropped: [], keptBecause: 'ramp' }
   }
   return { kept: rest, dropped: sorted.slice(0, firstNonZero).map(([k]) => k) }

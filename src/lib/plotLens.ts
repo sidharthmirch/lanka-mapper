@@ -19,6 +19,7 @@
  *
  * Numbers are returned raw; the UI formats them (`formatValue`, `formatShare`).
  */
+import { median as d3Median } from 'd3-array'
 import { stack, stackOffsetExpand, stackOffsetNone } from 'd3-shape'
 import type { DatasetManifestEntry, MeasureSpec } from '@/types'
 import { DISTRICTS, PROVINCES, resolveDistrict, resolveProvince } from './regions'
@@ -445,12 +446,6 @@ export function slopeEndpoints(seriesData: SeriesData, years: readonly number[])
   return usable.length >= 2 ? [usable[0], usable[usable.length - 1]] : null
 }
 
-function median(sorted: readonly number[]): number | null {
-  if (!sorted.length) return null
-  const mid = Math.floor(sorted.length / 2)
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
-}
-
 /** Spread view: one column per year with every observed region and the median; n per column (D84). */
 export function stripColumns(seriesData: SeriesData, years: readonly number[]) {
   return years.map((year) => {
@@ -458,7 +453,7 @@ export function stripColumns(seriesData: SeriesData, years: readonly number[]) {
       .map(([name, v]) => ({ name, value: v[year] }))
       .filter((p): p is { name: string; value: number } => isNum(p.value))
       .sort((a, b) => a.value - b.value || a.name.localeCompare(b.name))
-    return { year, points, n: points.length, median: median(points.map((p) => p.value)) }
+    return { year, points, n: points.length, median: d3Median(points, (p) => p.value) ?? null }
   })
 }
 

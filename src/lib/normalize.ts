@@ -9,6 +9,7 @@
  * Pure: denominators come from `src/data/denominators.json`
  * (`scripts/build-denominators.mjs`), never the network.
  */
+import { median as d3Median } from 'd3-array'
 import type { DatasetManifestEntry, MapData, MeasureSpec } from '@/types'
 import denominators from '@/data/denominators.json'
 import { resolveMeasure } from './formatDataValue'
@@ -725,10 +726,7 @@ export function normalizeMapRows(
 
 /** Median magnitude of the non-zero values (zeros say nothing about precision). */
 function median(values: readonly number[]): number | null {
-  const s = values.filter((v) => Number.isFinite(v) && v !== 0).map(Math.abs).sort((a, b) => a - b)
-  if (s.length === 0) return null
-  const m = Math.floor(s.length / 2)
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
+  return d3Median(values.filter((v) => Number.isFinite(v) && v !== 0).map(Math.abs)) ?? null
 }
 
 /** Decimals giving about three significant digits at the typical value, 0–3. */

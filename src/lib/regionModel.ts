@@ -1,3 +1,4 @@
+import { median as d3Median } from 'd3-array'
 import type { MapData } from '@/types'
 import { DISTRICT_COUNT, PROVINCE_COUNT, provinceOfDistrict } from '@/lib/regionNames'
 
@@ -100,9 +101,7 @@ export function buildRegionModel({ data, level, year, additive, seriesData = {},
   })
 
   const values = rows.map((r) => r.value)
-  const sortedAsc = [...values].sort((a, b) => a - b)
-  const mid = Math.floor(sortedAsc.length / 2)
-  const median = sortedAsc.length % 2 ? sortedAsc[mid] : (sortedAsc[mid - 1] + sortedAsc[mid]) / 2
+  const median = d3Median(values) as number
 
   const provinceSums = new Map<string, { sum: number; n: number }>()
   if (level === 'district') {
