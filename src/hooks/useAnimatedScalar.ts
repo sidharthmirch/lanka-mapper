@@ -26,21 +26,11 @@ function subscribeToSharedFrames(subscriber: FrameSubscriber) {
 }
 
 export interface AnimatedScalarOptions {
-  /**
-   * While `enabled`, round the returned value to an integer: churn in the last
-   * decimals looks jittery during playback, and the easing itself still runs
-   * at full precision.
-   */
+  /** While `enabled`, round the returned value to an integer: last-decimal churn looks jittery in playback; easing still runs at full precision. */
   roundWhileActive?: boolean
 }
 
-/**
- * Smoothly tracks `target` with an exponential follow. An ease restarted on
- * every new target (each playback frame) overlaps itself and bounces; the
- * follow reads the latest target every animation frame instead, with a time
- * constant scaled to the playback frame interval. When `enabled` turns false
- * the display snaps to `target`.
- */
+/** Tracks `target` with an exponential follow (an ease restarted on every playback frame overlaps and bounces), reading the latest target each animation frame with a time constant scaled to the frame interval. Snaps to `target` when `enabled` turns false. */
 export function useAnimatedScalar(
   target: number,
   enabled: boolean,
@@ -50,6 +40,7 @@ export function useAnimatedScalar(
   const [display, setDisplay] = useState(target)
   const displayRef = useRef(target)
   const targetRef = useRef(target)
+  const round = options?.roundWhileActive === true
 
   useEffect(() => {
     targetRef.current = target
@@ -68,13 +59,19 @@ export function useAnimatedScalar(
       const dt = Math.min(100, Math.max(0, now - last))
       last = now
       const k = 1 - Math.exp(-dt / tau)
-      const next = displayRef.current + (targetRef.current - displayRef.current) * k
+      const current = displayRef.current
+      const goal = targetRef.current
+      if (current === goal) return
+      let next = current + (goal - current) * k
+      if (Math.abs(goal - next) <= Math.abs(goal) * 1e-9) next = goal
       displayRef.current = next
+      // No re-render when the value the caller sees is unchanged.
+      if (round && Math.round(next) === Math.round(current)) return
       setDisplay(next)
     }
 
     return subscribeToSharedFrames(tick)
-  }, [enabled, durationMs])
+  }, [enabled, durationMs, round])
 
   useEffect(() => {
     if (!enabled) {
@@ -84,5 +81,5 @@ export function useAnimatedScalar(
   }, [target, enabled])
 
   const base = enabled ? display : target
-  return options?.roundWhileActive && enabled ? Math.round(base) : base
+  return round && enabled ? Math.round(base) : base
 }

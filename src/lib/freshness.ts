@@ -11,7 +11,6 @@ export interface Freshness {
   state: FreshnessState
   /** Milliseconds since the timestamp the window was measured from; null when unknown. */
   ageMs: number | null
-  /** That timestamp. */
   asOf: Date | null
 }
 
@@ -57,11 +56,7 @@ export function assessFreshness(input: {
   return { state: 'current', ageMs, asOf }
 }
 
-/**
- * A job's freshness, computed in the browser rather than trusted from
- * `status` (a dead scheduler cannot rewrite its own file). CEB is judged by
- * the age of its data; catalogs by the age of their last good snapshot.
- */
+/** A job's freshness, computed in the browser not trusted from `status` (a dead scheduler cannot rewrite its file). CEB by data age; catalogs by last good snapshot. */
 export function jobFreshness(job: PipelineJobStatus, now = Date.now()): Freshness {
   if (job.id === 'ceb-generation') {
     return assessFreshness({ asOf: job.dataAsOf, maxAgeMs: CEB_MAX_AGE_MS, status: job.status, now })

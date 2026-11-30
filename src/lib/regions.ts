@@ -1,13 +1,10 @@
 /**
  * Canonical Sri Lankan regions and the upstream spellings that map to them.
+ * Canonical names are the `name` properties in `public/data/sri-lanka-districts.geojson`
+ * (25) and `sri-lanka-provinces.geojson` (9); the choropleth joins on them.
  *
- * Canonical names are exactly the `name` properties in
- * `public/data/sri-lanka-districts.geojson` (25) and
- * `public/data/sri-lanka-provinces.geojson` (9): the choropleth joins on them.
- *
- * Deliberately import-free so `scripts/validate-datasets.mjs` can load it
- * directly (Node type stripping) and check upstream rows with the same rules
- * the app uses.
+ * Import-free on purpose: `scripts/validate-datasets.mjs` loads it directly
+ * (Node type stripping) to check upstream rows with the app's rules.
  */
 
 export const DISTRICTS = [
@@ -38,11 +35,7 @@ export const DISTRICT_TO_PROVINCE: Record<DistrictName, ProvinceName> = {
   Ratnapura: 'Sabaragamuwa Province', Kegalle: 'Sabaragamuwa Province',
 }
 
-/**
- * Upstream spellings (lowercased, "District" suffix and punctuation removed)
- * → canonical district. Every entry was seen in LDFLK, nuuuwan/CBSL or
- * data.gov.lk files; the canonical names themselves resolve without an entry.
- */
+/** Upstream spellings (lowercased, "District" suffix and punctuation removed) → canonical district. Each was seen upstream; canonical names need no entry. */
 const DISTRICT_ALIASES: Record<string, DistrictName> = {
   amparai: 'Ampara',
   batticoloa: 'Batticaloa', // CBSL banking-sector series
@@ -129,11 +122,7 @@ export function regionAliasKeys(level: 'district' | 'province'): Array<{ key: st
     .sort((a, b) => b.key.length - a.key.length)
 }
 
-/**
- * Labels that are aggregates, never a region: national totals, "all regions"
- * rows, grand totals, and subtotal rows. Province subtotals inside a district
- * table are handled by the caller (they resolve as provinces, not districts).
- */
+/** Aggregate labels, never a region: national totals, "all regions", grand totals, subtotals. Province subtotals in a district table are the caller's job (they resolve as provinces). */
 const TOTAL_LABEL_RE =
   /^(?:grand\s+)?total(?:\s+.*)?$|^sub[\s-]?total\b|^(?:sri\s*lanka|all\s*island|island[\s-]*wide|all(?:\s+(?:regions?|districts?|provinces?|areas?|sectors?|ports?|countries))?|national|overall|whole\s+country|country\s+total)$|\btotal$/i
 

@@ -1,9 +1,7 @@
 /**
- * Plain-language text equivalents of what a view shows (D89), for screen
- * readers and anyone who reads rather than looks. Each states the measure,
- * the year or window, the extremes and the coverage, at the level of what a
- * reader would take from the chart. Numbers come in pre-formatted
- * (`formatValue`), so the text matches the view digit for digit.
+ * Plain-language text equivalents of a view (D89), for screen readers: the
+ * measure, year or window, extremes and coverage. Numbers arrive pre-formatted
+ * (`formatValue`) so the text matches the view digit for digit.
  */
 
 interface RankedValue {

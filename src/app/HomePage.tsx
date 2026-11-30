@@ -99,8 +99,7 @@ function resolveTabForDataset(d: DatasetManifestEntry, current: AppTab): AppTab 
 }
 
 export default function HomePage() {
-  // Narrowed, shallow-compared selector: playback emits ~12 value ticks per
-  // second, so HomePage subscribes only to the state it renders.
+  // Narrow shallow-compared selector: playback ticks ~12 times a second, so subscribe only to what renders.
   const {
     sidebarOpen,
     currentDataset,
@@ -119,7 +118,6 @@ export default function HomePage() {
     selectedDistrict,
     selectedProvince,
     comparisonRegions,
-    showTooltips,
     selectedMetric,
     availableMetrics,
     currentDatasetLevel,
@@ -154,7 +152,6 @@ export default function HomePage() {
       selectedDistrict: s.selectedDistrict,
       selectedProvince: s.selectedProvince,
       comparisonRegions: s.comparisonRegions,
-      showTooltips: s.showTooltips,
       selectedMetric: s.selectedMetric,
       availableMetrics: s.availableMetrics,
       currentDatasetLevel: s.currentDatasetLevel,
@@ -173,7 +170,6 @@ export default function HomePage() {
     })),
   )
 
-  // Actions are stable references on the store.
   const initializeCatalog = useAppStore((s) => s.initializeCatalog)
   const hydrateFromUrl = useAppStore((s) => s.hydrateFromUrl)
   const setPlotYearRange = useAppStore((s) => s.setPlotYearRange)
@@ -220,8 +216,7 @@ export default function HomePage() {
   const plotSeries = displayed.option ? displayed.series.values : seriesData
   const plotSeriesSelection = usePlotSeriesSelection(plotSeries)
   const mapMeasure = displayed.measure
-  // Rankings bars keep one scale over every year of the displayed series
-  // (flagged values left out, as for the colour classes): D57, R8.3.
+  // Rankings bars keep one scale over all years of the displayed series, flagged values excluded as for the colour classes (D57, R8.3).
   const displayedSeries = displayed.series.values
   const displayedQuality = displayed.quality
   const displayedMidpoint = displayed.midpoint
@@ -267,8 +262,7 @@ export default function HomePage() {
 
   const selectedRegionName = selectedProvince ?? selectedDistrict
 
-  // One quiet first-load hint for the map (D68, R10.6): dismissible, remembered,
-  // and retired by the first selection the reader makes.
+  // First-load map hint (D68, R10.6): dismissible, remembered, retired by the first selection.
   const [mapHintDismissed, setMapHintDismissed] = useState(true)
   const initialSelectionRef = useRef<string | null | undefined>(undefined)
   useEffect(() => {
@@ -294,8 +288,7 @@ export default function HomePage() {
     if (selectedRegionName && selectedRegionName !== initialSelectionRef.current && !mapHintDismissed) dismissMapHint()
   }, [selectedRegionName, mapHintDismissed, dismissMapHint])
 
-  // A dataset can be painted at its native granularity or any finer one
-  // (values inherit downward).
+  // A dataset paints at its native level or any finer one (values inherit downward).
   const availableAdminLevels = useMemo<MapAdminLevel[]>(() => {
     if (currentDatasetLevel === 'province') return ['province', 'district', 'city']
     if (currentDatasetLevel === 'district') return ['district', 'city']
@@ -350,8 +343,7 @@ export default function HomePage() {
   }, [currentTab, displayed.option, activeDataset, measure, mapMeasure])
   const tooltipYear = mapPlaybackActive && playbackLinearYear !== null ? Math.round(playbackLinearYear) : currentYear
   const selectedRow = selectedRegionName && mapModel ? mapModel.byName.get(selectedRegionName.toLowerCase()) ?? null : null
-  // The profile lives in the inspector; on the map a compact readout appears
-  // only when the inspector is out of view.
+  // The profile lives in the inspector; the map shows a compact readout only when the inspector is out of view.
   const showSelectionChip = Boolean(selectedRegionName) && (!sidebarOpen || isMobileLayout)
 
   // Random-pick candidates: what this view can show, within the catalog filter.
@@ -440,8 +432,7 @@ export default function HomePage() {
 
   useEffect(() => {
     setMounted(true)
-    // The URL wins over persisted state: seed it before the catalog loads so
-    // the first dataset fetched is the linked one.
+    // The URL wins over persisted state; seed it before the catalog loads so the first fetch is the linked dataset.
     hydrateFromUrl(readUrlState(window.location.search))
     void initializeCatalog().finally(() => setUrlReady(true))
   }, [hydrateFromUrl, initializeCatalog])
@@ -728,9 +719,7 @@ export default function HomePage() {
                       renderLevel={renderLevel}
                       selectedDistrict={selectedDistrict}
                       selectedProvince={selectedProvince}
-                      onDistrictSelect={activateRegion}
-                      onProvinceSelect={activateRegion}
-                      showTooltips={showTooltips}
+                      onRegionSelect={activateRegion}
                       showChoropleth={showChoropleth}
                       showCentroids={showCentroids}
                       showRivers={showRivers}
@@ -914,8 +903,7 @@ export default function HomePage() {
                               : 'left-1/2 w-[min(46rem,calc(100%-2rem))] -translate-x-1/2'
                         }`}
                       >
-                        {/* On phones the readout docks above the timeline, inside the measured
-                            bottom band, so the fitted island is never under it. */}
+                        {/* On phones the readout docks in the measured bottom band, so the fitted island is never under it. */}
                         {showSelectionChip && isMobileLayout && selectionReadout}
                         {showMapHint && (
                           <div

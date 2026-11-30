@@ -1,19 +1,17 @@
 /**
  * Categorical colours for plot series (D24, D26–D29, D31).
  *
- * The Okabe–Ito colour-blind-safe set (Okabe & Ito 2008), without its yellow
- * and deep blue (the shell's plate and rail colours, which mean "current" and
- * "navigation") and black (the ink colour). Dark theme: the published values.
- * Light theme: the same hues darkened in linear RGB until each has at least
- * 3:1 contrast with the surface (D29), with staggered lightness so pairs stay
- * apart under colour-vision deficiency. Same index = same hue in both themes.
- * `seriesPalette.test.ts` checks every pair (CIEDE2000) for normal vision and
- * under deuteranope, protanope and tritanope simulation, plus distance from
- * the shell colours, the muted grey and the year marker. Lines are never told
- * apart by hue alone: names sit in the chips, tooltips and end labels (D27).
+ * Okabe–Ito colour-blind-safe set (Okabe & Ito 2008) minus yellow and deep blue
+ * (the shell's plate and rail colours: "current", "navigation") and black (ink).
+ * Dark theme: the published values. Light theme: the same hues darkened in
+ * linear RGB to at least 3:1 contrast with the surface (D29), lightness
+ * staggered so pairs stay apart under colour-vision deficiency. Same index =
+ * same hue in both themes. `seriesPalette.test.ts` checks every pair
+ * (CIEDE2000) for normal vision and deuteranope/protanope/tritanope simulation,
+ * and distance from shell colours, muted grey and the year marker. Hue is never
+ * the only cue: names sit in chips, tooltips and end labels (D27).
  *
- * Five hues is the cap: more categorical colours stop being distinguishable
- * (D4), so the plot draws at most this many lines.
+ * Five hues is the cap (D4): more stop being distinguishable.
  */
 export const SERIES_PALETTE_DARK = ['#56b4e9', '#e69f00', '#009e73', '#cc79a7', '#d55e00'] as const
 export const SERIES_PALETTE_LIGHT = ['#3a8cb8', '#7a5200', '#007c5a', '#a8638a', '#d55e00'] as const
@@ -32,11 +30,10 @@ export function seriesPalette(isDark: boolean): readonly string[] {
 export const MAX_SERIES_COLORS = SERIES_PALETTE_DARK.length
 
 /**
- * Colour per series with no repeats. `ordered` is the display order (largest
- * first); `priority` (the selected and pinned regions) gets colours first so
- * they are always coloured, then the rest in order until the hues run out.
- * Names left over get no colour: the caller does not draw them as coloured
- * lines (it states how many were left out).
+ * Colour per series, no repeats. `ordered` is display order (largest first);
+ * `priority` (selected and pinned regions) gets colours first, then the rest in
+ * order until hues run out. Leftover names get no colour; the caller states how
+ * many it left out.
  */
 export function assignSeriesColors(
   ordered: readonly string[],
@@ -65,9 +62,6 @@ export function assignSeriesColors(
   return new Map([...lead, ...rest].map((n, i) => [n, palette[i]]))
 }
 
-// ---------------------------------------------------------------------------
-// Validation helpers (used by the palette test)
-// ---------------------------------------------------------------------------
 
 type Rgb = [number, number, number]
 

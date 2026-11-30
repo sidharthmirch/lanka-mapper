@@ -13,24 +13,18 @@
  *     declared sourceDecimals match the values
  * Geo: district/province geojson have exactly 25 / 9 unique named features.
  * NADA: catalog snapshot ids unique, years valid.
- * Map decisions (warning only, never fails): mappable dataset×metric pairs
- *   with no reviewed decision in src/data/map-decisions.json, or a stale /
- *   rejected one (scripts/review-datasets.mjs --offline). They fall back to
- *   the rule table until reviewed.
- * Data quality (src/data/data-quality.json; scripts/audit-data-quality.mjs
- *   --json, offline): the suspect-value detector over every series. New
- *   unreviewed candidates and stale entries warn; a malformed register entry
- *   fails.
- * Source inventory (scripts/build-source-inventory.mjs --check): every
- *   catalogue dataset is in exactly one source's pulled list, every
- *   data-quality purge / withhold is in the inventory, and the committed files
- *   match their inputs. Fails, except when only a pipeline snapshot refresh
- *   (nuuuwan, LDFLK, CBSL) made it stale, which warns: the unattended pipeline
- *   cannot rebuild it.
- * Upstream (skipped with --offline): the LDFLK district/province tables
- *   (latest year each) and nuuuwan all.json parse, and their region labels
- *   resolve with the app's own rules (src/lib/regions.ts and
- *   src/lib/measure.ts, loaded via Node type stripping when available).
+ * Map decisions (warn only): mappable dataset x metric pairs with no reviewed decision in
+ *   src/data/map-decisions.json, or a stale / rejected one (scripts/review-datasets.mjs --offline);
+ *   they use the rule table until reviewed.
+ * Data quality (src/data/data-quality.json; scripts/audit-data-quality.mjs --json, offline): suspect-value
+ *   detector over every series. Unreviewed candidates and stale entries warn; a malformed register entry fails.
+ * Source inventory (scripts/build-source-inventory.mjs --check): every catalogue dataset is in exactly one
+ *   source's pulled list, every data-quality purge / withhold is in the inventory, and the committed files
+ *   match their inputs. Fails, except when only a pipeline snapshot refresh (nuuuwan, LDFLK, CBSL) made it
+ *   stale, which warns because the unattended pipeline cannot rebuild it.
+ * Upstream (skipped with --offline): LDFLK district/province tables (latest year each) and nuuuwan all.json
+ *   parse, and their region labels resolve with the app's rules (src/lib/regions.ts, src/lib/measure.ts,
+ *   loaded via Node type stripping when available).
  *
  * Usage:
  *   node scripts/validate-datasets.mjs            # curated + upstream spot-check
@@ -56,9 +50,7 @@ const fail = (scope, msg) => errors.push(`${scope}: ${msg}`)
 const warn = (scope, msg) => warnings.push(`${scope}: ${msg}`)
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'))
 
-// ---------------------------------------------------------------------------
 // Shared rules from the app (when this Node can load TypeScript)
-// ---------------------------------------------------------------------------
 
 async function loadAppModule(rel) {
   try {
@@ -73,9 +65,7 @@ if (!regions || !measureLib) {
   warn('setup', `this Node (${process.version}) cannot load src/lib/*.ts; upstream region checks fall back to exact geojson names (use Node >= 22.18)`)
 }
 
-// ---------------------------------------------------------------------------
 // Geo
-// ---------------------------------------------------------------------------
 
 function geoNames(file, expected) {
   const scope = `geo/${file}`
@@ -118,9 +108,7 @@ if (regions) {
   if (!same([...provincesOfDistricts], PROVINCES)) fail('geo', 'DISTRICT_TO_PROVINCE does not cover exactly the 9 provinces')
 }
 
-// ---------------------------------------------------------------------------
 // Measures
-// ---------------------------------------------------------------------------
 
 const KINDS = new Set(['count', 'currency', 'quantity', 'percent', 'rate', 'index'])
 const SCALES = new Set([1, 1e3, 1e6, 1e9])
@@ -161,15 +149,9 @@ function checkMeasure(scope, m) {
   if (m.kind === 'percent' && m.unit !== '%') fail(scope, 'percent measure unit must be %')
 }
 
-// ---------------------------------------------------------------------------
 // Curated datasets
-// ---------------------------------------------------------------------------
 
-/**
- * Per-year coverage gaps that are facts about the source, not parsing bugs.
- * `missing(year)` names exactly which regions have no value that year; a
- * region missing beyond that, or present where a gap is expected, fails.
- */
+/** Per-year coverage gaps that are facts about the source. `missing(year)` names the regions with no value; any other missing region, or one present where a gap is expected, fails. */
 const NORTH_EAST_NOT_ENUMERATED_2001 = ['Jaffna', 'Mannar', 'Vavuniya', 'Mullaitivu', 'Kilinochchi', 'Batticaloa', 'Trincomalee']
 const LFS_NORTHERN_FROM_2011 = ['Jaffna', 'Mannar', 'Vavuniya', 'Mullaitivu', 'Kilinochchi']
 const KNOWN_GAPS = {
@@ -187,10 +169,7 @@ const KNOWN_GAPS = {
   'province-gdp-by-sector': { reason: "Southern 2006 withheld: data.gov.lk repeats Central's 2006 row for it", missing: (y) => (y === 2006 ? ['Southern Province'] : []) },
 }
 
-/**
- * Published national totals a dataset's regions must sum to, per year, with
- * the tolerance its rounding allows (1981: 24 districts rounded to 100).
- */
+/** Published national totals the regions must sum to, per year, within the rounding tolerance (1981: 24 districts rounded to 100). */
 const PUBLISHED_TOTALS = {
   'population-by-district-census': {
     1981: { total: 14846274, tolerance: 24 * 50, source: 'Census 1981 total (Census 2024 Final Report, Table 3.3)' },
@@ -279,10 +258,8 @@ function checkLocalDatasets() {
       if (declared !== undefined && declared !== inferred) fail(scope, `${metric}: sourceDecimals ${declared} but values publish ${inferred}`)
     }
 
-    // A multi-metric row identical to another region's in the same year is a
-    // copy-paste in the source (data.gov.lk gdp.csv 2006), not data. Only
-    // rows with enough digits to make a coincidence implausible count:
-    // two districts can both publish poverty rates of 2.9 / 2.3 / 0.4.
+    // A multi-metric row identical to another region's in a year is a source copy-paste (data.gov.lk gdp.csv 2006).
+    // Only rows with enough digits to rule out coincidence count: two districts can both publish poverty rates of 2.9 / 2.3 / 0.4.
     const significantDigits = (v) => String(Math.abs(v)).replace('.', '').replace(/^0+/, '').length
     if (entry.metrics.length >= 3) {
       for (const year of years) {
@@ -320,15 +297,10 @@ function checkLocalDatasets() {
 }
 
 /**
- * Quantities a curated dataset family may publish only once. A second
- * dataset with the same quantity tag, level and default-metric measure is a
- * parallel series that will disagree with the first (as Census 2012
- * preliminary vs final did). Change/derived datasets are exempt; they are
- * checked against their base below.
- *
- * Not a generic "same measure + same year must agree" rule: a shared measure
- * is not a shared quantity (labour-force Participants and population are
- * both persons by district in 2012).
+ * Quantities a curated dataset family may publish only once. A second dataset with the same quantity
+ * tag, level and default-metric measure is a parallel series that will disagree with the first (as
+ * Census 2012 preliminary vs final did). Derived datasets are exempt; they are checked against their base below.
+ * Not a generic "same measure + same year" rule: labour-force Participants and population are both persons by district in 2012.
  */
 const QUANTITY_TAGS = ['population', 'literacy', 'unemployment', 'poverty', 'gdp', 'crime', 'expenditure', 'accidents']
 
@@ -377,9 +349,7 @@ function checkAcrossDatasets(loaded) {
   }
 }
 
-// ---------------------------------------------------------------------------
 // NADA catalog snapshot
-// ---------------------------------------------------------------------------
 
 function checkNada() {
   const scope = 'nada-catalog'
@@ -401,9 +371,7 @@ function checkNada() {
   return studies.length
 }
 
-// ---------------------------------------------------------------------------
 // Upstream spot-checks
-// ---------------------------------------------------------------------------
 
 async function getJson(url, headers = {}) {
   const key = CACHE_DIR ? path.join(CACHE_DIR, crypto.createHash('sha1').update(url).digest('hex')) : ''
@@ -437,7 +405,7 @@ async function checkLdflk() {
   }
   if (latest.size === 0) fail('upstream/ldflk', 'no district/province datasets found in the tree')
   let checked = 0
-  // Sequential and bounded: one file per dataset (its latest year).
+  // Sequential: one file per dataset (its latest year).
   for (const { year, path: p } of latest.values()) {
     const scope = `upstream/ldflk/${year}/${p}`
     const level = /district/i.test(p) ? 'district' : 'province'
@@ -450,8 +418,7 @@ async function checkLdflk() {
     const col = table.columns.findIndex((c) => String(c).toLowerCase().includes(level))
     if (col === -1) { warn(scope, `no ${level} column; the app treats it as national`); continue }
     const unresolved = table.rows.map((r) => r[col]).filter((l) => typeof l === 'string' && l.trim() && !isTotal(l) && !resolveRegion(l, level))
-    // A province column of SLTDA resort regions is expected to fall back to
-    // national. Without the app's alias rules (old Node) a miss is only a hint.
+    // A province column of SLTDA resort regions falls back to national by design. Without the app's alias rules (old Node) a miss is only a hint.
     if (unresolved.length > 0 && unresolved.length < table.rows.length / 2) {
       (regions ? fail : warn)(scope, `region labels the app cannot place: ${JSON.stringify(unresolved)}`)
     }
@@ -476,7 +443,7 @@ async function checkNuuuwan() {
       if (typeof v !== 'number' || !Number.isFinite(v)) badValues++
     }
     if (measureLib) {
-      const m = measureLib.resolveMeasure(s.scale, s.sub_category ?? '', Object.values(s.cleaned_data ?? {}), { category: s.category })
+      const m = measureLib.inferMeasure(s.scale, s.sub_category ?? '', Object.values(s.cleaned_data ?? {}), { category: s.category })
       if (!KINDS.has(m.kind) || !SCALES.has(m.scale)) fail(scope, `unresolvable measure for ${s.sub_category}`)
       // Shape only (siblings/step tests aside): opens with zeros, none after the data starts.
       const ordered = Object.entries(s.cleaned_data ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, v]) => v)
@@ -495,11 +462,8 @@ async function checkNuuuwan() {
   return all.length
 }
 
-// ---------------------------------------------------------------------------
 
-// ---------------------------------------------------------------------------
 // Denominators (src/data/denominators.json, used by src/lib/normalize.ts)
-// ---------------------------------------------------------------------------
 
 async function checkDenominators() {
   const scope = 'denominators'
@@ -523,9 +487,7 @@ async function checkDenominators() {
   }
   checkPopulationConsistency(scope, data)
   await checkHouseholds(scope, data)
-  // In sync with its inputs (geojson, census file, snapshots, official table). When only the
-  // population inputs moved on (a pipeline refreshed a snapshot), warn: the committed file is
-  // still consistent with the inputs it records, and the pipeline cannot rebuild it.
+  // Must match its inputs (geojson, census file, snapshots, official table). Only moved population inputs (a pipeline snapshot refresh) warn: the file still matches the inputs it records, and the pipeline cannot rebuild it.
   try {
     const builder = await import(pathToFileURL(path.join(ROOT, 'scripts/build-denominators.mjs')).href)
     const built = await builder.buildDenominators()
@@ -633,9 +595,7 @@ function checkPopulationConsistency(scope, data) {
   }
 }
 
-// ---------------------------------------------------------------------------
 // Map decisions (src/data/map-decisions.json): pending reviews warn, never fail
-// ---------------------------------------------------------------------------
 
 function checkMapDecisions() {
   const scope = 'map-decisions'
@@ -663,9 +623,7 @@ function checkMapDecisions() {
 const localCount = checkLocalDatasets()
 const nadaCount = checkNada()
 await checkDenominators()
-// ---------------------------------------------------------------------------
 // Data quality (src/data/data-quality.json): new candidates warn, malformed entries fail
-// ---------------------------------------------------------------------------
 
 function checkDataQuality() {
   const scope = 'data-quality'
@@ -696,11 +654,9 @@ function checkDataQuality() {
   return `data quality ${report.reviewed} reviewed, ${report.unreviewed.length} unreviewed`
 }
 
-// ---------------------------------------------------------------------------
 // Source inventory (src/data/source-inventory.json + public/data/source-inventory/):
 // every catalogue dataset in exactly one source's pulled list, every purge /
 // withhold in the inventory, files in step with their inputs
-// ---------------------------------------------------------------------------
 
 function checkSourceInventory() {
   const scope = 'source-inventory'

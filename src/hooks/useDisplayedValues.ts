@@ -18,13 +18,7 @@ export type DisplayedValues = DisplayBase & DisplayFrame & {
   model: RegionModel | null
 }
 
-/**
- * Series-level results are shared across every component that reads the
- * model (map, legend, rankings, inspector) and across playback frames: one
- * normalised series and one classification per dataset + metric + level +
- * choice. Keyed weakly on the store's seriesData (or rows, for single-year
- * datasets), so a new payload drops the old entries.
- */
+/** Series-level results shared by every reader of the model and across playback frames: one normalised series and classification per dataset + metric + level + choice. Weakly keyed on seriesData (rows for single-year datasets), so a new payload drops old entries. */
 const BASE_CACHE = new WeakMap<object, Map<string, DisplayBase>>()
 
 function cachedBase(owner: object, key: string, build: () => DisplayBase): DisplayBase {

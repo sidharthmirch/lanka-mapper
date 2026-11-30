@@ -19,11 +19,7 @@ export interface MapSafeViewport {
   selectionVisible: boolean
   timelineVisible: boolean
   railVisible: boolean
-  /**
-   * Overlays as rendered, in container pixels. When present the island is
-   * fitted into the largest free rectangle between them; without them the
-   * insets fall back to width-ratio estimates.
-   */
+  /** Overlays as rendered, in container pixels. When present the island fits the largest free rectangle between them; else insets use width-ratio estimates. */
   obstacles?: OverlayRect[]
   /** Height / width of the fitted bounds in projected pixels. */
   aspect?: number
@@ -41,11 +37,7 @@ const OVERLAY_GAP = 12
 /** Sri Lanka's fit bounds are about 1.66 times taller than wide in Web Mercator. */
 const ISLAND_ASPECT = 1.66
 
-/**
- * Auto follows the occupied semantic space. Explicit placement never changes
- * as overlays appear or disappear, although every placement still keeps core
- * controls out of the fitted geography.
- */
+/** Auto follows the occupied space. Explicit placement never shifts as overlays come and go, but still keeps core controls off the fitted geography. */
 export function resolveMapViewportPlacement(
   placement: MapViewportPlacement,
   viewport: Pick<MapSafeViewport, 'rankingsVisible' | 'mode'>,
@@ -103,8 +95,7 @@ function estimatedInsets(viewport: MapSafeViewport): MapSafeInsets {
   const timeline = viewport.timelineVisible
     ? Math.min(viewport.mode === 'mobile' ? 220 : 154, Math.round(viewport.height * (viewport.mode === 'mobile' ? 0.36 : 0.24)))
     : 0
-  // On handsets the collapsed rail floats over the sea beside the island's
-  // narrow north; reserving its width down the whole canvas shrank the island.
+  // On handsets the collapsed rail floats over the sea beside the narrow north; reserving its width down the canvas shrank the island.
   const rail = viewport.railVisible && viewport.mode !== 'mobile' ? 72 : 0
   const ranking = viewport.rankingsVisible && viewport.mode !== 'mobile'
     ? Math.min(336, Math.round(viewport.width * 0.28))

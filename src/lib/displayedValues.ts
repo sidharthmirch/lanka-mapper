@@ -34,9 +34,6 @@ import { buildMapDataInterpolated } from './mapInterpolation'
 import { DISTRICT_TO_PROVINCE } from './regions'
 import type { ValueQuality } from './qualityRegister'
 
-// ---------------------------------------------------------------------------
-// Value mode ("Show as")
-// ---------------------------------------------------------------------------
 
 /** 'auto' follows the decision; 'total' is proportional symbols; an option id picks that rate. */
 export type ValueMode = 'auto' | 'total' | NormalizationOptionId
@@ -68,10 +65,9 @@ export interface ResolvedDisplay {
 }
 
 /**
- * Resolve the reader's choice against the decision. A dataset that is already
- * a rate has nothing to choose. 'total' always draws symbols (raw additive
- * totals never fill polygons, R1.1). An option id selects that rate when its
- * denominators exist at this level; otherwise the choice falls back to auto.
+ * Resolve the reader's choice against the decision. A rate has nothing to
+ * choose; 'total' always draws symbols (R1.1); an option id needs denominators at
+ * this level, else auto.
  */
 export function resolveDisplay(
   decision: Pick<MapDecisionResult, 'display' | 'option' | 'options'>,
@@ -103,11 +99,7 @@ function sentenceCase(text: string): string {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : text
 }
 
-/**
- * The "Show as" menu: every available rate (recommended first) and Total.
- * Empty when there is nothing to choose: already a rate, or a total with no
- * valid denominator (symbols only).
- */
+/** The "Show as" menu: available rates (recommended first) and Total. Empty when already a rate or no valid denominator (symbols only). */
 export function showAsChoices(
   decision: Pick<MapDecisionResult, 'display' | 'options'> & { option?: NormalizationOption | null },
   level: RegionLevel | null,
@@ -122,10 +114,9 @@ export function showAsChoices(
 }
 
 /**
- * Segment labels for "Show as" that never wrap: the denominator noun every
- * rate shares moves to the group label ("Per 100,000 residents" → "Per
- * 100,000" under "Show as, relative to residents"). `stacked` asks for one
- * full-width row per choice when a label is still too long for a segment.
+ * Non-wrapping "Show as" segment labels: the shared denominator noun moves to
+ * the group label ("Per 100,000 residents" → "Per 100,000"). `stacked` asks for
+ * one full-width row per choice when a label is still too long.
  */
 export function compactShowAsLabels(choices: readonly ShowAsChoice[]): { noun: string | null; labels: Record<string, string>; stacked: boolean } {
   const labels: Record<string, string> = Object.fromEntries(choices.map((c) => [c.id, c.label]))
@@ -168,14 +159,8 @@ export function showAsHelp(resolved: ResolvedDisplay, reason: string): string {
   return why
 }
 
-// ---------------------------------------------------------------------------
-// Titles and captions
-// ---------------------------------------------------------------------------
 
-/**
- * What the map shows, for headers: "Accommodation rooms per 10,000 residents",
- * "Tourist arrivals per 1,000 residents", "Land under paddy, % of land area".
- */
+/** What the map shows, for headers: "Accommodation rooms per 10,000 residents". */
 export function displayTitle(name: string, option: NormalizationOption | null): string {
   if (!option) return name
   let label = option.label
@@ -303,9 +288,6 @@ export function denominatorCaption(option: NormalizationOption | null, infos: re
   }
 }
 
-// ---------------------------------------------------------------------------
-// Displayed values
-// ---------------------------------------------------------------------------
 
 export interface DisplayedRow extends NormalizedMapRow {
   /** The canonical region the value belongs to (the province for provincial data). */
@@ -383,7 +365,7 @@ function uniqueRegionValues(rows: readonly Pick<DisplayedRow, 'region' | 'value'
 }
 
 /** Every finite value in a series (all regions, all years). */
-function seriesValues(series: Record<string, Record<number, number>>): number[] {
+export function seriesValues(series: Record<string, Record<number, number>>): number[] {
   const out: number[] = []
   for (const byYear of Object.values(series)) {
     for (const v of Object.values(byYear)) if (Number.isFinite(v)) out.push(v)
@@ -401,11 +383,7 @@ type FlaggedPredicate = (region: string, year: number) => boolean
 /** The flag or withhold on one region-year (src/lib/qualityRegister.ts). */
 type QualityLookup = (region: string, year: number) => ValueQuality | null
 
-/**
- * The series without its flagged region-years. Flagged values are still
- * drawn, but never set class breaks, the legend's min / max or the symbol
- * scale: one upstream typo must not stretch the whole colour scale.
- */
+/** The series without flagged region-years. They are still drawn but never set breaks, legend ends or symbol scale: one upstream typo must not stretch the colour scale. */
 function withoutFlagged(
   series: Record<string, Record<number, number>>,
   flagged: FlaggedPredicate | null | undefined,
@@ -424,11 +402,7 @@ function withoutFlagged(
   return changed ? out : series
 }
 
-/**
- * One classification per dataset + metric + level + normalisation (R5): over
- * every year of the displayed series when there is one, else over this
- * year's region values. Province data classes on the 9 province values.
- */
+/** One classification per dataset + metric + level + normalisation (R5): over every year of the series, else this year's values. Province data classes on the 9 province values. */
 function classifyDisplayed(input: {
   series: Record<string, Record<number, number>> | null
   currentValues: readonly number[]
@@ -453,25 +427,18 @@ function symbolMaxValue(series: Record<string, Record<number, number>> | null, c
   return max
 }
 
-/**
- * Largest circle radius (px) at a zoom. Grows with the square root of the map
- * scale so Colombo and Gampaha stay within about their own districts at the
- * default framing (R8.4) but circles do not shrink to dots when zoomed out.
- */
+/** Largest circle radius (px) at a zoom. Grows with the square root of map scale so Colombo and Gampaha stay within their districts at default framing (R8.4) without shrinking to dots. */
 export function symbolRMax(zoom: number, base = 22): number {
   const z = Number.isFinite(zoom) ? zoom : 8
   return Math.max(10, Math.min(64, base * 2 ** ((z - 8) / 2)))
 }
 
-// ---------------------------------------------------------------------------
-// The model (series-level part memoised; frame part per year / frame)
-// ---------------------------------------------------------------------------
 
 export interface DisplayBaseInput {
   entry: DecisionEntry | null
   metric: string | null
   level: 'district' | 'province' | 'national' | null
-  /** The active measure (useActiveMeasure: re-resolved once the payload lands). */
+  /** The active measure (useActiveMeasure: the manifest's, widened by precision learned from loaded tables). */
   rawMeasure: MeasureSpec
   valueMode: ValueMode
   seriesData: Record<string, Record<number, number>>
@@ -625,11 +592,7 @@ export function buildDisplayFrame(
 /** Legend caption while a flagged value is on screen. */
 export const SUSPECT_LEGEND_CAPTION = 'Marked values look wrong upstream and are left out of the colour scale'
 
-/**
- * Legend number formatter (R4.1–R4.3): interior breaks, being multiples of
- * the nice step, show only the step's decimals ("10 – < 20", not "10.0 –
- * < 20.0"); the ends are the true min / max at the measure's precision.
- */
+/** Legend number formatter (R4.1–R4.3): interior breaks show only the nice step's decimals ("10 – < 20"); the ends are the true min/max at the measure's precision. */
 export function legendFormatter(
   c: Pick<Classification, 'breaks' | 'step'>,
   measure: MeasureSpec,

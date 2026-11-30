@@ -168,12 +168,9 @@ function basinRankLimit(zoom: number): number {
 }
 
 /**
- * Optional reference layers, each fetched the first time it is switched on:
- * rivers (major named rivers emphasised and labelled, minor streams only when
- * zoomed in), river basins with their names, the CEB transmission grid, and
- * power plants by type. Lines and labels never take pointer events, so the
- * choropleth keeps hover and selection; plants show capacity on hover and,
- * on click, details with a link to the plant's Global Energy Monitor page.
+ * Reference layers (rivers, basins, CEB grid, plants), each fetched when first switched on.
+ * Lines and labels ignore the pointer so the choropleth keeps hover and selection; plants show
+ * capacity on hover and a Global Energy Monitor link on click.
  */
 const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, showGrid, showBasins, isDark, lift }: MapDataLayersProps) {
   const liftRenderer = lift?.renderer
@@ -219,7 +216,7 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
     })
   }, [riverTiers])
 
-  // Every basin's rank by area, so "the largest 12" means the same basins for borders and names.
+  // Rank by area, so "the largest 12" is the same set for borders and names.
   const basinsByArea = useMemo(() => {
     const features = (basins as FeatureCollection<Polygon | MultiPolygon, BasinProps> | null)?.features ?? []
     return [...features].sort((a, b) => (b.properties.areaKm2 ?? 0) - (a.properties.areaKm2 ?? 0))
@@ -249,8 +246,7 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
   }, [grid, partsKey])
   const tiers = ([1, 2, 3] as const).filter((t) => referenceParts.includes(riverPart(t)))
 
-  // One size scale for all plants: area proportional to capacity against the
-  // largest plant, so a 900 MW plant is not drawn the size of a 75 MW one.
+  // One scale for all plants: area proportional to capacity against the largest.
   const maxCapacity = useMemo(() => {
     let max = 0
     for (const f of (plants as FeatureCollection<Point, PlantProps> | null)?.features ?? []) {
@@ -260,18 +256,15 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
     return max
   }, [plants])
 
-  // Zoom-aware weights: the main stems carry the picture at island scale; streams appear as the reader zooms in.
+  // Zoom-aware weights: main stems at island scale, streams as the reader zooms in.
   const zoomStep = Math.max(0, Math.min(3, zoom - 8))
   const majorStyle: PathOptions = { color: riverColor, weight: 2 + 0.6 * zoomStep, opacity: 0.95, lineCap: 'round', lineJoin: 'round', interactive: false }
-  // The casing stays: river blue is far from every class in hue but close in lightness on the middle
-  // classes (contrast 1.1 to 1.3), and a 2px line is read by lightness. Slim, so it reads as an edge, not a second line.
+  // Casing: river blue is close to the middle classes in lightness (contrast 1.1 to 1.3) and a 2px line reads by lightness. Kept slim so it reads as an edge.
   const casingStyle: PathOptions = { color: tokens.surface, weight: 2 + 0.6 * zoomStep + 1.6, opacity: isDark ? 0.35 : 0.65, lineCap: 'round', lineJoin: 'round', interactive: false }
   const minorStyle: PathOptions = { color: riverColor, weight: 1 + 0.25 * zoomStep, opacity: 0.7, interactive: false }
   const streamStyle: PathOptions = { color: riverColor, weight: 0.7, opacity: 0.45, interactive: false }
 
-  // Basin boundaries are reference context, never an input layer. Keeping them
-  // non-interactive means an invisible basin fill cannot steal region hover,
-  // tap, or keyboard-alternative selection from the choropleth.
+  // Non-interactive, so an invisible basin fill cannot steal hover, tap or keyboard selection from the choropleth.
   const basinStyle = (): PathOptions => ({
     color: basinColor,
     weight: 1.3,
@@ -295,8 +288,7 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
   const basinLimit = basinRankLimit(zoom)
   const basinNamed = (rank: number) => rank <= basinLimit && referenceParts.includes(basinPart(rank))
 
-  // What lies on the lifted region, worked out once it settles: the longest stretch of each named
-  // river inside it (labelled along that stretch), basins whose name point is inside, and plants inside.
+  // Once settled: the longest stretch of each named river inside the lifted region, basins whose name point is inside, and plants inside.
   const liftFeatures = lift?.features
   const liftSettled = Boolean(lift?.settled)
   const liftPolygons = useMemo(

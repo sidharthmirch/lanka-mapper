@@ -1,23 +1,18 @@
 /**
- * Measure resolution: turn the messy unit/scale strings, titles and values the
- * upstream catalogs publish into one canonical `MeasureSpec` per series, so
- * every view formats, totals and rolls up the same number the same way.
+ * Measure resolution: turns the unit/scale strings, titles and values the
+ * upstream catalogs publish into one canonical `MeasureSpec` per series.
+ * Pure; shared by `dataService` and mirrored by `scripts/build-local-datasets.mjs`.
  *
- * Everything here is pure and data-only (no network, no React): it is shared
- * by `dataService` for the live LDFLK + nuuuwan catalogs and mirrors the
- * explicit measures `scripts/build-local-datasets.mjs` writes for curated data.
- *
- * Resolution order (first match wins, explicit evidence before title cues):
+ * Resolution order (first match wins):
  *   1. explicit unit: %, index, physical unit, currency
  *   2. title cues: percent → index → counted items → money → rate → physical
- *   3. source conventions (CBSL/ADB category tables that state units elsewhere)
- *   4. fallback from the values themselves (integers → count, else quantity)
+ *   3. source conventions (CBSL/ADB tables that state units elsewhere)
+ *   4. the values themselves (integers → count, else quantity)
  *
- * Magnitude (`scale`) comes from the unit, then the title, then documented
- * source conventions (CBSL population/labour tables are published in '000
- * without saying so). It is never guessed from values alone.
+ * `scale` comes from the unit, then the title, then source conventions (CBSL
+ * population/labour tables are in '000 without saying so), never from values.
  */
-import type { MeasureKind, MeasureSpec } from '@/types'
+import type { MeasureKind, MeasureOverrides, MeasureSpec } from '@/types'
 
 type MeasureScale = MeasureSpec['scale']
 export type AnnualRollup = NonNullable<MeasureSpec['annualRollup']>
@@ -29,19 +24,15 @@ interface MeasureContext {
   sourceId?: string
 }
 
-// ---------------------------------------------------------------------------
-// Numbers
-// ---------------------------------------------------------------------------
 
 /** Cell strings that mean "no value published" in Sri Lankan statistical tables. */
 const MISSING_CELL_RE = /^(?:-+|–|—|\.{2,}|…|n\.?\s*a\.?|n\/a|na|nil|null|none|x|\*+|not available|not applicable)$/i
 
 /**
- * Parse one published table cell into a finite number, or `null` when the
- * source published no value. Handles thousands separators ("1,234"), footnote
- * markers ("12.5*", "1,234(a)", "98.1 r", "45†"), trailing percent signs, the
- * usual missing-value glyphs ("-", "n.a.", "…") and blanks. A bare number
- * stays as-is; this never rescales.
+ * Parse a published table cell to a finite number, `null` when no value was
+ * published. Handles thousands separators, footnote markers ("12.5*",
+ * "1,234(a)", "98.1 r", "45†"), trailing percent signs and missing-value
+ * glyphs ("-", "n.a.", "…"). Never rescales.
  */
 export function parseNumericCell(value: unknown): number | null {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null
@@ -68,44 +59,34 @@ export function hasMeaningfulZero(values: number[]): boolean {
 }
 
 export interface LeadingZeroOptions {
-  /**
-   * Evidence from outside the series (e.g. a sibling region in the same
-   * group is all zeros) that zero is a real value of this measure; the
-   * leading run is then kept.
-   */
+  /** Outside evidence (e.g. a sibling region is all zeros) that zero is a real value; the leading run is then kept. */
   zeroIsMeaningful?: boolean
   /**
-   * A placeholder run is followed by a series that *steps* into existence:
-   * its first non-zero value is at least this fraction of the median
-   * non-zero magnitude. A series that *ramps* up from zero (mobile
-   * subscriptions, coal's share of generation), or has a single non-zero
-   * observation, keeps its zeros. 0 disables the shape test (callers that
-   * judge by sibling evidence instead).
+   * A placeholder run is followed by a series that *steps* in: its first non-zero
+   * value is at least this fraction of the median non-zero magnitude. A series that
+   * *ramps* up from zero (mobile subscriptions) or has one non-zero observation
+   * keeps its zeros. 0 disables the shape test (callers judging by siblings).
    */
   stepRatio?: number
 }
 
 /**
- * Step threshold, tuned on the nuuuwan snapshot's 34 national series that
- * open with zeros: real-zero series ramp in at ≤ 0.56 of their median
- * (national expressway km 0.56, coal share 0.27, mobile subscriptions ~0),
- * placeholder series step in at ≥ 0.60 (LECO bulk-supply revenue 0.60,
- * GCE candidates 0.74–1.04, effective exchange-rate indices ~1.0).
+ * Step threshold, tuned on the nuuuwan snapshot's 34 national series opening
+ * with zeros: real-zero series ramp in at ≤ 0.56 of their median (expressway km
+ * 0.56, coal share 0.27), placeholders step in at ≥ 0.60 (LECO revenue 0.60,
+ * GCE candidates 0.74–1.04).
  */
 const LEADING_ZERO_STEP_RATIO = 0.58
 
 /**
- * Drop a series' leading run of zeros when it is a "not yet collected"
- * placeholder rather than data. CBSL tables zero-fill the years before a
- * series starts ("All candidates sat for GCE (A-L)": 2000–2004 = 0, then
- * 2005 = 203,688). The run is a placeholder only when
- *   - the series has no zero after its first non-zero value (all-zero
- *     series and zeros inside or after the data are real),
- *   - nothing outside the series shows zero is meaningful for the measure
- *     (`zeroIsMeaningful`), and
- *   - the series steps into existence rather than ramping up from zero.
- * Returns the kept observations in period order, the period keys dropped,
- * and, when a leading run was kept, why.
+ * Drop a leading run of zeros that is a "not yet collected" placeholder. CBSL
+ * tables zero-fill years before a series starts (GCE candidates: 2000–2004 = 0,
+ * then 2005 = 203,688). It is a placeholder only when
+ *   - no zero follows the first non-zero value (all-zero series and later zeros are real),
+ *   - nothing outside the series says zero is meaningful (`zeroIsMeaningful`), and
+ *   - the series steps in rather than ramping up from zero.
+ * Returns the kept observations in period order, the dropped period keys and,
+ * when a leading run was kept, why.
  */
 export function dropLeadingZeroRun<K extends string | number>(
   entries: Array<[K, number]>,
@@ -133,11 +114,7 @@ export function dropLeadingZeroRun<K extends string | number>(
   return { kept: rest, dropped: sorted.slice(0, firstNonZero).map(([k]) => k) }
 }
 
-/**
- * Max fraction digits the source actually publishes, ignoring binary
- * floating-point noise (0.1 + 0.2). Capped at 4: beyond that, digits are
- * model output, not published precision.
- */
+/** Max fraction digits the source publishes, ignoring float noise (0.1 + 0.2). Capped at 4: beyond that is model output, not published precision. */
 export function inferSourceDecimals(values: Iterable<number>, cap = 4): number {
   let max = 0
   for (const v of Array.from(values)) {
@@ -155,9 +132,6 @@ export function inferSourceDecimals(values: Iterable<number>, cap = 4): number {
   return max
 }
 
-// ---------------------------------------------------------------------------
-// Unit strings
-// ---------------------------------------------------------------------------
 
 /** Upstream `scale` strings that carry no real unit. */
 const PLACEHOLDER_UNIT_RE =
@@ -195,7 +169,7 @@ const PHYSICAL_UNITS: Array<[RegExp, string]> = [
 /** Durations: physical but never additive across regions. */
 const DURATION_RE = /\((?:[^()]*\b)?(years?|days?|hours?(?: per week)?|months?)\)/i
 
-/** Strip magnitude/currency tokens from a unit string, leaving the noun. */
+/** Strip magnitude/currency tokens, leaving the noun. */
 function stripUnitDecorations(unit: string): string {
   return unit
     .replace(BILLION_RE, ' ')
@@ -241,14 +215,9 @@ function scaleFromTitle(title: string): MeasureScale | null {
 }
 
 /**
- * Legacy canonical unit label (the vocabulary `formatMetricValue` already
- * understands): placeholders → '', "%"/"Percentage" → '%', magnitudes fold to
- * Mn/Bn/'000 keeping any currency ("Rs. million" → "Rs. Mn", "US$ '000"),
- * physical units map to short forms ("Metric Tonne" → "tonnes").
- *
- * Moved here from `formatDataValue.normalizeUnitLabel` with two parsing fixes:
- * plural "Billions" now folds to Bn, and a thousands scale keeps its currency
- * ("Rs. '000" used to lose the "Rs.").
+ * Legacy canonical unit label: placeholders → '', "Percentage" → '%',
+ * magnitudes fold to Mn/Bn/'000 keeping the currency ("Rs. million" → "Rs. Mn"),
+ * physical units to short forms ("Metric Tonne" → "tonnes").
  */
 export function canonicalUnitLabel(raw: string | null | undefined): string {
   if (raw == null) return ''
@@ -275,9 +244,6 @@ function canonicalNoun(rest: string): string {
   return rest
 }
 
-// ---------------------------------------------------------------------------
-// Title cues
-// ---------------------------------------------------------------------------
 
 const PERCENT_TITLE_RE =
   /%|\bpct\.?(?=\W|$)|\bper\s*cent\b|\bpercent(?:age)?\b|\bmarket share\b|\bshare of\b|\(share\)|\by-?o-?y\b|\byear[- ]on[- ]year\b|\bgrowth\b|\binflation\b|\bpenetration\b/i
@@ -322,9 +288,6 @@ const FLOW_RE =
 const NON_ADDITIVE_RE =
   /\bper\b|\bper capita\b|\baverage\b|\bmean\b|\bmedian\b|\bratio\b|\byield\b|\bprices?\b|\bdensity\b|\/\s*(?:month|capita|household|person)\b|\bnumber of banks\b|\bmonthly household\b/i
 
-// ---------------------------------------------------------------------------
-// Source conventions
-// ---------------------------------------------------------------------------
 
 /** CBSL/ADB tables that state the currency in the table heading, not the series. */
 function conventionalCurrency(category: string, title: string): 'Rs' | 'US$' | undefined {
@@ -348,9 +311,6 @@ function conventionalScale(category: string, title: string, kind: MeasureKind, v
   return max > 0 && max < 100_000 ? 1e3 : null
 }
 
-// ---------------------------------------------------------------------------
-// Resolution
-// ---------------------------------------------------------------------------
 
 function physicalUnitFrom(text: string): string | null {
   for (const [re, label] of PHYSICAL_UNITS) if (re.test(text)) return label
@@ -380,11 +340,7 @@ const POINT_IN_TIME_RE = /\bmonth[- ]end\b|\bend[- ](?:of[- ])?(?:period|month|y
 const CUMULATIVE_TITLE_RE = /\bcumulative\b|\bytd\b|\byear[- ]to[- ]date\b/i
 const CHANGE_TITLE_RE = /\by-?o-?y\b|\byear[- ]on[- ]year\b|\b(?:change|growth)\b/i
 
-/**
- * Whether a series' year-end observation is its annual value, so a `last`
- * roll-up must not label a partial year: YTD-cumulative series (detected
- * from the data, or named so) and year-on-year change/growth percentages.
- */
+/** Whether the year-end observation is the annual value (YTD-cumulative series, year-on-year change/growth), so a `last` roll-up must not label a partial year. */
 export function requiresYearEnd(measure: MeasureSpec, title: string, detectedCumulative = false): boolean {
   if (detectedCumulative || CUMULATIVE_TITLE_RE.test(title)) return true
   return measure.kind === 'percent' && CHANGE_TITLE_RE.test(title)
@@ -392,13 +348,11 @@ export function requiresYearEnd(measure: MeasureSpec, title: string, detectedCum
 
 /**
  * How a sub-annual series becomes one value per year. Non-additive measures
- * (rates, percents, indices, prices, averages) never sum: they take the mean,
- * or the last value when the series is explicitly end-of-period or a
- * year-on-year change (December's y-o-y is the published annual change; a
- * mean of monthly y-o-y rates is a number nobody published). Additive flows
- * sum; stocks and YTD-cumulative flows take the year's last value. With no
- * cue either way, `last` is used: it always shows a value the source
- * actually published, where a wrong `sum` would invent a 12x figure.
+ * never sum: mean, or last when explicitly end-of-period or year-on-year
+ * (December's y-o-y is the published annual change; a mean of monthly y-o-y
+ * rates is a number nobody published). Additive flows sum; stocks and
+ * YTD-cumulative flows take the last value. With no cue, `last`: it is always a
+ * published value, where a wrong `sum` would invent a 12x figure.
  */
 function pickRollup(additive: boolean, name: string, category: string, isCumulative: boolean): AnnualRollup {
   if (!additive) return POINT_IN_TIME_RE.test(name) || CHANGE_TITLE_RE.test(name) ? 'last' : 'mean'
@@ -411,7 +365,7 @@ function pickRollup(additive: boolean, name: string, category: string, isCumulat
 }
 
 export interface ResolveMeasureOptions extends MeasureContext {
-  /** Series accumulates within each year (YTD); see `isCumulativeWithinYear`. */
+  /** YTD series; see `isCumulativeWithinYear`. */
   cumulative?: boolean
 }
 
@@ -437,11 +391,8 @@ function exchangeRateUnit(name: string): string {
   return `per ${against === 'USD' || against === 'US$' ? 'US$' : against}`
 }
 
-/**
- * Resolve a canonical measure from an upstream unit/scale string, the series
- * or dataset title, and a sample of its published values (as stored).
- */
-export function resolveMeasure(
+/** Infer a canonical measure from the upstream unit/scale string, the title and a sample of stored values (catalog build time; views look the result up with `resolveMeasure` in formatDataValue.ts). */
+export function inferMeasure(
   rawUnit: string | null | undefined,
   title: string,
   sampleValues: Iterable<number> = [],
@@ -550,17 +501,10 @@ export function resolveMeasure(
   }
 }
 
-// ---------------------------------------------------------------------------
-// Legacy unit label from a measure (kept on `DatasetManifestEntry.unit`)
-// ---------------------------------------------------------------------------
 
 const SCALE_LABEL: Record<MeasureScale, string> = { 1: '', 1e3: "'000", 1e6: 'Mn', 1e9: 'Bn' }
 
-/**
- * Compose the legacy `unit` string from a measure so older formatters (which
- * read magnitude words out of the unit) stay consistent with the measure:
- * { currency Rs, scale 1e6 } → "Rs. Mn"; { count persons, 1e3 } → "'000 persons".
- */
+/** Legacy `unit` string (kept on `DatasetManifestEntry.unit`) so older formatters that read magnitude words stay consistent: { currency Rs, 1e6 } → "Rs. Mn". */
 export function legacyUnitFromMeasure(measure: MeasureSpec): string {
   if (measure.kind === 'percent') return '%'
   if (measure.kind === 'index') return 'index'
@@ -572,6 +516,13 @@ export function legacyUnitFromMeasure(measure: MeasureSpec): string {
     label = measure.unit.startsWith('/') ? `${label}${measure.unit}` : [label, measure.unit].filter(Boolean).join(' ')
   }
   return label.trim()
+}
+
+/** Record precision learned from loaded values for a dataset. Only widens; returns `overrides` itself when nothing changes. */
+export function widenSourceDecimals(overrides: MeasureOverrides, datasetId: string, decimals: number): MeasureOverrides {
+  const known = overrides[datasetId]?.sourceDecimals
+  if (known !== undefined && known >= decimals) return overrides
+  return { ...overrides, [datasetId]: { sourceDecimals: decimals } }
 }
 
 /** Stable key for grouping series that can share one axis / one formatter. */
@@ -591,11 +542,9 @@ export function measureShortLabel(measure: MeasureSpec): string {
 }
 
 /**
- * Combine per-series measures into one group measure (callers group by
- * `measureSignature`, so kind/unit/scale/currency already agree): the widest
- * published precision wins, the group is additive only if every member is,
- * and the most common roll-up describes the group (each series was already
- * rolled up with its own rule).
+ * Combine per-series measures (grouped by `measureSignature`, so kind/unit/scale/
+ * currency agree) into one: widest precision wins, additive only if every member
+ * is, most common roll-up describes the group.
  */
 export function mergeMeasures(measures: MeasureSpec[]): MeasureSpec | undefined {
   if (measures.length === 0) return undefined
@@ -613,9 +562,6 @@ export function mergeMeasures(measures: MeasureSpec[]): MeasureSpec | undefined 
   }
 }
 
-// ---------------------------------------------------------------------------
-// Time: period keys, frequency and annual roll-up
-// ---------------------------------------------------------------------------
 
 type Frequency = 'annual' | 'semiannual' | 'quarterly' | 'monthly'
 
@@ -625,11 +571,7 @@ export interface PeriodKey {
   month: number | null
 }
 
-/**
- * Parse an upstream period label: "2024", "2024-03", "2024-03-01", "2024 Q1",
- * fiscal / survey years "2019/20" or "2019/2020" (→ the starting year, the
- * convention World Bank WDI uses for HIES 2012/13 → 2012).
- */
+/** Parse an upstream period label ("2024", "2024-03", "2024 Q1"). Fiscal/survey years "2019/20" map to the starting year (World Bank WDI convention). */
 export function parsePeriodKey(raw: string | number): PeriodKey | null {
   const t = String(raw).trim()
   let m = t.match(/^(\d{4})$/)
@@ -651,7 +593,7 @@ export function parsePeriodKey(raw: string | number): PeriodKey | null {
   return null
 }
 
-/** Infer observation frequency from the months present across a series. */
+/** Observation frequency from the months present. */
 function inferFrequency(periods: PeriodKey[]): Frequency {
   const months = new Set(periods.filter((p) => p.month !== null).map((p) => p.month as number))
   if (months.size === 0) return 'annual'
@@ -663,11 +605,7 @@ function inferFrequency(periods: PeriodKey[]): Frequency {
 
 const PERIODS_PER_YEAR: Record<Frequency, number> = { annual: 1, semiannual: 2, quarterly: 4, monthly: 12 }
 
-/**
- * Detect year-to-date cumulative series (CBSL fiscal tables, "cumulative"
- * tourism earnings): within each well-covered year the values never fall and
- * the first period is a small fraction of the last.
- */
+/** Detect YTD-cumulative series (CBSL fiscal tables): within each well-covered year values never fall and the first period is a small fraction of the last. */
 export function isCumulativeWithinYear(points: Array<[PeriodKey, number]>): boolean {
   const byYear = new Map<number, Array<[number, number]>>()
   for (const [p, v] of points) {
@@ -710,25 +648,17 @@ function denoise(value: number): number {
 }
 
 export interface RollupOptions {
-  /**
-   * The series' December value *is* the annual figure: YTD-cumulative flows
-   * ("Earnings from Tourism-cumulative") and year-on-year change series. A
-   * `last` roll-up then needs the year's final period; a Jan–Aug YTD value is
-   * not "2025".
-   */
+  /** December is the annual figure (YTD-cumulative flows, year-on-year change): `last` then needs the final period, since a Jan–Aug YTD value is not "2025". */
   requireYearEnd?: boolean
 }
 
 /**
  * Collapse a dated series to one value per year.
- *   sum  — flows: requires every period of the year (12 months / 4 quarters);
- *          a partial year is dropped, never shown as a too-small annual total.
- *   mean — rates, percents, indices, prices: average of the year's periods;
- *          requires a complete year so a Jan–Mar mean is not called "2026".
- *   last — stocks: the year's final observation, accepting a partial year
- *          (it is the latest position); with `requireYearEnd`, only years
- *          whose final period was published.
- * Annual-only series pass through unchanged (one value per year).
+ *   sum  — flows: needs every period; a partial year is dropped, never shown as a too-small total.
+ *   mean — rates, percents, indices, prices: needs a complete year.
+ *   last — stocks: the final observation, partial year accepted; with
+ *          `requireYearEnd`, only years whose final period was published.
+ * Annual-only series pass through unchanged.
  */
 export function rollupToAnnual(
   entries: Iterable<[string | number, number]>,

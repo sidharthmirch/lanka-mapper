@@ -16,6 +16,7 @@
 import raw from '@/data/data-quality.json'
 import type { DatasetManifestEntry, DatasetPresentationChange } from '@/types'
 import type { QualityAction, QualityKind } from './dataQuality'
+import { yearSpan } from './timelineLabels'
 
 export interface QualityEntry {
   datasetId: string
@@ -52,9 +53,6 @@ function qualityEntries(): QualityEntry[] {
   return FILE_ENTRIES
 }
 
-// ---------------------------------------------------------------------------
-// Matching
-// ---------------------------------------------------------------------------
 
 /** "Southern Province" ≡ "southern"; district names as they are. */
 function regionKey(name: string): string {
@@ -135,9 +133,6 @@ export function flaggedPredicate(
   return (region, year) => own.some((e) => regionMatches(e.region, region) && yearMatches(e, year))
 }
 
-// ---------------------------------------------------------------------------
-// Applying withholds to values
-// ---------------------------------------------------------------------------
 
 /** Series points with withheld region-years removed (new arrays; input untouched). */
 export function withholdSeries<T extends { name: string; values: Record<number, number> }>(
@@ -174,12 +169,9 @@ export function withholdRows<T>(
   return rows.filter((row) => valueQuality(datasetId, metric, regionOf(row), year, entries)?.action !== 'withhold')
 }
 
-// ---------------------------------------------------------------------------
-// Applying the register to the catalog
-// ---------------------------------------------------------------------------
 
 function whereText(e: QualityEntry): string {
-  const years = e.year === undefined ? 'all years' : e.untilYear !== undefined && e.untilYear !== e.year ? `${e.year}–${e.untilYear}` : String(e.year)
+  const years = e.year === undefined ? 'all years' : yearSpan(e.year, e.untilYear ?? e.year)
   const region = e.region ?? (e.year === undefined ? '' : 'all regions')
   return [e.metric, region, years].filter(Boolean).join(', ')
 }
@@ -200,11 +192,7 @@ function isWholeYearWithhold(e: QualityEntry): boolean {
   return e.action === 'withhold' && !e.region && e.year !== undefined
 }
 
-/**
- * Remove purged datasets and metrics; drop years withheld for every region;
- * record every other finding as a presentation change. Returns the purged
- * entries so the Sources tab can list them.
- */
+/** Remove purged datasets and metrics, drop years withheld for every region, record other findings as presentation changes. Returns the purged entries for the Sources tab. */
 export function applyCatalogQuality(
   manifest: readonly DatasetManifestEntry[],
   entries: readonly QualityEntry[] = qualityEntries(),

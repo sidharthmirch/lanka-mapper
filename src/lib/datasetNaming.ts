@@ -17,7 +17,7 @@ const LOWER_WORDS = new Set([
   'of', 'and', 'by', 'in', 'on', 'for', 'to', 'the', 'a', 'an', 'vs', 'per', 'at', 'with', 'from',
 ])
 
-/** Redundant trailing source/agency tag — the source is shown separately in the UI. */
+/** Redundant trailing source/agency tag; the source is shown separately. */
 const SOURCE_TAG = /\s*\((?:CBSL|DCS|CBS|GOV\.?LK|LDFLK|LDS|NADA|SLBFE|CEB|IRD|HIES|ESS)\)\s*$/i
 
 /** Topic keyword → parent category. First match wins; order = specificity. */
@@ -50,8 +50,7 @@ function recase(word: string, index: number): string {
   if (/^[A-Z0-9]{2,5}$/.test(word) || /\d/.test(word)) return word
   // Down-case shouty ALL-CAPS words (REVENUE → Revenue).
   if (/^[A-Z][A-Z]+$/.test(word)) return word[0] + word.slice(1).toLowerCase()
-  // Catalog paths frequently arrive as sentence case; make the display label
-  // consistently title cased while retaining connector words above.
+  // Catalog paths often arrive in sentence case: title-case the label, keeping the connector words above.
   if (/^[a-z][a-z]+$/.test(word)) return word[0].toUpperCase() + word.slice(1)
   return word
 }
@@ -78,7 +77,6 @@ export function cleanDatasetName(raw: string): string {
 }
 
 export interface PrettyName {
-  /** Short, readable label for display. */
   displayName: string
   /** Parent category for grouping, or undefined if it doesn't fit a known group. */
   category?: string

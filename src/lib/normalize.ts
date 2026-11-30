@@ -1,18 +1,13 @@
 /**
  * Normalisation of additive totals for the map (digest R1).
  *
- * Raw additive totals (persons, Rs, tonnes, km) mostly paint "where people
- * are", so they never fill polygons as-is: a dataset is drawn either as a
- * normalised choropleth (per resident, per household, per km² of land) or as
- * proportional symbols on neutral polygons. This module decides which, and
- * computes the derived values with a denominator from the same year (or the
- * nearest census / estimate, labelled as such).
+ * Raw additive totals paint "where people are", so they never fill polygons
+ * as-is: a dataset is a normalised choropleth (per resident, household or km²)
+ * or proportional symbols on neutral polygons. Options follow the dataset's
+ * classification (datasetProfile.ts).
  *
- * The options come from the dataset's classification (datasetProfile.ts):
- * what it measures decides what it can be divided by.
- *
- * Pure and data-only: denominators come from `src/data/denominators.json`
- * (built by `scripts/build-denominators.mjs`), never from the network.
+ * Pure: denominators come from `src/data/denominators.json`
+ * (`scripts/build-denominators.mjs`), never the network.
  */
 import type { DatasetManifestEntry, MapData, MeasureSpec } from '@/types'
 import denominators from '@/data/denominators.json'
@@ -22,9 +17,6 @@ import { DISTRICT_TO_PROVINCE, resolveDistrict, resolveProvince, type DistrictNa
 
 export type RegionLevel = 'district' | 'province'
 
-// ---------------------------------------------------------------------------
-// Denominators
-// ---------------------------------------------------------------------------
 
 /**
  * How a population denominator was obtained for the requested year, strongest
@@ -39,19 +31,14 @@ export type RegionLevel = 'district' | 'province'
  */
 export type PopulationBasis = 'census' | 'estimate' | 'estimate-adjusted' | 'share-interpolated' | 'interpolated' | 'nearest'
 
-/** Stored bases. */
 type StoredPopulationBasis = Extract<PopulationBasis, 'census' | 'estimate' | 'estimate-adjusted' | 'share-interpolated'>
 
-/** Weakest last: what a legend caption names when bases are mixed. */
+/** Weakest last; a legend caption names the weakest when bases are mixed. */
 export const POPULATION_BASIS_ORDER: readonly PopulationBasis[] = ['census', 'estimate', 'estimate-adjusted', 'share-interpolated', 'interpolated', 'nearest']
 
 export interface PopulationValue {
-  /** Resident population (persons). */
   value: number
-  /**
-   * The year the figure describes: the requested year for every basis but
-   * `nearest`, where it is the year actually used.
-   */
+  /** The requested year, except for `nearest`, where it is the year actually used. */
   basisYear: number
   basis: PopulationBasis
   /**
@@ -63,7 +50,7 @@ export interface PopulationValue {
 }
 
 export interface AreaValue {
-  /** Land area in km² (inland water excluded). */
+  /** Land area in km², inland water excluded. */
   km2: number
   /** `official` = published land area; `geodesic` = computed from the geojson (within 1% of official). */
   basis: 'official' | 'geodesic'
@@ -79,11 +66,9 @@ export interface AreaValue {
  */
 export type HouseholdBasis = 'census' | 'ratio-interpolated' | 'ratio-carried' | 'interpolated' | 'nearest'
 
-/** Weakest last. */
 export const HOUSEHOLD_BASIS_ORDER: readonly HouseholdBasis[] = ['census', 'ratio-interpolated', 'ratio-carried', 'interpolated', 'nearest']
 
 export interface HouseholdValue {
-  /** Households. */
   value: number
   basisYear: number
   basis: HouseholdBasis
@@ -118,10 +103,9 @@ function knownYears(kind: string, table: Record<string, unknown> | undefined, le
 }
 
 /**
- * A stored yearly figure for a year: its own basis when stored; between two
- * stored years a straight line ('interpolated'); outside the stored range the
- * nearest year within NEAREST_YEAR_LIMIT ('nearest'), otherwise null. With
- * `backwards: false` years before the first stored one get null.
+ * A stored yearly figure: its own basis when stored, 'interpolated' between two
+ * stored years, 'nearest' within NEAREST_YEAR_LIMIT outside the range, else null.
+ * `backwards: false` gives null before the first stored year.
  */
 function yearLookup<B extends string>(
   kind: string,
@@ -159,38 +143,31 @@ function yearLookup<B extends string>(
 }
 
 /**
- * Resident population of a region in a year. Stored years (every year from
- * 1981 for districts and provinces, except Jaffna and Kilinochchi before 2012)
- * return their own basis; between two stored years the value is linearly
- * interpolated; outside the stored range the nearest year is used if it is
- * within NEAREST_YEAR_LIMIT years, otherwise null.
+ * Resident population of a region in a year. Stored from 1981 for districts and
+ * provinces (Jaffna and Kilinochchi from 2012); otherwise interpolated, or the
+ * nearest year within NEAREST_YEAR_LIMIT, else null.
  */
 export function populationFor(region: string, level: RegionLevel, year: number): PopulationValue | null {
   return yearLookup('population', POPULATION, region, level, year)
 }
 
 /**
- * Households in a region in a year: census counts (1981, 2001, 2012, 2024),
- * and every other year from 1981 the population × households per resident
- * from the censuses around it. After the last stored year the nearest one is
- * used, as for `populationFor`; before the first, nothing: household size
- * shrank from about 5 persons in 1981 to 3.5 in 2024, too fast to borrow a
- * later count for an earlier population.
+ * Households in a region in a year: census counts (1981, 2001, 2012, 2024), else
+ * population × households per resident from the surrounding censuses. After the
+ * last stored year the nearest is used; before the first, null (household size
+ * fell from about 5 to 3.5 persons, too fast to borrow a later count).
  */
 export function householdsFor(region: string, level: RegionLevel, year: number): HouseholdValue | null {
   return yearLookup('households', HOUSEHOLDS, region, level, year, { backwards: false })
 }
 
-/** Land area of a region (km²), or null for an unknown name. */
+/** Land area in km², null for an unknown name. */
 export function areaFor(region: string, level: RegionLevel): AreaValue | null {
   const name = canonicalRegion(region, level)
   const row = name ? AREA[level][name] : undefined
   return row ? { km2: row.km2, basis: row.basis as AreaValue['basis'] } : null
 }
 
-// ---------------------------------------------------------------------------
-// Options
-// ---------------------------------------------------------------------------
 
 export type NormalizationId =
   | 'none' // raw value (for additive totals: proportional symbols, never a choropleth)
@@ -265,11 +242,7 @@ export function normalizationOption(id: NormalizationOptionId, noun?: string): N
 
 type EntryLike = Pick<DatasetManifestEntry, 'name'> & Partial<Pick<DatasetManifestEntry, 'originalName' | 'category' | 'id'>>
 
-/**
- * The rates an entity takes against each universe, most natural first. The
- * universe order comes from the profile; this table only says how to scale
- * ("per 100,000" for rare incidents, "per 10,000" for rooms).
- */
+/** Rates an entity takes against each universe, most natural first. Universe order comes from the profile; this only sets the scale. */
 const OPTIONS_BY_UNIVERSE: Record<Universe, Partial<Record<Entity, NormalizationOptionId[]>>> = {
   residents: {
     persons: ['pct-population', 'per-1000'],
@@ -352,13 +325,11 @@ function whyFor(profile: DatasetProfile): string {
 }
 
 /**
- * Every valid normalisation for a dataset + metric, recommended first: for
- * each universe of the dataset's profile, in order, the rates its entity
- * takes against it. Empty means the value is either already a rate or an
- * average (non-additive: map it as-is) or a total with no suitable
- * denominator (proportional symbols). `'none'` is never listed: for additive
- * totals the raw value is a symbol map, not a choropleth. This is the menu;
- * `displayModeFor` / `resolveMapDecision` give the default.
+ * Every valid normalisation for a dataset + metric, recommended first: per
+ * profile universe, the rates its entity takes. Empty means already a rate or
+ * average (map as-is) or a total with no suitable denominator (symbols).
+ * `'none'` is never listed. This is the menu; `displayModeFor` /
+ * `resolveMapDecision` give the default.
  */
 export function normalizationOptions(measure: MeasureSpec, entry: EntryLike | null | undefined, metric?: string | null): NormalizationOption[] {
   return optionsForProfile(profileDataset(measure, entry, metric), entry, metric)
@@ -371,9 +342,9 @@ function optionsForProfile(profile: DatasetProfile, entry: EntryLike | null | un
 }
 
 /**
- * Whether denominators exist for an option at a level: land area always; a
- * population or household option needs at least one of `years` (2012 when
- * omitted) with a figure for every region of the level.
+ * Whether denominators exist for an option at a level: land area always;
+ * population or household options need one of `years` (2012 if omitted) with a
+ * figure for every region.
  */
 export function optionAvailable(option: NormalizationOption | NormalizationOptionId, level: RegionLevel, years?: readonly number[]): boolean {
   const id = typeof option === 'string' ? option : option.id
@@ -402,15 +373,15 @@ function basisCoverage(lookup: (r: string, level: RegionLevel, y: number) => { b
 }
 
 /**
- * For a dataset's years at a level: the share (0–1) of region-years whose
- * population denominator has each basis ('none' = no denominator). Shares sum
- * to 1; empty when there are no years. Used by npm run report:denominators.
+ * Share (0–1) of region-years whose population denominator has each basis
+ * ('none' = no denominator). Shares sum to 1; empty with no years. Used by
+ * `npm run report:denominators`.
  */
 export function populationBasisCoverage(level: RegionLevel, years: readonly number[]): PopulationCoverage {
   return basisCoverage(populationFor, level, years) as PopulationCoverage
 }
 
-/** The same for household denominators. */
+/** As above, for household denominators. */
 export function householdBasisCoverage(level: RegionLevel, years: readonly number[]): HouseholdCoverage {
   return basisCoverage(householdsFor, level, years) as HouseholdCoverage
 }
@@ -418,13 +389,11 @@ export function householdBasisCoverage(level: RegionLevel, years: readonly numbe
 export type DisplayMode = 'choropleth' | 'normalized-choropleth' | 'symbols'
 
 /**
- * How the map draws a dataset by default (rule table only; see
- * `resolveMapDecision` for curated overrides). Non-additive rates →
- * choropleth; additive totals with a valid denominator at this level (and,
- * when given, for these years) → normalised choropleth with the first
- * available option; any other total, or a non-additive count → proportional
- * symbols on neutral polygons. Raw additive values never resolve to
- * 'choropleth' (R1.1).
+ * Default map drawing from the rule table (curated overrides: `resolveMapDecision`).
+ * Non-additive rates are a choropleth; additive totals with a valid denominator
+ * (for these years, when given) a normalised choropleth with the first option;
+ * any other total or non-additive count, proportional symbols. Raw additive
+ * values never resolve to 'choropleth' (R1.1).
  */
 export function displayModeFor(
   measure: MeasureSpec,
@@ -438,19 +407,13 @@ export function displayModeFor(
   return normalizationOptions(measure, entry, metric).some((o) => optionAvailable(o, level, years)) ? 'normalized-choropleth' : 'symbols'
 }
 
-// ---------------------------------------------------------------------------
-// Curated per-dataset decisions (override the rule table)
-// ---------------------------------------------------------------------------
 
 /** A curated map decision for one dataset + metric. */
 export interface MapDecision {
   display: DisplayMode
   /** Required for 'normalized-choropleth'. */
   normalization?: NormalizationId
-  /**
-   * Meaningful diverging midpoint of the mapped value (digest R6.2): 0 for
-   * change / growth, 100 for an index based at 100. Omitted: sequential scheme.
-   */
+  /** Diverging midpoint (digest R6.2): 0 for change/growth, 100 for an index. Omitted: sequential scheme. */
   midpoint?: number
   /** Short user-facing caveat (≤ 90 chars), e.g. "Pre-1981 districts used older boundaries". */
   note?: string
@@ -484,12 +447,7 @@ function fnv1a(text: string): string {
   return h.toString(16).padStart(8, '0')
 }
 
-/**
- * Deterministic fingerprint of what a decision was made about: id, metric,
- * name, unit, the resolved measure's kind / unit / additive, and level. When
- * any of these change upstream the stored decision is stale and the rule
- * table applies again.
- */
+/** Fingerprint of id, metric, name, unit, resolved measure kind/unit/additive and level. A change upstream makes the stored decision stale. */
 export function decisionSignature(entry: DecisionEntry, metric?: string | null): string {
   const m = metricOf(entry, metric)
   const measure = resolveMeasure({ defaultMetric: 'Value', ...entry }, m)
@@ -523,9 +481,9 @@ export interface MapDecisionResult {
 
 /**
  * The map decision for a dataset + metric at a level. A curated decision wins
- * when its signature is current and it is valid (never a raw choropleth of an
- * additive total, never a denominator the dataset's classification does not
- * offer or the level or years lack); otherwise the classification decides.
+ * when its signature is current and valid (no raw choropleth of an additive
+ * total, no denominator the classification, level or years lack); otherwise
+ * the classification decides.
  */
 export function resolveMapDecision(
   entry: DecisionEntry,
@@ -548,9 +506,7 @@ export function resolveMapDecision(
     } else {
       const norm = decision.normalization
       const rawTotalChoropleth = decision.display === 'choropleth' && (measure.additive || measure.kind === 'count')
-      // The classification bounds the choice: a decision picks among the options its profile offers.
-      // Only a total the classifier cannot place (entity 'other') takes any denominator: there the
-      // reviewer's decision is the classification.
+      // A decision picks among the profile's options; only entity 'other' (unplaceable) takes any denominator.
       const unclassifiedTotal = profile.statistic === 'total' && profile.entity === 'other'
       const outsideProfile = !!norm && norm !== 'none' && !unclassifiedTotal && !options.some((o) => o.id === norm)
       const badNormalization = decision.display === 'normalized-choropleth' &&
@@ -596,11 +552,8 @@ export function resolveMapDecision(
   }
 }
 
-// ---------------------------------------------------------------------------
-// Derived values
-// ---------------------------------------------------------------------------
 
-/** Unit conversions for per-resident quantities, so values read in familiar units. */
+/** Unit conversions so per-resident values read in familiar units. */
 const PER_CAPITA_UNITS: Record<string, [unit: string, factor: number]> = {
   gwh: ['kWh', 1e6],
   mwh: ['kWh', 1e3],
@@ -699,10 +652,7 @@ export interface NormalizedSeries {
   noData: Array<{ region: string; year: number }>
 }
 
-/**
- * Normalise a store `seriesData` (region → year → value, keyed by province
- * names at province level). Omitted years stay omitted.
- */
+/** Normalise a store `seriesData` (region → year → value; province names at province level). */
 export function normalizeSeries(
   seriesData: Record<string, Record<number, number>>,
   level: RegionLevel,
@@ -746,11 +696,10 @@ export function mapRowRegion(row: Pick<MapData, 'name' | 'district' | 'originalN
 }
 
 /**
- * Normalise the store's `data` rows for one year. Province datasets arrive
- * expanded to one row per district carrying the province value
- * (`originalName` = province); each row is divided by its province's
- * denominator, so all districts of a province keep one shared value. Rows
- * without a denominator are dropped (no data) and listed in `noData`.
+ * Normalise the store's `data` rows for one year. Province datasets arrive as
+ * one row per district carrying the province value (`originalName`); each is
+ * divided by its province's denominator so districts share one value. Rows
+ * without a denominator are dropped and listed in `noData`.
  */
 export function normalizeMapRows(
   rows: readonly MapData[],
@@ -773,9 +722,6 @@ export function normalizeMapRows(
   return { rows: out, noData: Array.from(noData) }
 }
 
-// ---------------------------------------------------------------------------
-// Derived measure
-// ---------------------------------------------------------------------------
 
 /** Median magnitude of the non-zero values (zeros say nothing about precision). */
 function median(values: readonly number[]): number | null {
@@ -806,13 +752,10 @@ const DEFAULT_DECIMALS: Record<NormalizationOptionId, number> = {
 }
 
 /**
- * The MeasureSpec of a normalised value, for `formatValue` and
- * `measureUnitLabel`. Never additive. Money per resident stays `currency`
- * (so it renders "Rs 1,234/person"); everything else is `rate` or `percent`.
- * Pass the option descriptor (not just the id) so flow labels keep their
- * numerator ("arrivals per 1,000 residents"), and the derived values
- * (`sample`) to size `sourceDecimals` to about three significant digits at
- * the typical value.
+ * The MeasureSpec of a normalised value. Never additive. Money per resident stays
+ * `currency` ("Rs 1,234/person"); everything else is `rate` or `percent`.
+ * Pass the option descriptor so flow labels keep their numerator, and `sample`
+ * to size `sourceDecimals` to about three significant digits.
  */
 export function derivedMeasure(
   measure: MeasureSpec,

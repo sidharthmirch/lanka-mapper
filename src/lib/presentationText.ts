@@ -1,8 +1,4 @@
-/**
- * Small, evidence-based corrections for recurring upstream spelling mistakes.
- * These are presentation-only: the source value remains available for lookup
- * and provenance, while every user-facing surface receives the corrected text.
- */
+/** Evidence-based corrections for recurring upstream misspellings. Presentation-only: the source value stays available for lookup and provenance. */
 export interface PresentationTextRule {
   from: string
   to: string

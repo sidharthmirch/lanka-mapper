@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import OpenInNewIcon from '@mui/icons-material/OpenInNew'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import ExternalLink from '@/components/ui/ExternalLink'
+import { yearCoverage, yearSpan } from '@/lib/timelineLabels'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import {
   CatalogProviderPills,
@@ -21,11 +22,7 @@ interface UpstreamSource {
   provider: CatalogUpstreamProvider
   /** Official agency / institution site. */
   url: string
-  /**
-   * How catalog datasets are linked back to this agency:
-   * `sourceIds` matches nuuuwan/LDS `secondarySource` (the source_id, e.g. CBSL,
-   * IMF); `keywords` matches LDFLK dataset names (which encode the agency).
-   */
+  /** Links catalog datasets to this agency: `sourceIds` matches nuuuwan/LDS `secondarySource` (e.g. CBSL, IMF); `keywords` matches LDFLK dataset names, which encode the agency. */
   sourceIds?: string[]
   keywords?: string[]
   /** Matches every curated `source: 'local'` dataset (data.gov.lk / CBSL). */
@@ -139,19 +136,7 @@ function datasetsForAgency(manifest: DatasetManifestEntry[], agency: UpstreamSou
 }
 
 function yearLabel(years: number[]): string {
-  if (years.length === 0) return ''
-  if (years.length === 1) return `${years[0]}`
-  return `${years[0]}–${years[years.length - 1]}`
-}
-
-function ExternalLink({ href, children, className = '' }: { href: string; children: ReactNode; className?: string }) {
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={`font-semibold text-link underline hover:decoration-2 ${className}`}>
-      {children}
-      <OpenInNewIcon sx={{ fontSize: 14, ml: '2px', verticalAlign: '-2px' }} aria-hidden />
-      <span className="sr-only"> (opens in a new tab)</span>
-    </a>
-  )
+  return years.length === 0 ? '' : yearSpan(years[0], years[years.length - 1])
 }
 
 const BUTTON = 'min-h-[30px] rounded border border-rule-strong bg-surface px-2.5 text-s font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule'
@@ -187,7 +172,7 @@ function ActiveDatasetSource({ dataset, measure, agencyName, onOpenTab }: {
   const facts: Array<[string, string]> = [
     ['Published by', dataset.secondarySource || agencyName || sourceFullLabel(dataset.source)],
     ['Catalog', sourceFullLabel(dataset.source)],
-    ['Coverage', sorted.length > 1 ? `${sorted.length} years, ${sorted[0]}–${sorted[sorted.length - 1]}` : `${sorted[0] ?? 'no years'}`],
+    ['Coverage', yearCoverage(sorted)],
     ['Geography', dataset.level === 'national' ? 'National' : `By ${dataset.level}`],
     ['Measures', `${KIND_LABEL[measure.kind]}${unit ? `, ${unit}` : ''}${measure.additive ? '' : '; regions are not summed'}`],
   ]

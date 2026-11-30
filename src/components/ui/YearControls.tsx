@@ -24,10 +24,7 @@ interface YearPlateButtonProps {
   'data-testid'?: string
 }
 
-/**
- * The year plate doubles as a jump list: a click opens every data year, so a
- * long series is one pick away instead of many steps or a fine drag.
- */
+/** The year plate is also a jump list: a click opens every data year, so a long series is one pick away. */
 export function YearPlateButton({ label, years, value, disabled = false, onChange, className = '', openAbove = false, 'data-testid': testId }: YearPlateButtonProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const open = anchor !== null
@@ -128,10 +125,7 @@ interface YearSliderProps {
   className?: string
 }
 
-/**
- * One evenly spaced stop per data year, labelled as densely as the rail
- * width allows without overlap. Shared by the map's time card and the table.
- */
+/** One evenly spaced stop per data year, labelled as densely as fits without overlap. Shared by the map time card and the table. */
 export function YearSlider({ years, value, disabled = false, fine = false, compact = false, ariaLabel, onChange, className }: YearSliderProps) {
   const railRef = useRef<HTMLDivElement | null>(null)
   const [railWidth, setRailWidth] = useState(0)

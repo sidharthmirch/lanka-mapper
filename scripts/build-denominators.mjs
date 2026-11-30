@@ -65,12 +65,10 @@ const OFFICIAL_AREA_SOURCE = 'Department of Census and Statistics, Statistical A
 const OFFICIAL_LAND_TOTAL_KM2 = 62705
 
 /**
- * First census year whose district boundaries match today's. Earlier counts in
- * the census file are for the parent district before a split (Gampaha left
- * Colombo in 1978, Mullaitivu was carved from Jaffna/Mannar/Vavuniya in 1978,
- * Kilinochchi from Jaffna in 1984), so the 1981 census is the first on today's
- * boundaries for every district but Jaffna, whose 1981 count still includes
- * Kilinochchi. Earlier years still feed province sums.
+ * First census year on today's district boundaries. Earlier counts are for the parent district before
+ * a split (Gampaha left Colombo in 1978, Mullaitivu came from Jaffna/Mannar/Vavuniya in 1978,
+ * Kilinochchi from Jaffna in 1984), so 1981 is the first for every district but Jaffna, whose 1981
+ * count still includes Kilinochchi. Earlier years still feed province sums.
  */
 export const DISTRICT_CENSUS_FROM = { default: 1981, Jaffna: 2012 }
 /** Before 1891 Uva, Sabaragamuwa and North Central were not yet separate provinces. */
@@ -86,11 +84,9 @@ const NATIONAL_CENSUS = { category: 'Population Statistics-Population as per Cen
 /** First year with a figure for every district-year (the first census on today's boundaries). */
 export const SERIES_FROM = 1981
 /**
- * Census rounds, and which census each run of CBSL mid-year estimates was made
- * from: DCS/RGD rebase the estimates after every census, so each run is
- * adjusted to the census it starts from and the next one. The CBSL series
- * show the rebasing steps (national 2000 → 2001: 19,102 → 18,797 thousand;
- * 2011 → 2012: 20,892 → 20,425 thousand).
+ * Census rounds, and the census each run of CBSL mid-year estimates is based on. DCS/RGD rebase
+ * after every census, so each run is adjusted to the census it starts from and the next one
+ * (national 2000 -> 2001: 19,102 -> 18,797 thousand; 2011 -> 2012: 20,892 -> 20,425 thousand).
  */
 export const CENSUS_ROUNDS = [1981, 2001, 2012, 2024]
 const roundFor = (year) => CENSUS_ROUNDS.filter((c) => c < year).pop()
@@ -103,15 +99,12 @@ const TABLE_BASIS = [
 ]
 
 /**
- * Households by district, census counts: Department of Census and Statistics,
- * Statistical Abstract 2025, Table 2.16 "Number of housing units, households
- * and average household size by district, Census 1981, 2001, 2012, 2024"
- * (the 2024 edition's Table 2.16 has the same 1981–2012 columns). Transcribed
- * from the PDF; the build checks the district sums against the published
- * Sri Lanka totals. 1981 Jaffna includes Kilinochchi (created 1984), so it is
- * dropped like the 1981 Jaffna population (DISTRICT_CENSUS_FROM). 2001 covers
- * the 18 districts the census enumerated; Vavuniya's 2001 count (32,025) is
- * marked incomplete and is left out, as its 2001 population is.
+ * Households by district, census counts: DCS Statistical Abstract 2025, Table 2.16 "Number of housing
+ * units, households and average household size by district, Census 1981, 2001, 2012, 2024" (the 2024
+ * edition has the same 1981-2012 columns). Transcribed from the PDF; the build checks district sums
+ * against the published Sri Lanka totals. 1981 Jaffna includes Kilinochchi (created 1984), so it is
+ * dropped like the 1981 Jaffna population (DISTRICT_CENSUS_FROM). 2001 covers the 18 enumerated
+ * districts; Vavuniya's 2001 count (32,025) is marked incomplete and left out, as is its 2001 population.
  */
 export const CENSUS_HOUSEHOLDS = {
   1981: {
@@ -206,11 +199,7 @@ function runsByRound(values, source, roundOf) {
 /** CBSL national / province series: a census year's own figure is already on the new basis. */
 const cbslRound = (year) => (CENSUS_ROUNDS.includes(year) ? undefined : roundFor(year))
 
-/**
- * Short SHA-256 of exactly what the population block was built from, so the
- * validator can tell "an input snapshot moved on" (rebuild needed: warn) from
- * "the file was edited or the code changed" (fail).
- */
+/** Short SHA-256 of the population block's inputs, so the validator can tell "a snapshot moved on" (warn) from "the file or code changed" (fail). */
 const digest = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16)
 
 function geodesicAreas(rel) {
@@ -222,7 +211,7 @@ function geodesicAreas(rel) {
 export async function buildDenominators() {
   const { DISTRICTS, PROVINCES, DISTRICT_TO_PROVINCE, resolveProvince } = await loadRegions()
 
-  // --- Land area -----------------------------------------------------------
+  // Land area
   const districtGeo = geodesicAreas('public/data/sri-lanka-districts.geojson')
   const provinceGeo = geodesicAreas('public/data/sri-lanka-provinces.geojson')
   const districtArea = {}
@@ -260,7 +249,7 @@ export async function buildDenominators() {
     }
   }
 
-  // --- Population ----------------------------------------------------------
+  // Population
   const { buildPopulationSeries } = await loadTs('src/lib/populationSeries.ts')
   const census = readJson(CENSUS_FILE).valuesByLocation
   const districtCensus = {}
@@ -362,7 +351,7 @@ export async function buildDenominators() {
     [`${SNAPSHOT_FILE}#population`]: digest({ provinceEstimates, nationalEstimates, publishedCensus }),
   }
 
-  // --- Households ----------------------------------------------------------
+  // Households
   const { district: districtHouseholds, province: provinceHouseholds } = buildHouseholds({
     DISTRICTS, PROVINCES, DISTRICT_TO_PROVINCE, districtPopulation, provincePopulation,
   })

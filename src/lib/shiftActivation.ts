@@ -2,13 +2,7 @@
 
 import { useEffect } from 'react'
 
-/**
- * Whether the pointer press or key press that is activating something right
- * now had Shift held. Views (Leaflet paths, Recharts dots, SVG marks, table
- * rows) report a region click without the native event, so one capture-phase
- * listener records the modifier and the shared "activate region" handler asks
- * it: Shift+click pins a region for comparison, a plain click selects it.
- */
+/** Whether the press now activating something had Shift held. Views (Leaflet paths, Recharts dots, table rows) report clicks without the native event, so one capture-phase listener records the modifier for the shared "activate region" handler: Shift+click pins, plain click selects. */
 let shiftHeld = false
 
 const record = (event: PointerEvent | KeyboardEvent | MouseEvent) => {

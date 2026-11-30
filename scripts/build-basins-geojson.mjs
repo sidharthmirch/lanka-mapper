@@ -6,12 +6,10 @@
  * under the HydroSHEDS v1 License Agreement: free for commercial and
  * non-commercial use, may only be distributed inside a derivative product (not
  * stand-alone), and the Exhibit B attribution must ship with it (text in
- * docs/cartography/river-sources.md). Level-12 sub-basins are dissolved by
- * MAIN_BAS (the sea outlet they all drain to), so every river basin is one unit
- * however many Pfafstetter levels split it: Mahaweli comes out as one
- * 10,161 km² basin (official figure 10,327 km²), not five level-08 pieces.
- * Basins are clipped to the app's own coastline (sri-lanka-provinces.geojson)
- * so their outline meets the choropleth's coast.
+ * docs/cartography/river-sources.md). Level-12 sub-basins are dissolved by MAIN_BAS (the sea outlet
+ * they drain to), so each river basin is one unit: Mahaweli is one 10,161 km² basin (official figure
+ * 10,327 km²), not five level-08 pieces. Basins are clipped to the app's coastline
+ * (sri-lanka-provinces.geojson) so they meet the choropleth's coast.
  *
  * Names: the Irrigation Department publishes the 103 official river basins
  * (Catch_No 1 = Kelani Ganga … 103 = Attanagalu Oya) as a public ArcGIS Online
@@ -44,8 +42,7 @@ import { fileURLToPath } from 'node:url'
 import * as shapefile from 'shapefile'
 import * as turf from '@turf/turf'
 
-// topojson ships with @turf/turf (via @turf/concave); resolve it from there so
-// the script does not depend on npm hoisting it to the top level.
+// topojson ships inside @turf/turf (via @turf/concave); resolve it from there instead of relying on npm hoisting.
 const requireFromTurf = createRequire(createRequire(import.meta.url).resolve('@turf/concave'))
 const { topology } = requireFromTurf('topojson-server')
 const { merge, feature: topoFeature } = requireFromTurf('topojson-client')
@@ -72,7 +69,7 @@ const NAME_FIX = {
   'Telwatta Ganaga': 'Telwatta Ganga',
 }
 
-// ---------------------------------------------------------------- helpers
+// helpers
 
 const areaKm2 = (f) => turf.area(f) / 1e6
 
@@ -200,14 +197,14 @@ function poleOfInaccessibility(rings, precisionDeg = 0.002) {
   return [best.x / kx, best.y]
 }
 
-// ---------------------------------------------------------------- 1. coastline
+// 1. coastline
 
 const provinces = JSON.parse(fs.readFileSync(provincesPath, 'utf8'))
 const provTopo = topology({ p: provinces })
 const country = { type: 'Feature', properties: {}, geometry: merge(provTopo, provTopo.objects.p.geometries) }
 const countryBbox = turf.bbox(country)
 
-// ---------------------------------------------------------------- 2. basins
+// 2. basins
 
 const official = readOfficialBasins(KML)
 let basins
@@ -256,7 +253,7 @@ for (const b of basins) {
   })
 }
 
-// ---------------------------------------------------------------- 3. official names
+// 3. official names
 
 if (GEOMETRY !== 'irrigation') {
   const named = official.filter((f) => f.properties.name)
@@ -292,7 +289,7 @@ if (GEOMETRY !== 'irrigation') {
   console.log(`named ${usedO.size} of ${offInfo.length} official basins; unmatched (HydroBASINS merges them into a neighbour or a coastal unit): ${missed.join(', ')}`)
 }
 
-// ---------------------------------------------------------------- 4. shared-arc simplification
+// 4. shared-arc simplification
 
 const areaOf = new Map(clipped.map((f, i) => [i, areaKm2(f)]))
 const topo = topology({ b: { type: 'FeatureCollection', features: clipped } })

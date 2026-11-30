@@ -1,6 +1,3 @@
-/** Geographic coordinate pair used by map state and bounds. */
-export type LatLngTuple = [lat: number, lng: number]
-
 /** ldflk + nuuuwan are the live upstream catalogs; local = static datasets we curate (data.gov.lk / CBSL / DCS). */
 export type DatasetSource = 'ldflk' | 'nuuuwan' | 'local'
 
@@ -16,11 +13,7 @@ export interface DatasetPresentationChange {
   reason: string
 }
 
-/**
- * What kind of quantity a dataset measures. Drives formatting precision,
- * whether regional totals are meaningful, and how sub-annual series roll up
- * to a year (flows sum, stocks/rates/indices take end-of-period or mean).
- */
+/** What a dataset measures. Drives formatting precision, whether regional totals are meaningful, and the annual roll-up (flows sum; stocks/rates/indices take end-of-period or mean). */
 export type MeasureKind =
   | 'count' // persons, vehicles, rooms, incidents — additive
   | 'currency' // Rs., US$ amounts — additive
@@ -29,12 +22,7 @@ export type MeasureKind =
   | 'rate' // per-capita, per-1,000, ratios — not additive
   | 'index' // index points, base-year indices — not additive
 
-/**
- * Canonical, resolved description of a measure. Produced by the data layer
- * (dataService + local manifest build); consumed by every view's formatter so
- * the map, legend, rankings, inspector, plots and table resolve the same
- * number the same way. All fields describe the values exactly as stored.
- */
+/** Resolved description of a measure, from the data layer (dataService + local manifest build) and consumed by every formatter. All fields describe values exactly as stored. */
 export interface MeasureSpec {
   kind: MeasureKind
   /** Canonical display unit, magnitude stripped: 'persons', '%', 'tonnes', 'MW', 'index'. '' when unitless. */
@@ -51,6 +39,13 @@ export interface MeasureSpec {
   annualRollup?: 'sum' | 'mean' | 'last'
 }
 
+/**
+ * Precision learned from loaded values after the catalog was built (LDFLK
+ * tables state none until one is read), keyed by dataset id. Held in the store;
+ * the manifest entry is never changed. Only widens the entry's `measure`.
+ */
+export type MeasureOverrides = Readonly<Record<string, { readonly sourceDecimals: number }>>
+
 export interface DatasetManifestEntry {
   id: string
   /** Short, readable display label (prettified from the upstream name). */
@@ -66,7 +61,7 @@ export interface DatasetManifestEntry {
   unit: string
   /** Per-metric unit overrides for mixed-unit datasets (e.g. a Rate in % alongside a Participants count). */
   metricUnits?: Record<string, string>
-  /** Resolved measure for the default metric. Views prefer this over `unit` when present. */
+  /** Resolved measure for the default metric and any metric absent from `metricMeasures`. Every catalog builder sets it; it is optional for hand-built entries (tests, scripts), which fall back to `unit`. */
   measure?: MeasureSpec
   /** Per-metric resolved measures for mixed-unit datasets. */
   metricMeasures?: Record<string, MeasureSpec>

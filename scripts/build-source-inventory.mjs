@@ -73,9 +73,7 @@ if (!fs.existsSync(abs(SUMMARY_FILE))) fs.writeFileSync(abs(SUMMARY_FILE), prett
 const inventoryLib = await load('src/lib/sourceInventory.ts')
 const { isInventoryReason, countNotPulledByReason } = inventoryLib
 
-// ---------------------------------------------------------------------------
 // Catalogue (offline), with and without the quality register
-// ---------------------------------------------------------------------------
 
 const register = await load('src/lib/qualityRegister.ts')
 installAdapter({ network: false })
@@ -106,9 +104,7 @@ const listing = (name) => (listings[name]?.ok ? listings[name] : null)
 const quality = readJson(QUALITY_FILE)
 const qualityEntries = quality.entries ?? []
 
-// ---------------------------------------------------------------------------
 // Shared helpers
-// ---------------------------------------------------------------------------
 
 const yearSpan = (years) => (years?.length ? { first: Math.min(...years), last: Math.max(...years), count: new Set(years).size } : undefined)
 
@@ -165,9 +161,7 @@ function curatedNotPulled(sourceId) {
   return (notes.notPulled?.[sourceId] ?? []).map((e) => ({ ...e }))
 }
 
-// ---------------------------------------------------------------------------
 // LDFLK
-// ---------------------------------------------------------------------------
 
 function buildLdflk() {
   const tree = readJson(LDFLK_TREE_FILE)
@@ -275,9 +269,7 @@ function buildLdflk() {
   }
 }
 
-// ---------------------------------------------------------------------------
 // nuuuwan
-// ---------------------------------------------------------------------------
 
 function sanitizeCategory(raw) {
   const t = String(raw ?? '').replace(/\s+/g, ' ').trim()
@@ -399,9 +391,7 @@ function buildNuuuwan() {
   }
 }
 
-// ---------------------------------------------------------------------------
 // Curated local datasets (data.gov.lk, CBSL ESS 2.13, DCS census)
-// ---------------------------------------------------------------------------
 
 const localManifest = readJson(LOCAL_MANIFEST)
 
@@ -546,9 +536,7 @@ function buildCensus() {
   }
 }
 
-// ---------------------------------------------------------------------------
 // Derived and non-catalogue sources
-// ---------------------------------------------------------------------------
 
 function buildDenominators() {
   const d = readJson(DENOMINATORS_FILE)
@@ -645,9 +633,7 @@ function buildMapLayers() {
   }
 }
 
-// ---------------------------------------------------------------------------
 // Assemble
-// ---------------------------------------------------------------------------
 
 const BUILDERS = {
   ldflk: buildLdflk,
@@ -732,9 +718,7 @@ const generatedFrom = Object.fromEntries([
 ])
 const summary = { version: 1, generatedFrom, localDatasetSources: notes.localDatasetSources, sources: summarySources }
 
-// ---------------------------------------------------------------------------
 // Invariants
-// ---------------------------------------------------------------------------
 
 function invariants(summaryDoc, detailDocs, label) {
   const problems = []
@@ -762,9 +746,7 @@ function invariants(summaryDoc, detailDocs, label) {
 
 errors.push(...invariants(summary, details, 'build'))
 
-// ---------------------------------------------------------------------------
 // Write or check
-// ---------------------------------------------------------------------------
 
 const outputs = { [SUMMARY_FILE]: pretty(summary), ...Object.fromEntries(Object.entries(details).map(([id, d]) => [`${DETAIL_DIR}/${id}.json`, `${JSON.stringify(d)}\n`])) }
 

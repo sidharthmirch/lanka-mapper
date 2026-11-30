@@ -1,7 +1,6 @@
 /**
- * JSON fetch with timeouts, bounded retries and diagnostics. Errors carry a
- * short, *stable* message (safe to commit into pipeline-status.json without
- * churning it every run) plus a `diag` object that is only logged.
+ * JSON fetch with timeouts, bounded retries and diagnostics. Errors carry a short stable message
+ * (safe to commit into pipeline-status.json without churn) plus a `diag` object that is only logged.
  */
 
 export const USER_AGENT = 'lanka-mapper/1.0 (open-data map)'
@@ -46,11 +45,7 @@ export const formatDiag = (diag) =>
 
 const isRetryableStatus = (status) => status === 429 || status >= 500
 
-/**
- * GET a URL and parse JSON. Retries network errors, timeouts, 429 and 5xx
- * (2 s, then 4 s backoff). Never retries 4xx or a non-JSON body, which are
- * systemic (blocked, moved, or schema change) and should surface at once.
- */
+/** GET a URL and parse JSON. Retries network errors, timeouts, 429 and 5xx (2 s, then 4 s). A 4xx or non-JSON body is systemic (blocked, moved, schema change) and is not retried. */
 export async function fetchJson(url, { label = url, headers = {}, timeoutMs = 30_000, retries = 2, log = console.log } = {}) {
   let lastError
   for (let attempt = 0; attempt <= retries; attempt += 1) {
@@ -106,11 +101,7 @@ export function fetchGitHubJson(apiPath, options = {}) {
   })
 }
 
-/**
- * GET a binary file (e.g. an .xlsx). Same retry rules as fetchJson. A 404 is
- * returned as `{ notFound: true }` rather than thrown, so callers can probe
- * for a file that is published once a year.
- */
+/** GET a binary file (e.g. an .xlsx), same retries as fetchJson. A 404 returns `{ notFound: true }` instead of throwing, so callers can probe for a once-a-year file. */
 export async function fetchBinary(url, { label = url, timeoutMs = 60_000, retries = 2, log = console.log, userAgent = USER_AGENT } = {}) {
   let lastError
   for (let attempt = 0; attempt <= retries; attempt += 1) {

@@ -1,35 +1,32 @@
 /**
- * Suspect-value detector for upstream series (pure; no I/O).
+ * Suspect-value detector for upstream series (pure; no I/O). Works on district,
+ * province or national series (where "regions" are a dataset's sub-series).
+ * It only proposes candidates: `npm run audit:data` runs it over the catalog,
+ * a person reviews each into src/data/data-quality.json, and the data layer
+ * applies that (src/lib/qualityRegister.ts).
  *
- * Works on any region series: district, province or national (where the
- * "regions" are the sub-series of one dataset). It proposes candidates only;
- * `npm run audit:data` (scripts/audit-data-quality.mjs) runs it over the
- * catalog and a person reviews each candidate into src/data/data-quality.json,
- * which the data layer applies (src/lib/qualityRegister.ts).
- *
- * Thresholds are conservative on purpose: a false "suspect" label on real
- * data is worse than a miss.
+ * Thresholds are conservative: a false "suspect" label on real data is worse
+ * than a miss.
  *
  *   - spike: one observation at least SPIKE_RATIO times above (or below) BOTH
- *     its neighbours (median of the two observations on each side), and the
- *     jump is large against the usual year-to-year change (the dataset's and
- *     the series' own, whichever is larger). A level
- *     shift sits close to one side, so it is never a spike.
- *   - placeholder-zero: a series that has real values and then reports zero
- *     to the end (two or more years, after a step down rather than a decline),
- *     or one/two zeros inside a series that never otherwise reports zero
- *     (road kilometres 2, 0, 2). Real zeros (none recorded in a small
- *     district) recur or sit among small values and are not proposed.
+ *     neighbours (median of the two on each side) and large against the usual
+ *     year-to-year change (dataset's or series' own, whichever is larger). A
+ *     level shift sits close to one side, so is never a spike.
+ *   - placeholder-zero: real values, then zero to the end (two or more years,
+ *     after a step down rather than a decline), or one/two zeros inside a series
+ *     that never otherwise reports zero (road km 2, 0, 2). Real zeros recur or
+ *     sit among small values and are not proposed.
  *   - dead-series: every value of the dataset is zero (or there are none).
- *   - constant-series: every region reports one unchanging non-zero value
- *     across four or more years.
+ *   - constant-series: every region reports one unchanging non-zero value over
+ *     four or more years.
  *   - duplicate-series: two datasets with the same values cell for cell
  *     (entirely, across most shared region-years, or in whole years).
- *   - copied-row: within one dataset, a region repeats another region's
- *     figures exactly (a row of every metric, or a run of three or more years).
+ *   - copied-row: within one dataset, a region repeats another region's figures
+ *     exactly (a row of every metric, or a run of three or more years).
  */
 import type { MeasureSpec } from '@/types'
 import { formatValue, inferSourceDecimals } from './formatDataValue'
+import { yearSpan } from './timelineLabels'
 
 /** region (or sub-series) → year → value, as stored. */
 export type RegionSeries = Record<string, Record<number, number>>
@@ -76,9 +73,6 @@ const DUPLICATE_SHARE = 0.6
 /** …and at least this many matching non-zero cells. */
 const DUPLICATE_MIN_CELLS = 20
 
-// ---------------------------------------------------------------------------
-// helpers
-// ---------------------------------------------------------------------------
 
 function median(values: readonly number[]): number {
   if (values.length === 0) return Number.NaN
@@ -111,10 +105,6 @@ function num(value: number, measure: MeasureSpec, about = false, withUnit = fals
   return formatValue(v, { ...measure, sourceDecimals: Math.min(own, measure.sourceDecimals ?? own) }, 'table', { withUnit })
 }
 
-function yearSpan(a: number, b: number): string {
-  return a === b ? String(a) : `${a}–${b}`
-}
-
 /** Median |log| change between consecutive positive observations, pooled over every series. */
 function typicalLogChange(series: RegionSeries): number {
   const changes: number[] = []
@@ -129,14 +119,11 @@ function typicalLogChange(series: RegionSeries): number {
   return changes.length ? median(changes) : 0
 }
 
-// ---------------------------------------------------------------------------
-// spikes
-// ---------------------------------------------------------------------------
 
 export interface SpikeHit {
   year: number
   value: number
-  /** The neighbours' level the value is compared with. */
+  /** Neighbours' level the value is compared with. */
   expected: number
   ratio: number
   direction: 'up' | 'down'
@@ -145,11 +132,11 @@ export interface SpikeHit {
 }
 
 /**
- * Isolated spikes and dips in one series. `typical` is the dataset's median
- * log change (typicalLogChange); series with negative values (changes,
- * balances) are skipped. The value is compared with the median of the two
- * nearest observations on each side; zeros next to it are floored at half the
- * series' median non-zero magnitude so a jump off zero still has a scale.
+ * Isolated spikes and dips in one series. `typical` is the dataset's median log
+ * change (typicalLogChange); series with negative values are skipped. Compared
+ * with the median of the two nearest observations on each side; neighbouring
+ * zeros are floored at half the series' median non-zero magnitude so a jump off
+ * zero still has a scale.
  */
 export function findSpikes(values: Record<number, number>, typical = 0, ratio = SPIKE_RATIO): SpikeHit[] {
   const pts = sortedPoints(values)
@@ -186,9 +173,6 @@ export function findSpikes(values: Record<number, number>, typical = 0, ratio = 
   return hits
 }
 
-// ---------------------------------------------------------------------------
-// zeros
-// ---------------------------------------------------------------------------
 
 export interface ZeroRun {
   from: number
@@ -200,15 +184,14 @@ export interface ZeroRun {
 }
 
 /**
- * Zeros that look like "not reported" rather than a real zero, in one series
- * whose values never otherwise drop to zero once they start:
- *   - trailing: the last two or more observations are zero, after at least
- *     two non-zero ones, and the series stepped down to zero (its last value
- *     is at least a quarter of its median) instead of declining;
- *   - embedded: one or two zeros between non-zero observations that are at
- *     least half the median, in a stock (`stock`: a year-end level such as
- *     road km) that only grows, or with neighbours of 20 or more (a count
- *     that size is never zero by chance).
+ * Zeros that look "not reported" rather than real, in a series that never
+ * otherwise drops to zero once started:
+ *   - trailing: the last two or more observations are zero after at least two
+ *     non-zero ones, and the series stepped down to zero (last non-zero value at
+ *     least a quarter of its median) rather than declining;
+ *   - embedded: one or two zeros between non-zero observations at least half the
+ *     median, in a growing stock (`stock`, a year-end level such as road km), or
+ *     with neighbours of 20 or more (a count that size is never zero by chance).
  * Leading zero runs are handled at parse time (measure.ts dropLeadingZeroRun).
  */
 export function findZeroRuns(values: Record<number, number>, stock = false): ZeroRun[] {
@@ -244,9 +227,6 @@ export function findZeroRuns(values: Record<number, number>, stock = false): Zer
   return [{ from: body[runStart][0], to: body[runEnd][0], position: 'embedded', before, after }]
 }
 
-// ---------------------------------------------------------------------------
-// one dataset
-// ---------------------------------------------------------------------------
 
 export interface DetectInput {
   datasetId: string
@@ -256,10 +236,9 @@ export interface DetectInput {
 }
 
 /**
- * Every candidate in one dataset × metric. Trailing zero runs that start in
- * the same year in at least half the regions with data are reported once for
- * the whole dataset (a series that stopped being published, or was
- * reclassified, rather than a regional typo).
+ * Every candidate in one dataset × metric. Trailing zero runs starting in the
+ * same year in at least half the regions are reported once for the dataset
+ * (a series that stopped or was reclassified, not a regional typo).
  */
 export function detectSeriesIssues(input: DetectInput): QualityCandidate[] {
   const { datasetId, metric, series } = input
@@ -339,9 +318,6 @@ export function detectSeriesIssues(input: DetectInput): QualityCandidate[] {
   return out
 }
 
-// ---------------------------------------------------------------------------
-// within-dataset copied rows
-// ---------------------------------------------------------------------------
 
 /** Significant digits of a value (12 → 2, 0.40 → 1, 1077 → 4). */
 function sigDigits(v: number): number {
@@ -356,18 +332,16 @@ const RUN_MIN_LENGTH = 4
 const RUN_MIN_DIGITS = 12
 
 /**
- * Figures one region repeats from another, exactly:
- *   - a region-year matching another region's same year on every metric
- *     (two or more metrics; a copied table row);
- *   - a run of RUN_MIN_LENGTH or more consecutive observations matching
- *     another region's same years (one metric; a copied stretch of a column).
- * A row must carry COPY_MIN_DIGITS significant digits and two different
- * non-zero values; a run must change every year, with three or more
- * significant digits in each value and RUN_MIN_DIGITS in all, so small or
- * carried-forward numbers (14 banks, 14, 15) never count. Runs only make sense
- * between regions: callers skip them for national datasets, whose sub-series
- * are often the same series under two names. The region reported is the
- * later one alphabetically; the reviewer decides which side is the copy.
+ * Figures one region repeats from another exactly:
+ *   - a region-year matching another's same year on two or more metrics (a copied row);
+ *   - RUN_MIN_LENGTH or more consecutive observations matching another region's
+ *     same years (one metric; a copied stretch of a column).
+ * A row needs COPY_MIN_DIGITS significant digits and two different non-zero
+ * values; a run must change every year, with three or more significant digits
+ * per value and RUN_MIN_DIGITS in all, so small or carried-forward numbers
+ * (14 banks, 14, 15) never count. Callers skip runs for national datasets,
+ * whose sub-series are often one series under two names. The region reported is
+ * the later one alphabetically; the reviewer decides which side is the copy.
  */
 export function findCopiedRows(datasetId: string, byMetric: Record<string, RegionSeries>): QualityCandidate[] {
   const metrics = Object.keys(byMetric)
@@ -427,9 +401,6 @@ export function findCopiedRows(datasetId: string, byMetric: Record<string, Regio
   return out
 }
 
-// ---------------------------------------------------------------------------
-// duplicates across datasets
-// ---------------------------------------------------------------------------
 
 export interface DuplicateInput {
   datasetId: string
@@ -441,13 +412,12 @@ export interface DuplicateInput {
 
 /**
  * Pairs of datasets at the same level whose values match cell for cell,
- * reported on the dataset listed second (the earlier one is the canonical
- * copy):
- *   - every region-year and value identical: a purge candidate;
- *   - at least DUPLICATE_SHARE of the non-zero region-years they share match
- *     (and DUPLICATE_MIN_CELLS or more): a note;
- *   - otherwise, whole years in which every shared region (five or more)
- *     matches while other years differ: a note naming those years.
+ * reported on the second one (the earlier is the canonical copy):
+ *   - every region-year identical: a purge candidate;
+ *   - at least DUPLICATE_SHARE of shared non-zero region-years match (and
+ *     DUPLICATE_MIN_CELLS or more): a note;
+ *   - otherwise, whole years where every shared region (five or more) matches
+ *     while other years differ: a note naming those years.
  */
 export function findDuplicateSeries(datasets: readonly DuplicateInput[]): QualityCandidate[] {
   const cellsOf = (s: RegionSeries) => {

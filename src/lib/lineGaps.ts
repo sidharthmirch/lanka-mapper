@@ -11,7 +11,7 @@ export interface LineSegments {
   isolated: number[]
 }
 
-/** Split one series into drawable runs over the shared, sorted year axis. */
+/** Split a series into drawable runs over the shared, sorted year axis. */
 export function lineSegments(axisYears: readonly number[], values: Readonly<Record<number, number | null | undefined>>): LineSegments {
   const segments: number[][] = []
   let run: number[] = []

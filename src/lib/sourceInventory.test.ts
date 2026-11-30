@@ -4,12 +4,10 @@ import {
   fetchSourceDetail,
   filterEntries,
   parseSourceView,
-  findPulledEntry,
   getSourceDetail,
-  groupNotPulledByReason,
+  groupByReason,
   isInventoryReason,
   sourceIdForDataset,
-  withheldForDataset,
   type NotPulledEntry,
   type SourceDetail,
   type SourceInventorySummary,
@@ -64,7 +62,7 @@ describe('not pulled, grouped by reason', () => {
   // One rule: groups follow the vocabulary order (decided reasons first, not-yet-reviewed last),
   // entries within a group sort by title, and the counts agree with the groups.
   it('orders groups and entries', () => {
-    const groups = groupNotPulledByReason(DETAIL)
+    const groups = groupByReason(DETAIL.notPulled)
     expect(groups.map((g) => [g.reason, g.entries.map((e) => e.id)])).toEqual([
       ['unparseable-format', ['pdf']],
       ['duplicate-of', ['dup']],
@@ -72,17 +70,6 @@ describe('not pulled, grouped by reason', () => {
     ])
     expect(countNotPulledByReason(DETAIL.notPulled)).toEqual({ 'unparseable-format': 1, 'duplicate-of': 1, 'not-yet-reviewed': 2 })
     expect(groups.every((g) => g.label && g.definition)).toBe(true)
-  })
-})
-
-describe('lookups in a source detail', () => {
-  it.each<[string, string, string | undefined, string[]]>([
-    ['a pulled dataset with a withheld value', 'poverty-by-district', 'poverty-by-district', ['q1']],
-    ['a dataset this source did not pull', 'other', undefined, ['q2']],
-    ['an unknown dataset', 'nope', undefined, []],
-  ])('%s', (_label, datasetId, pulledId, withheldIds) => {
-    expect(findPulledEntry(DETAIL, datasetId)?.id).toBe(pulledId)
-    expect(withheldForDataset(DETAIL, datasetId).map((w) => w.id)).toEqual(withheldIds)
   })
 })
 

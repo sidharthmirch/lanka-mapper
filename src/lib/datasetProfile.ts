@@ -1,8 +1,7 @@
 /**
- * What a dataset measures, decided before any denominator is chosen.
- *
- * Every dataset × metric is classified on four facets, each from its own
- * small rule list (first match wins, read top to bottom):
+ * What a dataset measures, decided before any denominator is chosen. Every
+ * dataset × metric is classified on four facets, each from its own rule list
+ * (first match wins, top to bottom):
  *
  *   statistic  total (sums across regions) / average (per unit already, e.g.
  *              Rs per household per month) / rate (%, index, ratio) /
@@ -17,9 +16,9 @@
  *              value is already comparable or no universe is known
  *
  * normalize.ts turns (entity, universe) into the "Show as" options, so a
- * provincial council budget and an average household budget can never get
- * the same treatment just because both say "expenditure". Pure and cheap:
- * it runs for every catalog entry, including ones a sync adds later.
+ * provincial council budget and an average household budget never get the same
+ * treatment just because both say "expenditure". Pure and cheap: runs for every
+ * catalog entry, including ones a sync adds later.
  */
 import type { DatasetManifestEntry, MeasureSpec } from '@/types'
 

@@ -37,12 +37,9 @@ interface SriLankaMapProps {
   renderLevel: MapAdminLevel
   selectedDistrict: string | null
   selectedProvince: string | null
-  onDistrictSelect: (district: string) => void
-  onProvinceSelect: (province: string) => void
-  showTooltips: boolean
+  onRegionSelect: (region: string) => void
   showChoropleth: boolean
   showCentroids: boolean
-  /** Optional data overlays. */
   showRivers: boolean
   showPlants: boolean
   showGrid: boolean
@@ -81,12 +78,7 @@ interface SriLankaMapProps {
   comparisonRegions: string[]
   /** Shell layout (sidebar) — toggling must trigger Leaflet size invalidation. */
   sidebarOpen: boolean
-  /**
-   * Map playback is driving `data` via per-frame interpolation. When true,
-   * hover tooltips round the numeric value before formatting so the readout
-   * counts in whole-integer steps instead of flickering fractional digits —
-   * matches the roundWhileActive policy in legend + rankings.
-   */
+  /** Playback interpolates `data` per frame; tooltips round values so digits don't flicker (roundWhileActive, as in legend and rankings). */
   mapPlaybackActive?: boolean
   /** User-selected canvas placement; fit is applied only for layout events or Reset. */
   viewportPlacement: MapViewportPlacement
@@ -162,12 +154,7 @@ type PendingTooltipMove =
 
 const SRI_LANKA_CENTER: [number, number] = [7.8731, 80.7718]
 const DEFAULT_ZOOM = 8
-/**
- * A generous water margin keeps the map island-focused without a hard edge.
- * It must be wider than any fitted view: when the view is wider than these
- * bounds Leaflet locks the centre, which cancelled the framing offset and
- * slid the island back under the rankings panel.
- */
+/** Must stay wider than any fitted view: Leaflet locks the centre when the view exceeds maxBounds, which cancels the framing offset. */
 const SRI_LANKA_BOUNDS: L.LatLngBoundsExpression = [[0.5, 71.5], [15.5, 90]]
 const SRI_LANKA_FIT_BOUNDS: L.LatLngTuple[] = [[5.88, 79.52], [9.98, 82.02]]
 const PUBLIC_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
@@ -182,10 +169,8 @@ function classColorFor(value: number, classification: Classification | null, col
 const hatchCache = new Map<string, CanvasPattern | string>()
 
 /**
- * No-data fill (R7.1): a neutral diagonal hatch, never a palette colour. The
- * map paints on Leaflet's canvas renderer, which passes `fillColor` straight
- * to `ctx.fillStyle`, so a CanvasPattern works where an SVG <pattern> would
- * not. Falls back to the flat neutral if a 2D context is unavailable.
+ * No-data fill (R7.1): neutral diagonal hatch. The canvas renderer passes `fillColor` to
+ * `ctx.fillStyle`, so a CanvasPattern works where an SVG <pattern> would not. Flat neutral if no 2D context.
  */
 function noDataFill(dark: boolean): string {
   const s = dark ? NO_DATA_STYLE.dark : NO_DATA_STYLE.light
@@ -226,11 +211,7 @@ function isPolygonGeometry(geometry: Geometry): geometry is Polygon | MultiPolyg
   return geometry.type === 'Polygon' || geometry.type === 'MultiPolygon'
 }
 
-/**
- * Area-weighted centroid via turf.centerOfMass — handles MultiPolygon
- * correctly and is not biased by dense coastline vertices the way a
- * naive vertex-average is. Returns [lat, lng] (Leaflet order).
- */
+/** Area-weighted centroid (turf.centerOfMass), as [lat, lng]. A vertex average would skew toward dense coastline. */
 function getCentroid(feature: Feature<Polygon | MultiPolygon, RegionProperties>): [number, number] {
   const point = centerOfMass(feature)
   const [lng, lat] = point.geometry.coordinates
@@ -275,22 +256,14 @@ const TOOLTIP_MAX_H = 216
 const TOOLTIP_CURSOR_OFFSET = { x: 14, y: 12 }
 
 
-/**
- * Handles the edge-province hover reset problem: when the mouse leaves the map container
- * entirely (e.g. over a coastal/edge district), the feature-level mouseout may never fire.
- * This component listens on the DOM container's `mouseleave` event and resets all styles.
- */
+/** Props for the container-level `mouseleave` reset: a feature mouseout can miss coastal regions. */
 interface MapEdgeResetProps {
   geoJsonRef: MutableRefObject<L.GeoJSON | null>
   lastHoveredRef: MutableRefObject<L.Layer | null>
   onClearTooltip: () => void
 }
 
-/**
- * Leaflet measures its container once; when the app shell resizes (e.g. sidebar
- * expand/collapse), tiles can leave a blank strip until `invalidateSize()` runs.
- * ResizeObserver catches layout changes; timed invalidates cover Framer Motion springs.
- */
+/** Leaflet measures its container once, so a shell resize leaves a blank strip until `invalidateSize()`. ResizeObserver plus timed invalidates cover the sidebar animation. */
 function MapLayoutInvalidate({ layoutEpoch }: { layoutEpoch: string }) {
   const map = useMap()
   const zoomingRef = useRef(false)
@@ -339,11 +312,7 @@ function MapLayoutInvalidate({ layoutEpoch }: { layoutEpoch: string }) {
   return null
 }
 
-/**
- * Overlays the island is fitted around. Panels the reader opens on demand (map
- * layers, the generation mix, the plant legend) are left out: opening one must
- * not move the camera under the reader (it floats and can be dragged aside).
- */
+/** Overlays the island is fitted around. On-demand panels (map layers, generation mix, plant legend) are left out so opening one never moves the camera. */
 const FRAMING_OVERLAYS = ['rankings', 'legend', 'selection', 'timeline'] as const
 const FRAMING_SELECTOR = FRAMING_OVERLAYS.map((role) => `[data-map-overlay-role="${role}"]`).join(', ')
 
@@ -360,11 +329,7 @@ function measureOverlays(container: HTMLElement): OverlayRect[] | undefined {
     .map((r) => ({ left: r.left - box.left, top: r.top - box.top, right: r.right - box.left, bottom: r.bottom - box.top }))
 }
 
-/**
- * The one framing route for mount, reset and structural layout changes. It is
- * deliberately independent from data/year/playback changes so analyst pan and
- * zoom remain authoritative during normal analysis.
- */
+/** The one framing route: mount, reset and layout changes only, never data, year or playback, so the reader's pan and zoom stay put. */
 function SriLankaViewport({
   placement,
   rankingsVisible,
@@ -382,8 +347,7 @@ function SriLankaViewport({
 
   const fit = useCallback(() => {
     const size = map.getSize()
-    // Layout mode follows the window (the overlays' breakpoints), not the
-    // map's own width, which is narrow at tablet sizes with the inspector open.
+    // Mode follows the window (the overlays' breakpoints); the map is narrow at tablet sizes with the inspector open.
     const windowWidth = typeof window === 'undefined' ? size.x : window.innerWidth
     const fitBounds = L.latLngBounds(SRI_LANKA_FIT_BOUNDS)
     const sw = map.project(fitBounds.getSouthWest(), 8)
@@ -420,7 +384,6 @@ function SriLankaViewport({
       cancelAnimationFrame(frame)
       clearTimeout(settle)
     }
-  // Structural changes and explicit reset only; never bind to data/playback.
   }, [fit, resetEpoch])
 
   useEffect(() => {
@@ -430,8 +393,7 @@ function SriLankaViewport({
       frame = requestAnimationFrame(fit)
     })
     observer.observe(map.getContainer())
-    // Refit when an overlay changes size (rankings collapse, legend rows, timeline wraps) and when
-    // one mounts later (the legend arrives with the data), so the frame always matches what is drawn.
+    // Refit when an overlay resizes or mounts later (the legend arrives with the data).
     const canvas = map.getContainer().closest('#main-content')
     let observed = new Set<Element>()
     /** True when an overlay mounted or unmounted since the last look. */
@@ -514,9 +476,7 @@ export default function SriLankaMap({
   renderLevel,
   selectedDistrict,
   selectedProvince,
-  onDistrictSelect,
-  onProvinceSelect,
-  showTooltips,
+  onRegionSelect,
   showChoropleth,
   showCentroids,
   showRivers,
@@ -555,11 +515,7 @@ export default function SriLankaMap({
   const showTotalCircles = showCentroids && display === 'normalized-choropleth' && rawMeasure.additive
   const showCircles = isSymbols || showTotalCircles
 
-  /**
-   * Tooltip lines (R9.1, at most four): the displayed value with unit and
-   * year; for a rate, the raw total and the denominator; then the rank. Rank
-   * is hidden during playback, as before.
-   */
+  /** Tooltip lines (R9.1, at most four): value with unit and year; for a rate the raw total and denominator; then rank, hidden during playback. */
   const changeBase = useAppStore((s) => s.changeBase)
   const changeToneMax = useMemo(
     () => changeScaleMax((model?.rows ?? []).map((r) => changeToneOf(r.value, r.previous?.value, measure.kind)).filter((v): v is number => v !== null && Number.isFinite(v))),
@@ -601,16 +557,13 @@ export default function SriLankaMap({
       : null
     return { value, detail, context, change, empty: null, suspect: quality?.action === 'flag' ? quality.text : null }
   }
-  // One persistent slot per boundary level. Loading into separate states (rather
-  // than overwriting a single one on every level switch) is what keeps the layer
-  // from briefly painting one level's geometry under another level's value lookup
-  // — react-leaflet does not re-read the `data` prop after mount, so the active
+  // One slot per boundary level. react-leaflet does not re-read `data` after mount, so the active
   // slot must already hold the right geometry when the keyed layer remounts.
   const [provinceGeojson, setProvinceGeojson] = useState<FeatureCollection<Geometry, RegionProperties> | null>(null)
   const [districtGeojson, setDistrictGeojson] = useState<FeatureCollection<Geometry, RegionProperties> | null>(null)
   const [cityGeojson, setCityGeojson] = useState<FeatureCollection<Geometry, RegionProperties> | null>(null)
   const [cityGeojsonLoading, setCityGeojsonLoading] = useState(false)
-  // A boundary file that failed to load, and a counter the Retry button bumps to refetch it.
+  // Failed boundary file; the Retry button bumps the counter to refetch.
   const [boundaryError, setBoundaryError] = useState<MapAdminLevel | null>(null)
   const [boundaryRetry, setBoundaryRetry] = useState(0)
   const [hoverTooltip, setHoverTooltip] = useState<HoverTooltipState | null>(null)
@@ -653,32 +606,17 @@ export default function SriLankaMap({
     if (tooltipMoveFrameRef.current !== null) cancelAnimationFrame(tooltipMoveFrameRef.current)
   }, [])
 
-  /**
-   * The choropleth GeoJSON layer is intentionally NOT remounted on every
-   * playback frame (key only changes on shape-affecting state — see
-   * `geoJsonKey` below). That means `onEachFeature` captures its closure
-   * exactly once per mount, so hover handlers must read fresh data and
-   * colour scale through refs rather than captured variables.
-   */
+  /** The GeoJSON layer does not remount per playback frame (see `geoJsonKey`), so `onEachFeature` closes over stale values: hover handlers read data and scale through refs. */
   const districtDataMapRef = useRef(new Map<string, number>())
   const provinceDataMapRef = useRef(new Map<string, number>())
   const hoverInkRef = useRef(hoverInk)
   hoverInkRef.current = hoverInk
-  const showTooltipsRef = useRef(showTooltips)
   const describeHoverRef = useRef(describeHover)
   const rowForPropsRef = useRef<(props: RegionProperties | undefined) => DisplayedRow | undefined>(() => undefined)
 
   const isProvinceData = datasetLevel === 'province'
 
-  useEffect(() => {
-    if (!showTooltips) {
-      centroidHoverRef.current = null
-      setHoverTooltip(null)
-    }
-  }, [showTooltips])
-
-  // Each boundary geojson loads the first time it's needed and is then kept.
-  // Province outlines: when painting provinces, or for province-level circles.
+  // Each boundary file loads on first need and is kept. Provinces: painting provinces or province-level circles.
   const needProvinceShapes = renderLevel === 'province' || (showCircles && isProvinceData)
   useEffect(() => {
     if (!needProvinceShapes || provinceGeojson) return
@@ -693,7 +631,7 @@ export default function SriLankaMap({
     return () => { cancelled = true }
   }, [needProvinceShapes, provinceGeojson, boundaryRetry])
 
-  // District outlines: when painting districts, for district-level circles, or to outline a selection at city level.
+  // Districts: painting districts, district-level circles, or outlining a selection at city level.
   const needDistrictShapes = renderLevel === 'district' || (showCircles && !isProvinceData) || (renderLevel === 'city' && Boolean(selectedDistrict))
   useEffect(() => {
     if (!needDistrictShapes || districtGeojson) return
@@ -708,7 +646,7 @@ export default function SriLankaMap({
     return () => { cancelled = true }
   }, [needDistrictShapes, districtGeojson, boundaryRetry])
 
-  // City outlines are the largest boundary layer: loaded only for city view.
+  // Cities are the largest file: city view only.
   useEffect(() => {
     if (renderLevel !== 'city' || cityGeojson) return
     let cancelled = false
@@ -730,9 +668,7 @@ export default function SriLankaMap({
       ? districtGeojson
       : cityGeojson
 
-  // The selected region's outline is its own layer: a dark companion stroke under the plate-yellow
-  // line, so it reads on every class colour without touching the fill (R9.5). At city level the
-  // district boundary is outlined, not every city inside it.
+  // The selection outline is its own layer (dark stroke under plate yellow) so it reads on every class colour without touching the fill (R9.5). At city level it outlines the district.
   const selectedOutline = useMemo(() => {
     const name = (renderLevel === 'province' ? selectedProvince : selectedDistrict)?.toLowerCase()
     const source = renderLevel === 'province' ? provinceGeojson : districtGeojson
@@ -761,7 +697,7 @@ export default function SriLankaMap({
       if (provinceLabel) {
         map.set(provinceLabel.toLowerCase(), row.value)
       }
-      // Canonical province name too (geojson spelling), when the source used another.
+      // Also key by the canonical (geojson) spelling when the source used another.
       const region = rowsByName.get(row.name.toLowerCase())?.region
       if (region) map.set(region.toLowerCase(), row.value)
     }
@@ -779,18 +715,13 @@ export default function SriLankaMap({
     return map
   }, [rowsByName, isProvinceData])
 
-  // Keep refs in sync so GeoJSON event handlers (attached once per layer
-  // mount via onEachFeature) always read current values without needing
-  // the entire GeoJSON layer to remount.
+  // Keep refs current for handlers attached once per layer mount.
   useEffect(() => {
     districtDataMapRef.current = districtDataMap
   }, [districtDataMap])
   useEffect(() => {
     provinceDataMapRef.current = provinceDataMap
   }, [provinceDataMap])
-  useEffect(() => {
-    showTooltipsRef.current = showTooltips
-  }, [showTooltips])
   useEffect(() => {
     describeHoverRef.current = describeHover
     rowForPropsRef.current = rowForProps
@@ -826,11 +757,7 @@ export default function SriLankaMap({
     return out
   }, [symbolSource])
 
-  /**
-   * One circle per region, area-proportional to the raw total, scaled to the
-   * maximum over all years (R8.1, R8.3). Zero and no-data draw nothing.
-   * Largest first so small circles sit on top (R8.4).
-   */
+  /** One circle per region, area-proportional to the raw total, scaled to the max over all years (R8.1, R8.3). Zero and no-data draw nothing; largest first (R8.4). */
   const symbolPoints = useMemo<SymbolPointDatum[]>(() => {
     if (!showCircles) return []
     const points: SymbolPointDatum[] = []
@@ -867,7 +794,7 @@ export default function SriLankaMap({
       if (renderLevel === 'city') return Boolean(selectedDistrict) && selectedDistrict?.toLowerCase() === (props.district ?? '').toLowerCase()
       return selectedDistrict?.toLowerCase() === (props.name ?? '').toLowerCase()
     }
-    // Cities are small and numerous — a hairline keeps them legible without choking the fill.
+    // Hairline for the many small city polygons.
     const baseWeight = renderLevel === 'city' ? 0.6 : 1
     return (feature: RegionFeature | undefined): PathOptions => {
       if (!feature) {
@@ -877,8 +804,7 @@ export default function SriLankaMap({
       const value = valueFor(props)
       const isSelected = isSelectedFor(props)
       const isCompared = !isSelected && compared.has(regionKeyFor(props))
-      // The selected outline is drawn by the selection layer above; comparison is a dashed ink
-      // outline. Outline only: a fill change could read as another class (R9.5).
+      // Selection is drawn by its own layer; comparison is a dashed ink outline. Never a fill change, which could read as another class (R9.5).
       const emphasis: PathOptions = isCompared
         ? { color: compareInk, weight: 2, dashArray: '5 4', opacity: 0.95 }
         : {}
@@ -894,7 +820,7 @@ export default function SriLankaMap({
         }
       }
 
-      // Proportional symbols sit on a neutral base with visible boundaries (R1.2).
+      // Symbols sit on a neutral base with visible boundaries (R1.2).
       if (isSymbols) {
         return {
           fillColor: neutral.fill,
@@ -958,15 +884,12 @@ export default function SriLankaMap({
   const onEachRegionFeature = (feature: RegionFeature, layer: Layer) => {
     const props = feature.properties ?? {}
     const labels = labelsForProps(props)
-    /** Stable identity for this feature, so mouseout only clears its own tooltip. */
+    /** Lets mouseout clear only its own tooltip. */
     const featureKey = `${labels.province ?? ''}|${labels.district ?? ''}|${labels.city ?? ''}`
 
     const selectRegion = () => {
-      if (renderLevel === 'province') {
-        if (labels.province) onProvinceSelect(labels.province)
-      } else if (labels.district) {
-        onDistrictSelect(labels.district)
-      }
+      const name = renderLevel === 'province' ? labels.province : labels.district
+      if (name) onRegionSelect(name)
     }
 
     layer.on({
@@ -983,11 +906,11 @@ export default function SriLankaMap({
         setMapHover({ feature, region: hoverName })
         if (hoverName) hoverEnter(hoverName, 'map')
 
-        if (showTooltipsRef.current && !centroidHoverRef.current) {
+        if (!centroidHoverRef.current) {
           const value = valueForProps(props)
           const row = rowForPropsRef.current(props)
           const { x, y } = clampPoint(event)
-          // The region the value belongs to: the province for provincial data.
+          // The province for provincial data.
           const owner = renderLevel === 'province' || isProvinceData
             ? (row?.region ?? labels.province)
             : labels.district
@@ -1007,7 +930,6 @@ export default function SriLankaMap({
         }
       },
       mousemove: (event: LeafletMouseEvent) => {
-        if (!showTooltipsRef.current) return
         const { x, y } = clampPoint(event)
         queueTooltipMove({ kind: 'region', featureKey, x, y })
       },
@@ -1028,13 +950,8 @@ export default function SriLankaMap({
     })
   }
 
-  /**
-   * Only remount the GeoJSON layer when the layer *shape* changes (paint level,
-   * choropleth/tooltips on/off, base theme). Per-frame value updates during
-   * playback flow through `setStyle()` in the effect below, avoiding a full
-   * teardown + recreate (with all event handlers) every ~80ms.
-   */
-  const geoJsonKey = `${renderLevel}-${showTooltips}-${showChoropleth}-${isDarkMode ? 'dark' : 'light'}`
+  /** Remount only when the layer shape changes (level, choropleth or tooltips on/off, theme). Per-frame playback values go through `setStyle()` below, not a rebuild every ~80ms. */
+  const geoJsonKey = `${renderLevel}-${showChoropleth}-${isDarkMode ? 'dark' : 'light'}`
 
   useEffect(() => {
     const layer = geoJsonRef.current
@@ -1043,8 +960,7 @@ export default function SriLankaMap({
     applyGeoJsonStyle(layer, styleFn)
   }, [polygonStyle, data, selectedDistrict, selectedProvince, comparisonRegions])
 
-  // The lifted regions: the one under the cursor, or a region hovered in another view
-  // (rankings, table, plot; D64). Provincial data lifts every district of the province.
+  // Lifted: the region under the cursor or hovered in another view (D64). Provincial data lifts every district of the province.
   const hoveredElsewhere = useHoveredElsewhere('map')
   const liftFeatures = useMemo<RegionFeature[]>(() => {
     const features = (activeChoroplethGeojson?.features ?? []) as RegionFeature[]
@@ -1073,7 +989,7 @@ export default function SriLankaMap({
   // Circles draw in SVG, not canvas: only the circles take the pointer, so the regions below keep their hover.
   const symbolRenderer = useMemo(() => L.svg({ pane: MAP_PANES.symbols.name }), [])
   const symbolLayerOptions = { renderer: symbolRenderer } as object
-  // Leaflet reads `renderer` when it creates each path, so it goes in as a layer option.
+  // Leaflet reads `renderer` when it creates each path, so it must be a layer option.
   const liftLayerOptions = { renderer: liftRenderer } as object
   // A light edge in both themes; the selection keeps its yellow-over-dark outline (DESIGN.md: yellow = selected).
   const liftEdge = isDarkMode ? themeTokens(true).ink : '#ffffff'
@@ -1101,7 +1017,7 @@ export default function SriLankaMap({
     return null
   }
 
-  // The lifted fills, for the clip path; fills go to the back so the clipped lines draw over them.
+  // Lifted fills feed the clip path; they go to the back so the clipped lines draw over them.
   const [liftFills, setLiftFills] = useState<ReadonlySet<L.GeoJSON>>(() => new Set())
   const [liftVersion, setLiftVersion] = useState(0)
   useLiftClip(liftRenderer, liftFills, liftVersion)
@@ -1123,7 +1039,7 @@ export default function SriLankaMap({
     (e.target as L.GeoJSON).eachLayer((l) => (l as L.Path).bringToFront())
   }, [])
 
-  // The whole lift pane rises and tilts about the lifted region's centre.
+  // The lift pane transforms about the lifted region's centre.
   useEffect(() => {
     const pane = mapInstance?.getPane(LIFT_PANE)
     if (!mapInstance || !pane) return undefined
@@ -1143,15 +1059,16 @@ export default function SriLankaMap({
     }
   }, [mapInstance, liftFeatures])
 
-  // The regions whose circle rides with the lift: the lifted districts, or their province for provincial data.
+  // Regions whose circle rides with the lift: the lifted districts, or their province for provincial data.
   const liftedOwners = useMemo(() => new Set(liftFeatures.flatMap((f) => {
     const name = f.properties?.name ?? ''
     return isProvinceData && renderLevel !== 'province' ? [name, DISTRICT_TO_PROVINCE[name] ?? ''] : [name]
   }).map((n) => n.toLowerCase())), [liftFeatures, isProvinceData, renderLevel])
 
-  // Labels are redrawn on the lifted region once it has held still for a moment.
+  // Labels redraw on the lifted region after it holds still briefly.
   const liftKey = liftFeatures.map((f) => `${f.properties?.name ?? ''}|${f.properties?.district ?? ''}`).join(',')
   const [liftSettled, setLiftSettled] = useState(false)
+  const lift = useMemo(() => ({ renderer: liftRenderer, features: liftFeatures, settled: liftSettled }), [liftRenderer, liftFeatures, liftSettled])
   useEffect(() => {
     setLiftSettled(false)
     if (!liftKey) return undefined
@@ -1159,7 +1076,7 @@ export default function SriLankaMap({
     return () => window.clearTimeout(timer)
   }, [liftKey])
 
-  // After a short dwell on the map the rest of it softens; quick moves between regions keep it.
+  // After a dwell the rest of the map softens; quick moves between regions keep it.
   const [dwell, setDwell] = useState(false)
   useEffect(() => {
     const timer = window.setTimeout(() => setDwell(Boolean(mapHover)), mapHover ? DWELL_MS : DWELL_RELEASE_MS)
@@ -1181,12 +1098,11 @@ export default function SriLankaMap({
       <MapContainer
         center={SRI_LANKA_CENTER}
         zoom={DEFAULT_ZOOM}
-        // A lower floor lets the full coastline remain visible in short or
-        // portrait panels; maxBounds still prevents navigation beyond Sri Lanka.
+        // Low floor keeps the whole coastline visible in short or portrait panels.
         minZoom={6}
         maxZoom={14}
         maxBounds={SRI_LANKA_BOUNDS}
-        // A soft edge avoids the abrupt snap-back when exploring coastal water.
+        // Soft edge: no hard snap-back over coastal water.
         maxBoundsViscosity={0.2}
         zoomControl={false}
         attributionControl={false}
@@ -1194,12 +1110,9 @@ export default function SriLankaMap({
         zoomAnimation={false}
         fadeAnimation={false}
         markerZoomAnimation={false}
-        /* Canvas renderer: the whole choropleth paints to one canvas instead of
-           ~25 SVG <path>s, so pan/zoom no longer repaints every polygon (the
-           source of the jerky feel). Hover setStyle still works on canvas. */
+        /* Canvas: one canvas for the choropleth instead of ~25 SVG paths, so pan and zoom don't repaint every polygon. */
         preferCanvas
-        /* Half-step zoom + a less twitchy wheel make zooming feel continuous
-           rather than snapping a full level per notch. */
+        /* Half-step zoom and a slower wheel, so a notch is not a full level. */
         zoomSnap={0.25}
         zoomDelta={0.5}
         wheelPxPerZoomLevel={140}
@@ -1262,10 +1175,10 @@ export default function SriLankaMap({
           showGrid={showGrid}
           showBasins={showBasins}
           isDark={isDarkMode}
-          lift={{ renderer: liftRenderer, features: liftFeatures, settled: liftSettled }}
+          lift={lift}
         />
 
-        {/* The lifted region's circle rides up with it; the original stays below, covered. */}
+        {/* The lifted region's circle rides up with it; the original stays below. */}
         {showCircles && symbolPoints.filter((p) => liftedOwners.has(p.regionName.toLowerCase())).map(({ centroid, regionName, radius }) => {
           const style = isSymbols ? (isDarkMode ? SYMBOL_STYLE.dark : SYMBOL_STYLE.light) : (isDarkMode ? SYMBOL_STYLE.overlayDark : SYMBOL_STYLE.overlayLight)
           return (
@@ -1303,14 +1216,10 @@ export default function SriLankaMap({
                 fillOpacity: style.opacity,
               }}
               eventHandlers={{
-                click: () => {
-                  if (isProvinceData) onProvinceSelect(regionName)
-                  else onDistrictSelect(regionName)
-                },
+                click: () => onRegionSelect(regionName),
                 mouseover: (e: LeafletMouseEvent) => {
                   centroidHoverRef.current = regionName
                   hoverEnter(regionName, 'map')
-                  if (!showTooltips) return
                   const { x, y } = clampPoint(e)
                   setHoverTooltip({
                     centroid: true,
@@ -1324,7 +1233,6 @@ export default function SriLankaMap({
                   })
                 },
                 mousemove: (e: LeafletMouseEvent) => {
-                  if (!showTooltips) return
                   const { x, y } = clampPoint(e)
                   queueTooltipMove({ kind: 'centroid', districtName: regionName, x, y })
                 },
@@ -1383,7 +1291,7 @@ export default function SriLankaMap({
         </button>
       )}
 
-      {showTooltips && hoverTooltip && (
+      {hoverTooltip && (
         <div
           data-testid="map-tooltip"
           role="tooltip"

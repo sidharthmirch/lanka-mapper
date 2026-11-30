@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fetchDatasetSeries, normalizeDistrict, normalizeProvince } from '@/services/dataService'
 import { resolveMeasure } from '@/lib/formatDataValue'
+import { useAppStore } from '@/store'
 import { datasetRecency } from '@/lib/datasetRecency'
 import { datasetDomainIds, primaryDomain } from '@/lib/datasetDomains'
 import type { DatasetManifestEntry, MeasureSpec } from '@/types'
@@ -77,7 +78,7 @@ function loadSnapshot({ entry, label, metric: metricName }: IndicatorSpec): Prom
         if (Number.isFinite(v) && !values.has(k)) values.set(k, v)
       }
       if (values.size < 2) return null
-      return { entry, label, measure: resolveMeasure(entry, metric), year, values, domain: Array.from(values.values()) }
+      return { entry, label, measure: resolveMeasure(entry, metric, useAppStore.getState().measureOverrides[entry.id]), year, values, domain: Array.from(values.values()) }
     })
     .catch(() => null)
   snapshots.set(key, promise)

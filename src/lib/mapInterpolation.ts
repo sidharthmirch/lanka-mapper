@@ -20,12 +20,7 @@ function observed(value: number | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
-/**
- * A region's value at linear time t between two data years. A missing
- * observation is "no data", never 0: we only interpolate when both endpoints
- * were observed, and otherwise show the one observed endpoint only at its own
- * year. A real 0 is a value and interpolates like any other.
- */
+/** A region's value at linear time t between two data years. Missing is "no data", never 0: interpolate only when both endpoints were observed, else show the one observed endpoint only at its own year. A real 0 interpolates normally. */
 function interpolateObserved(
   values: Record<number, number> | undefined,
   y0: number,

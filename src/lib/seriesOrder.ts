@@ -1,10 +1,7 @@
 /**
- * Order plot series largest → smallest so the chart legend, the series picker,
- * and the default selection all read in magnitude order (top line = biggest),
- * instead of an arbitrary alphabetical order.
- *
- * "Largest" = the value at the most recent year the data covers, falling back to
- * each series' own latest available value when it has gaps.
+ * Order plot series largest → smallest so legend, picker and default selection
+ * read in magnitude order. "Largest" = the value at the most recent year the data
+ * covers, else the series' own latest value when it has gaps.
  */
 export function orderSeriesByMagnitude(
   seriesData: Record<string, Record<number, number>>,
@@ -33,7 +30,7 @@ export function orderSeriesByMagnitude(
     return -Infinity
   }
 
-  // Stable: ties fall back to name so order is deterministic across renders.
+  // Ties fall back to name so order is deterministic.
   return [...names].sort((a, b) => {
     const diff = magnitudeOf(b) - magnitudeOf(a)
     return diff !== 0 ? diff : a.localeCompare(b)

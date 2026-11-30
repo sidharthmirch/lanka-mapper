@@ -113,6 +113,16 @@ describe('measureFromUnit derives a spec from legacy unit strings', () => {
     expect(resolveMeasure(entry, 'Rate')).toMatchObject({ kind: 'percent' })
     expect(resolveMeasure({ ...entry, measure: undefined }, 'Participants')).toMatchObject({ kind: 'count', scale: 1 })
   })
+
+  it.each<[{ sourceDecimals: number } | undefined, number | undefined, number | undefined]>([
+    [undefined, undefined, undefined],
+    [{ sourceDecimals: 2 }, undefined, 2], // a table read states what the catalog could not
+    [{ sourceDecimals: 4 }, 3, 4],
+    [{ sourceDecimals: 1 }, 3, 3], // never narrows
+  ])('learned precision %o on a measure stating %s decimals gives %s', (learned, stated, expected) => {
+    const entry = { name: 'Rooms', unit: 'rooms', defaultMetric: 'Value', measure: { ...persons, sourceDecimals: stated } }
+    expect(resolveMeasure(entry, 'Value', learned).sourceDecimals).toBe(expected)
+  })
 })
 
 describe('isAdditiveMeasure', () => {

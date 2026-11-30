@@ -1,9 +1,4 @@
-/**
- * The one source of colour for the shell. `globals.css` reads these as CSS
- * custom properties (emitted by `themeTokenCss`, inlined by the root layout),
- * the MUI theme and Leaflet path styles read the hex values directly, and the
- * palette tests check contrast against them.
- */
+/** The one source of shell colour: `globals.css` reads CSS custom properties (`themeTokenCss`, inlined by the root layout); the MUI theme and Leaflet styles read the hex directly; palette tests check contrast against them. */
 export type ThemeName = 'light' | 'dark'
 
 export interface ThemeTokens {

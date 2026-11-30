@@ -1,14 +1,11 @@
 /**
- * Load the app's own TypeScript modules in Node and build the dataset catalog
- * offline, the way the deployed site does: axios is answered from public/
- * (public/data/snapshots/*, public/data/local/*). Shared by
+ * Loads the app's TypeScript modules in Node and builds the dataset catalog offline, as the deployed
+ * site does: axios is answered from public/data/snapshots/* and public/data/local/*. Shared by
  * report-mappability.mjs and review-datasets.mjs.
  *
- * `network: true` lets requests outside public/ (LDFLK per-year tables,
- * nuuuwan series) through to the network for sample values, cached under
- * node_modules/.cache/lanka-mapper-review so repeat runs stay polite. With
- * `network: false` (the default) such requests fail like a 404, as in
- * src/services/dataService.test.ts.
+ * `network: true` lets requests outside public/ (LDFLK per-year tables, nuuuwan series) reach the
+ * network for sample values, cached under node_modules/.cache/lanka-mapper-review. With `network: false`
+ * (default) they fail like a 404, as in src/services/dataService.test.ts.
  *
  * Needs Node >= 22.15 with type stripping.
  */

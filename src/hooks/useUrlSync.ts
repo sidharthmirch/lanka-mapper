@@ -111,12 +111,7 @@ function applyUrlState(url: UrlAnalysisState) {
   if ((url.region || null) !== region) store.selectRegion(url.region || null)
 }
 
-/**
- * Keep the address bar in step with the shared analysis state so any view is
- * deep-linkable. Dataset, metric, region and tab changes push history entries
- * (Back undoes them); year moves replace the current entry so scrubbing does
- * not flood history. Static export: the URL is read and written client-side.
- */
+/** Keep the address bar in step with the shared state so any view is deep-linkable. Dataset, metric, region and tab changes push history (Back undoes them); year moves replace the entry so scrubbing does not flood it. Static export: client-side only. */
 export function useUrlSync(enabled: boolean) {
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return undefined

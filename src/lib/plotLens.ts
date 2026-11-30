@@ -1,13 +1,10 @@
 /**
- * Plot lenses: which chart forms the Plots tab may draw for the series it
- * holds in memory, which one it opens on, and the pure transforms each form
- * needs, so the rendering layer only draws.
+ * Plot lenses: which chart forms the Plots tab may draw, which it opens on, and
+ * the pure transforms each needs, so the rendering layer only draws.
  *
- * Input is exactly what the Plots tab already has: the store's `seriesData`
- * (series name → year → value; regions for district/province datasets,
- * sub-series or categories for national ones), the dataset level, the plot
- * year window and the resolved MeasureSpec. Evidence, thresholds and the
- * lenses that were rejected are in docs/design/plot-lenses.md
+ * Input is what the Plots tab holds: the store's `seriesData` (series name →
+ * year → value), the dataset level, the plot year window and the MeasureSpec.
+ * Evidence and rejected lenses: docs/design/plot-lenses.md
  * (`npm run report:lenses` reproduces the survey).
  *
  * Rules applied here (docs/design/dsci320-principles.md):
@@ -20,8 +17,7 @@
  * - small multiples on a shared scale by default, said so (D43);
  * - omitted series are counted and named (D60); missing values stay missing (D82).
  *
- * Numbers are returned raw; the UI formats every one through `formatValue`
- * (or `formatShare` for shares) — nothing here formats.
+ * Numbers are returned raw; the UI formats them (`formatValue`, `formatShare`).
  */
 import type { DatasetManifestEntry, MeasureSpec } from '@/types'
 import { DISTRICTS, PROVINCES, resolveDistrict, resolveProvince } from './regions'
@@ -37,7 +33,7 @@ export type PlotLensId =
   | 'share'
   | 'indexed'
 
-/** Order the lens switch lists them in. */
+/** Order of the lens switch. */
 export const PLOT_LENSES: readonly PlotLensId[] = [
   'line', 'ranked', 'slope', 'strip', 'small-multiples', 'heatmap', 'stacked', 'share', 'indexed',
 ]
@@ -281,7 +277,6 @@ export function profilePlotData({ seriesData, level, yearRange = null, decision 
   }
 }
 
-// --- lens rules --------------------------------------------------------------
 
 const ADDITIVE_KINDS = new Set<MeasureSpec['kind']>(['count', 'currency', 'quantity'])
 
@@ -353,7 +348,7 @@ function rules(p: PlotDataProfile, m: MeasureSpec): Record<PlotLensId, [boolean,
   }
 }
 
-/** Every lens with whether it is offered and why. */
+/** Every lens, whether offered, and why. */
 export function lensOptions(profile: PlotDataProfile, measure: MeasureSpec): LensOption[] {
   const r = rules(profile, measure)
   return PLOT_LENSES.map((id) => ({ id, label: PLOT_LENS_LABELS[id], available: r[id][0], reason: r[id][1] }))
@@ -394,10 +389,7 @@ export function parsePlotLens(raw: string | null | undefined): PlotLensId | null
   return raw && (PLOT_LENSES as readonly string[]).includes(raw) ? (raw as PlotLensId) : null
 }
 
-/**
- * The lens actually drawn: the requested one when this data offers it, else the
- * default. `fellBack` lets the UI say "Stacked isn't available here: …".
- */
+/** The lens drawn: the requested one if offered, else the default. `fellBack` lets the UI explain. */
 export function resolvePlotLens(
   requested: PlotLensId | null,
   profile: PlotDataProfile,
@@ -410,7 +402,6 @@ export function resolvePlotLens(
   return { lens: d.lens, fellBack: Boolean(requested), reason: asked ? asked.reason : d.reason }
 }
 
-// --- transforms --------------------------------------------------------------
 
 export interface Omitted {
   count: number
@@ -497,9 +488,9 @@ export function seriesYearMatrix(seriesData: SeriesData, years: readonly number[
 export type PanelScale = 'shared' | 'independent'
 
 /**
- * Panels view: one panel per series, largest first, capped at MAX_PANELS with
- * the rest named. `shared` gives every panel one domain (compare size);
- * `independent` gives each its own (compare shape) — the UI labels which (D43).
+ * Panels view: one panel per series, largest first, capped at MAX_PANELS (rest named).
+ * `shared` gives every panel one domain (compare size); `independent` its own
+ * (compare shape); the UI labels which (D43).
  */
 export function smallMultiplePanels(seriesData: SeriesData, names: readonly string[], years: readonly number[], scale: PanelScale = 'shared') {
   const latest = (n: string) => {
@@ -581,11 +572,10 @@ export interface StackBand {
 
 /**
  * Stacked / Shares view. Picked parts (at most LINE_CAP, coloured) sit at the
- * bottom in the given order so the first has an aligned baseline (D34); every
- * other part is one grey "Other" band, so hue stays within its limit (D4) while
- * the top of the stack is still the whole. Only complete years are stacked;
- * the rest are returned as `skipped` and drawn as a gap (D82). In `share` mode
- * values are fractions of the year's total (format with formatShare).
+ * bottom in the given order so the first has an aligned baseline (D34); the rest
+ * are one grey "Other" band, keeping hues within limit (D4) while the top is
+ * still the whole. Only complete years stack; others are `skipped` and drawn as
+ * a gap (D82). In `share` mode values are fractions of the year's total.
  */
 export function stackLayout(
   seriesData: SeriesData,
@@ -618,10 +608,9 @@ export function stackLayout(
 }
 
 /**
- * Direct-label layout (D37, D50): move label positions (pixels, any order) the
- * least needed so neighbours sit at least `gap` apart inside [lo, hi]. Returns
- * positions in input order. When there is not room for all, they are packed
- * evenly from `lo`.
+ * Direct-label layout (D37, D50): move label pixel positions the least needed so
+ * neighbours sit `gap` apart inside [lo, hi]; returned in input order. With no
+ * room for all, they pack evenly from `lo`.
  */
 export function dodgeLabels(positions: readonly number[], gap: number, lo = -Infinity, hi = Infinity): number[] {
   const order = positions.map((p, i) => ({ p, i })).sort((a, b) => a.p - b.p || a.i - b.i)

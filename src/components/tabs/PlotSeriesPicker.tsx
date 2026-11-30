@@ -21,11 +21,9 @@ const SHOW_FILTER_THRESHOLD = 7
 const ALL_SERIES_CONFIRM_THRESHOLD = 12
 
 /**
- * Series picker for the Plots tab. Each series is a full row (names such as
- * "Eligible for university admission as a percentage of number sat for GCE
- * (A or L)" are unreadable when truncated) with a checkbox and a swatch
- * matching its line. Selecting appends, so line colours keep their order; a
- * filter appears once the list is long.
+ * Series picker for the Plots tab. Full-width rows, because long names ("Eligible for university
+ * admission as a percentage of number sat for GCE (A or L)") are unreadable truncated. Selecting
+ * appends, so line colours keep their order; a filter appears once the list is long.
  */
 export default function PlotSeriesPicker({ seriesNames, selected, seriesData, priority = [], onChange, isDark }: PlotSeriesPickerProps) {
   const [query, setQuery] = useState('')

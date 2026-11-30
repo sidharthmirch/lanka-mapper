@@ -42,6 +42,10 @@ installAdapter({ network: NETWORK })
 const dataService = await load('src/services/dataService.ts')
 const quality = await load('src/lib/dataQuality.ts')
 const { resolveMeasure } = await load('src/lib/formatDataValue.ts')
+const { widenSourceDecimals } = await load('src/lib/measure.ts')
+// Precision read from loaded LDFLK tables (--network), kept as the app's store keeps it.
+let learned = {}
+dataService.onSourceDecimalsLearned((id, decimals) => { learned = widenSourceDecimals(learned, id, decimals) })
 const catalog = await dataService.fetchDatasetCatalog({ forceRefresh: true })
 if (!catalog.length) throw new Error('catalog is empty: are public/data/snapshots and public/data/local present?')
 
@@ -86,7 +90,7 @@ for (const entry of catalog) {
     const series = Object.fromEntries(points.map((p) => [p.name, p.values]))
     byMetric[metric] = series
     const multi = metricsOf(entry).length > 1
-    candidates.push(...quality.detectSeriesIssues({ datasetId: entry.id, ...(multi ? { metric } : {}), series, measure: resolveMeasure(entry, metric) }))
+    candidates.push(...quality.detectSeriesIssues({ datasetId: entry.id, ...(multi ? { metric } : {}), series, measure: resolveMeasure(entry, metric, learned[entry.id]) }))
     if (!multi) forDuplicates.push({ datasetId: entry.id, name: entry.name, level: entry.level, series })
     scanned += 1
   }

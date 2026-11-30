@@ -1,24 +1,21 @@
 /**
- * One number system for every view.
+ * One number system for every view: every figure resolves through `formatValue`
+ * with a `MeasureSpec` (what it measures) and a `FormatContext` (where it is
+ * shown). Precision comes from the measure kind, the source's published decimals
+ * and the series on screen, so one value never renders several ways.
  *
- * Every figure on screen (header, map tooltip, legend, rankings, inspector,
- * plot axes and tooltips, table, CEB panel) resolves through `formatValue`
- * with a `MeasureSpec` (what the number measures) and a `FormatContext` (where
- * it is shown). Precision is decided per dataset from the measure kind, the
- * source's published decimals and the range of the series on screen, so the
- * same value never renders four different ways.
- *
- * The data layer resolves a MeasureSpec for every dataset (src/lib/measure.ts).
- * The small unit-string parser below is only the fallback `measureFromUnit`
- * uses when an entry arrives without one.
+ * The data layer infers the MeasureSpec when it builds the catalog
+ * (`inferMeasure`, src/lib/measure.ts) and views look it up (`resolveMeasure`);
+ * the unit-string parser below is only the fallback `measureFromUnit` uses
+ * for entries without one.
  */
 
-import type { DatasetManifestEntry, MeasureKind, MeasureSpec } from '@/types'
+import type { DatasetManifestEntry, MeasureKind, MeasureOverrides, MeasureSpec } from '@/types'
 
-/** Shown where a value is missing or cannot be computed. */
+/** Shown for a missing or uncomputable value. */
 export const MISSING_VALUE = '–'
 
-/** Lowercase tokens treated as "no real unit" — do not append to numbers. */
+/** Lowercase tokens that mean "no real unit"; never appended to numbers. */
 const NON_DISPLAY_UNITS = new Set([
   '',
   'value',
@@ -45,10 +42,7 @@ const NON_DISPLAY_UNITS = new Set([
 const VALUE_LOCALE = 'en-US'
 const NBSP = '\u00a0'
 
-/**
- * Returns true when `unit` should be shown beside numeric values (tooltips, sidebar, charts).
- * Placeholders like "value", "None", or empty strings are rejected.
- */
+/** Whether `unit` should be shown beside values; placeholders like "value", "None" or empty are rejected. */
 function isDisplayableUnit(unit: string | null | undefined): boolean {
   if (unit == null) return false
   const t = unit.trim()
@@ -60,10 +54,9 @@ function isDisplayableUnit(unit: string | null | undefined): boolean {
 const NON_ADDITIVE_RE = /%|percent|\bper\b|\brate\b|\bratio\b|\bindex\b|\baverage\b|\bmean\b|\bpp\b|°/i
 
 /**
- * Whether summing this unit across regions is meaningful. Counts (rooms, persons,
- * vehicles) and currency are additive; percentages, rates, ratios, indices, and
- * per-capita figures are NOT — for those, a "total" is nonsense (e.g. summing
- * district percentages to 340%). Callers should lead with an average instead.
+ * Whether summing this unit across regions is meaningful. Counts and currency
+ * are; percentages, rates, ratios, indices and per-capita figures are not
+ * (district percentages would sum to 340%), so callers lead with an average.
  * Unitless values default to additive.
  */
 function isAdditiveUnit(unit: string | null | undefined): boolean {
@@ -71,10 +64,7 @@ function isAdditiveUnit(unit: string | null | undefined): boolean {
   return !NON_ADDITIVE_RE.test(unit!.trim())
 }
 
-/**
- * Prefer explicit units, but safely handle sources that omit a scale while
- * leaving an unmistakable rate/index clue in the measure title.
- */
+/** Prefer explicit units, but handle sources that omit a scale yet carry a rate/index clue in the title. */
 export function isAdditiveMeasure(unit: string | null | undefined, measureLabel?: string): boolean {
   if (!isAdditiveUnit(unit)) return false
   return !/\b(rate|ratio|index|share|percentage|percent|per capita|average|mean)\b|%/i.test(measureLabel ?? '')
@@ -82,13 +72,7 @@ export function isAdditiveMeasure(unit: string | null | undefined, measureLabel?
 
 type UnitScaleKind = 'percent' | 'thousand' | 'million' | 'billion' | 'generic'
 
-/**
- * Single-pass magnitude-suffix detection. We match once per kind instead of
- * running 5+ overlapping regexes for "million"-flavored strings. `\bmn\.?\b`
- * already catches "Mn", "Mn.", "Rs. Mn", "Rs.Mn", "LKR Mn", "5 Mn" etc.
- * because `\b` is a word boundary, so there is no need for the extra
- * start-anchored / prefix variants that lived here before.
- */
+/** Single-pass magnitude-suffix detection, one match per kind. `\bmn\.?\b` already covers "Mn", "Rs. Mn", "LKR Mn", "5 Mn". */
 const BILLION_RE = /\b(?:bn|billions?)\.?\b/i
 const MILLION_RE = /\b(?:mn|millions?)\.?\b/i
 const THOUSAND_RE = /(?:['’`]\s*0{3}|\bthousand(?:s)?\.?\b)/i
@@ -105,13 +89,10 @@ function getUnitScaleKind(unit: string): UnitScaleKind {
   return 'generic'
 }
 
-/** Currency tokens we render as a leading symbol (Rs 5.8B), never a trailing label. */
+/** Currency tokens rendered as a leading symbol (Rs 5.8B), never a trailing label. */
 const CURRENCY_TOKEN_RE = /\b(?:rs|lkr|usd|eur|gbp)\b\.?|US\$|[$£€]/i
 
-/**
- * Split a unit into its currency symbol (if any) and the remaining label.
- * "Rs. Mn" → { Rs, "Mn" }, "Rs./month" → { Rs, "/month" }, "rooms" → { null, "rooms" }.
- */
+/** Split a unit into currency symbol and remaining label: "Rs./month" → { Rs, "/month" }, "rooms" → { null, "rooms" }. */
 function detectCurrency(unit: string): { symbol: string | null; rest: string } {
   const match = unit.match(CURRENCY_TOKEN_RE)
   if (!match) return { symbol: null, rest: unit }
@@ -127,7 +108,7 @@ function detectCurrency(unit: string): { symbol: string | null; rest: string } {
   return { symbol, rest }
 }
 
-/** Strip magnitude tokens (Mn, '000 …) and tidy parens — used once a scale is folded into K/M/B. */
+/** Strip magnitude tokens and tidy parens once a scale is folded into K/M/B. */
 function stripScaleTokens(label: string): string {
   return label
     .replace(SCALE_TOKEN_RE, '')
@@ -137,39 +118,28 @@ function stripScaleTokens(label: string): string {
     .trim()
 }
 
-/* ────────────────────────────────────────────────────────────────────────────
- * MeasureSpec number system
- * ──────────────────────────────────────────────────────────────────────────── */
+/* MeasureSpec number system */
 
 /**
- * Where a number is shown. Each context has one rendering rule:
- *
- * - `headline`: one focal value (inspector, region profile). Full precision,
- *   grouped. Use `formatValueParts` to style the unit apart from the number.
- * - `inline`:   a value inside a sentence or chip. Compact, 3 significant
- *   digits, unit attached ("2.31M persons", "92.1%").
- * - `tooltip`:  hover readout for one value. Full precision with the unit.
- * - `axis`:     chart tick. Compact, decimals from the tick step, no unit (the
- *   axis title carries it).
- * - `legend`:   colour-scale stop. Compact, 2 significant digits, no unit (the
- *   legend caption carries it).
- * - `table`:    a cell in a column of numbers. Full precision, grouped, the
- *   same decimals for every row, no unit (the column header carries it).
- * - `delta`:    a signed change. Percent measures change in percentage points.
+ * Where a number is shown; each context has one rendering rule:
+ * - `headline`: one focal value. Full precision, grouped; `formatValueParts` styles the unit apart.
+ * - `inline`:   inside a sentence or chip. Compact, 3 significant digits, unit attached ("2.31M persons").
+ * - `tooltip`:  hover readout. Full precision with the unit.
+ * - `axis`:     chart tick. Compact, decimals from the tick step, no unit.
+ * - `legend`:   colour-scale stop. Compact, 2 significant digits, no unit.
+ * - `table`:    cell in a column. Full precision, grouped, same decimals every row, no unit.
+ * - `delta`:    signed change; percent measures change in percentage points.
  */
 export type FormatContext = 'headline' | 'inline' | 'tooltip' | 'axis' | 'legend' | 'table' | 'delta'
 
 export interface FormatOptions {
-  /**
-   * Every value of the series currently on screen. Precision is resolved once
-   * for the whole series so a column, legend or axis shares its decimals.
-   */
+  /** Every value of the series on screen; precision is resolved once so a column, legend or axis shares decimals. */
   domain?: readonly number[]
   /** App-derived value (mean, median, difference) rather than a published one. */
   derived?: boolean
-  /** Force the unit on or off. Defaults: on for headline/inline/tooltip, off elsewhere. */
+  /** Force the unit on or off (default: on for headline/inline/tooltip). */
   withUnit?: boolean
-  /** Tick spacing for `axis`, so 0.5M / 1M / 1.5M share one decimal. */
+  /** Tick spacing for `axis`, so 0.5M / 1M / 1.5M share a decimal. */
   step?: number
   /** Thousands separators. Default true. */
   useGrouping?: boolean
@@ -211,11 +181,7 @@ export function inferSourceDecimals(values: readonly number[], cap = 3): number 
   return d
 }
 
-/**
- * Derive a MeasureSpec from a legacy unit string (and the dataset or metric
- * title, which often carries the only "rate" / "index" clue). Used whenever
- * the manifest does not provide `measure` / `metricMeasures` yet.
- */
+/** Derive a MeasureSpec from a legacy unit string and the title (often the only "rate"/"index" clue), when the manifest has no `measure`/`metricMeasures`. */
 export function measureFromUnit(rawUnit: string | null | undefined, label?: string | null): MeasureSpec {
   const unit = (rawUnit ?? '').trim()
   const displayable = isDisplayableUnit(unit)
@@ -259,21 +225,30 @@ export function measureFromUnit(rawUnit: string | null | undefined, label?: stri
 }
 
 /**
- * The measure for a dataset + metric: the data layer's resolved spec when the
- * manifest carries one, otherwise derived from the legacy unit string.
+ * The spec a dataset + metric is formatted with: a lookup of the manifest's
+ * `metricMeasures` / `measure`, which every catalog builder sets. `learned` is
+ * the dataset's entry in the store's `measureOverrides` (precision read from
+ * loaded tables); it only widens `measure`. Hand-built entries without a spec
+ * (tests, scripts) fall back to `measureFromUnit` on the legacy unit.
  */
 export function resolveMeasure(
   entry: Pick<DatasetManifestEntry, 'name' | 'unit' | 'metricUnits' | 'measure' | 'metricMeasures' | 'defaultMetric'> | null | undefined,
   metric?: string | null,
-  fallbackUnit?: string | null,
+  learned?: MeasureOverrides[string],
 ): MeasureSpec {
-  if (!entry) return measureFromUnit(fallbackUnit, metric)
+  if (!entry) return measureFromUnit(undefined, metric)
   if (metric && entry.metricMeasures?.[metric]) return entry.metricMeasures[metric]
   const metricUnit = metric ? entry.metricUnits?.[metric] : undefined
   if (metricUnit !== undefined) return measureFromUnit(metricUnit, `${metric} ${entry.name}`)
-  if (entry.measure) return entry.measure
+  if (entry.measure) return withLearnedPrecision(entry.measure, learned)
   const label = metric && metric !== 'Value' ? `${metric} ${entry.name}` : entry.name
-  return measureFromUnit(entry.unit ?? fallbackUnit, label)
+  return measureFromUnit(entry.unit, label)
+}
+
+function withLearnedPrecision(measure: MeasureSpec, learned: MeasureOverrides[string] | undefined): MeasureSpec {
+  if (!learned) return measure
+  if (measure.sourceDecimals !== undefined && measure.sourceDecimals >= learned.sourceDecimals) return measure
+  return { ...measure, sourceDecimals: learned.sourceDecimals }
 }
 
 function isCompactContext(context: FormatContext): boolean {
@@ -285,10 +260,10 @@ function attachesUnitByDefault(context: FormatContext): boolean {
 }
 
 /**
- * Fraction digits for full-precision contexts. Counts in base units never show
- * decimals (a mean of persons is rounded explicitly). Everything else uses the
- * source's published decimals, inferred from the series when the manifest does
- * not say, and widens only when the smallest value would otherwise read as 0.
+ * Fraction digits for full-precision contexts. Counts never show decimals (a
+ * mean of persons is rounded explicitly). Otherwise the source's published
+ * decimals (inferred from the series if the manifest is silent), widened only
+ * when the smallest value would read as 0.
  */
 function resolveDecimals(
   measure: MeasureSpec,
@@ -367,11 +342,7 @@ function formatCompact(base: number, measure: MeasureSpec, context: FormatContex
   return `${groupNumber(scaled, decimals, useGrouping, 0)}${step[1]}`
 }
 
-/**
- * Display unit for a caption (column header, axis title, legend caption).
- * Compact contexts render base units, so the caption drops the scale word;
- * full-precision contexts keep stored values and name the scale.
- */
+/** Unit for a caption (column header, axis title, legend). Compact contexts render base units, so the scale word is dropped; full-precision ones name it. */
 export function measureUnitLabel(measure: MeasureSpec, context: FormatContext = 'table'): string {
   const scaleWord = isCompactContext(context) ? '' : SCALE_WORD[measure.scale]
   if (measure.kind === 'percent') return '%'
@@ -402,10 +373,7 @@ function assembleParts(prefix: string, number: string, unit: string): string {
   return `${head}${NBSP}${unit}`
 }
 
-/**
- * Format a value into parts so a headline can style the unit apart from the
- * number. `value` is in stored units (as published, before `scale`).
- */
+/** Format into parts so a headline can style the unit apart. `value` is in stored units (before `scale`). */
 export function formatValueParts(
   value: number | null | undefined,
   measure: MeasureSpec,
@@ -479,12 +447,7 @@ export function formatShare(fraction: number | null | undefined, decimals = 1): 
   return `${groupNumber(pct, d, true)}%`
 }
 
-/**
- * Relative change the app derives from two published values, as a signed
- * percent: 0.02197 → "+2.20%". Two decimals below 100%, matching the
- * precision DCS publishes its own Change % in, so a change computed here and
- * the same change read from a published series render identically.
- */
+/** Relative change as a signed percent: 0.02197 → "+2.20%". Two decimals below 100%, as DCS publishes its own Change %, so computed and published changes render alike. */
 export function formatRelativeChange(ratio: number | null | undefined): string {
   if (ratio === null || ratio === undefined || !Number.isFinite(ratio)) return MISSING_VALUE
   const pct = ratio * 100

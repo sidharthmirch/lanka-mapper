@@ -4,14 +4,15 @@ import {
   canonicalUnitLabel,
   dropLeadingZeroRun,
   type LeadingZeroOptions,
+  inferMeasure,
   inferSourceDecimals,
   isCumulativeWithinYear,
   legacyUnitFromMeasure,
   parseNumericCell,
   parsePeriodKey,
   requiresYearEnd,
-  resolveMeasure,
   rollupToAnnual,
+  widenSourceDecimals,
 } from './measure'
 
 describe('parseNumericCell', () => {
@@ -97,7 +98,7 @@ describe('canonicalUnitLabel', () => {
   })
 })
 
-describe('resolveMeasure', () => {
+describe('inferMeasure', () => {
   // [scale string, title, sample values, category, expected subset]
   const cases: Array<[string, string, number[], string, Partial<MeasureSpec>]> = [
     // explicit units
@@ -139,19 +140,19 @@ describe('resolveMeasure', () => {
   ]
 
   it.each(cases)('%j %j', (scale, title, values, category, expected) => {
-    expect(resolveMeasure(scale, title, values, { category })).toMatchObject(expected)
+    expect(inferMeasure(scale, title, values, { category })).toMatchObject(expected)
   })
 
   it('takes precision from the published values, not from arithmetic noise', () => {
-    expect(resolveMeasure('', 'Population by District', [2309810, 1217260]).sourceDecimals).toBe(0)
-    expect(resolveMeasure('%', 'Occupancy Rate', [15.9, 22, 0]).sourceDecimals).toBe(1)
+    expect(inferMeasure('', 'Population by District', [2309810, 1217260]).sourceDecimals).toBe(0)
+    expect(inferMeasure('%', 'Occupancy Rate', [15.9, 22, 0]).sourceDecimals).toBe(1)
   })
 
   it('never calls a rate, percent or index additive', () => {
     const nonAdditive = [
-      resolveMeasure('%', 'Share of exports', []),
-      resolveMeasure('', 'Crude Birth Rate-All Island', []),
-      resolveMeasure('', 'Merchandise Export Volume Index (1997=100)', []),
+      inferMeasure('%', 'Share of exports', []),
+      inferMeasure('', 'Crude Birth Rate-All Island', []),
+      inferMeasure('', 'Merchandise Export Volume Index (1997=100)', []),
     ]
     nonAdditive.forEach((m) => expect(m.additive).toBe(false))
   })
@@ -165,6 +166,18 @@ describe('legacyUnitFromMeasure', () => {
     [{ kind: 'percent', unit: '%', scale: 1, additive: false }, '%'],
   ] as Array<[MeasureSpec, string]>)('%j → %j', (measure, expected) => {
     expect(legacyUnitFromMeasure(measure)).toBe(expected)
+  })
+})
+
+describe('widenSourceDecimals', () => {
+  it.each([
+    [{}, 2, { a: { sourceDecimals: 2 } }],
+    [{ a: { sourceDecimals: 1 } }, 3, { a: { sourceDecimals: 3 } }],
+    [{ a: { sourceDecimals: 3 } }, 1, { a: { sourceDecimals: 3 } }],
+  ])('%j learning %i decimals for a → %j, unchanged state kept as is', (before, decimals, expected) => {
+    const after = widenSourceDecimals(before, 'a', decimals)
+    expect(after).toEqual(expected)
+    expect(after === before).toBe(JSON.stringify(before) === JSON.stringify(expected))
   })
 })
 
@@ -250,6 +263,6 @@ describe('isCumulativeWithinYear / requiresYearEnd', () => {
     ['Total Tourist Arrivals', false, false],
     ['Revenue and Grants', true, true],
   ])('%j (detected cumulative: %j) → %j', (title, detected, expected) => {
-    expect(requiresYearEnd(resolveMeasure('', title, [1]), title, detected)).toBe(expected)
+    expect(requiresYearEnd(inferMeasure('', title, [1]), title, detected)).toBe(expected)
   })
 })

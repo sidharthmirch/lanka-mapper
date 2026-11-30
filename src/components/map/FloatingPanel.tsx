@@ -17,11 +17,7 @@ interface FloatingPanelProps {
   children: ReactNode
 }
 
-/**
- * Wraps a map overlay card so it can be dragged to reposition and closed.
- * Drag is driven by a pointer-captured grip handle, so it never fights the
- * Leaflet pan beneath; the offset lasts for the session.
- */
+/** Makes a map overlay card draggable and closable. A pointer-captured grip handle keeps drag from fighting Leaflet's pan; the offset lasts the session. */
 export default function FloatingPanel({ className, onClose, label, overlayRole, children }: FloatingPanelProps) {
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const panelRef = useRef<HTMLDivElement | null>(null)

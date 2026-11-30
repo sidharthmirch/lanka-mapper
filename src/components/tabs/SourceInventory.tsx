@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
-import OpenInNewIcon from '@mui/icons-material/OpenInNew'
+import ExternalLink from '@/components/ui/ExternalLink'
+import { yearSpan } from '@/lib/timelineLabels'
 import { useAppStore } from '@/store'
 import type { AppTab, DatasetManifestEntry } from '@/types'
 import { formatCount } from '@/lib/formatDataValue'
@@ -79,25 +80,15 @@ function levelLabel(level: PulledEntry['level']): string {
 
 function yearsLabel(years: PulledEntry['years']): string {
   if (!years) return ''
-  return years.first === years.last ? `${years.first}` : `${years.first}–${years.last}`
+  return yearSpan(years.first, years.last)
 }
 
 function scopeLabel(e: WithheldEntry): string {
   const parts: string[] = []
   if (e.metric) parts.push(e.metric)
   if (e.region) parts.push(e.region)
-  if (e.year !== undefined) parts.push(e.untilYear !== undefined && e.untilYear !== e.year ? `${e.year}–${e.untilYear}` : `${e.year}`)
+  if (e.year !== undefined) parts.push(yearSpan(e.year, e.untilYear ?? e.year))
   return parts.join(', ')
-}
-
-function ExternalLink({ href, children, className = '' }: { href: string; children: ReactNode; className?: string }) {
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={`font-semibold text-link underline hover:decoration-2 ${className}`}>
-      {children}
-      <OpenInNewIcon sx={{ fontSize: 14, ml: '2px', verticalAlign: '-2px' }} aria-hidden />
-      <span className="sr-only"> (opens in a new tab)</span>
-    </a>
-  )
 }
 
 function Upstream({ entry }: { entry: { upstream: { id: string; url?: string; repo?: string } } }) {
@@ -130,9 +121,7 @@ function usePaged<T>(items: readonly T[], resetKey: string) {
   return { shown, more }
 }
 
-// ---------------------------------------------------------------------------
 // Source list
-// ---------------------------------------------------------------------------
 
 function Count({ n, label }: { n: number; label: string }) {
   return (
@@ -182,9 +171,7 @@ export function SourceList() {
   )
 }
 
-// ---------------------------------------------------------------------------
 // Detail
-// ---------------------------------------------------------------------------
 
 interface DetailProps {
   sourceId: string

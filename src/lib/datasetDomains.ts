@@ -1,13 +1,12 @@
 import type { DatasetManifestEntry } from '@/types'
 
 /**
- * Topic domains that group related datasets (all of power, all of government
- * spending) so a reader can move between them without searching. Upstream
- * categories are uneven (CBSL, World Bank and LDFLK each use their own, and a
- * quarter of the catalog has none), so a dataset's domains come from its own
- * name (its category and tags only when the name matches nothing). The first
- * match is the primary domain; a dataset can belong to several ("Firewood and
- * Gas for Cooking" is energy and housing).
+ * Topic domains grouping related datasets (all of power, all of government
+ * spending). Upstream categories are uneven (each source has its own; a quarter
+ * of the catalog has none), so domains come from the dataset's name, with
+ * category and tags only when the name matches nothing. The first match is the
+ * primary domain; a dataset can belong to several ("Firewood and Gas for
+ * Cooking" is energy and housing).
  */
 export interface DatasetDomain {
   id: string
@@ -19,10 +18,8 @@ interface DomainRule extends DatasetDomain {
   pattern: RegExp
 }
 
-// Order matters: a name is tested against every rule and the first hit is the
-// primary domain. Specific subjects come before broad ones ("Electricity
-// Sales - Revenue" is energy before it is revenue; "Provincial Council
-// Revenue - Licence Fee - Vehicles" is government finance before transport).
+// Order matters: the first hit is the primary domain, so specific subjects precede broad ones
+// ("Electricity Sales - Revenue" is energy, not revenue; "Provincial Council Revenue - Licence Fee - Vehicles" is government finance, not transport).
 const RULES: readonly DomainRule[] = [
   {
     id: 'public-finance',

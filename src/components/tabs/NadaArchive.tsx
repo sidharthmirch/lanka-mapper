@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import OpenInNewIcon from '@mui/icons-material/OpenInNew'
+import { yearSpan } from '@/lib/timelineLabels'
 
 const NADA_BASE = 'https://nada.statistics.gov.lk/index.php'
 const NADA_API = `${NADA_BASE}/api/catalog/search?ps=500`
@@ -23,10 +24,10 @@ function studyUrl(s: NadaStudy): string {
   return s.url && /^https?:/.test(s.url) ? s.url : `${NADA_BASE}/catalog/${s.id}`
 }
 
-function yearSpan(s: NadaStudy): string {
+function studyYears(s: NadaStudy): string {
   const a = s.year_start
   const b = s.year_end
-  if (a && b) return a === b ? a : `${a}–${b}`
+  if (a && b) return yearSpan(a, b)
   return a || b || ''
 }
 
@@ -146,8 +147,8 @@ export default function NadaArchive() {
                       <span className="block truncate text-s text-ink-3">{s.authoring_entity}</span>
                     )}
                   </span>
-                  {yearSpan(s) && (
-                    <span className="num shrink-0 text-s text-ink-2">{yearSpan(s)}</span>
+                  {studyYears(s) && (
+                    <span className="num shrink-0 text-s text-ink-2">{studyYears(s)}</span>
                   )}
                   <OpenInNewIcon sx={{ fontSize: 14, mt: '2px', flexShrink: 0 }} className="text-ink-3 group-hover:text-link" aria-hidden />
                   <span className="sr-only"> (opens in a new tab)</span>

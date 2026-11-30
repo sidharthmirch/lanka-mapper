@@ -1,21 +1,24 @@
+/** "2012" when both ends match, otherwise "2010–2012". */
+export function yearSpan(a: number | string, b: number | string): string {
+  return a === b ? String(a) : `${a}–${b}`
+}
+
+/** "12 years, 2001–2012", the bare year for one, "no years" for none. */
+export function yearCoverage(years: readonly number[]): string {
+  if (years.length === 0) return 'no years'
+  const sorted = [...years].sort((a, b) => a - b)
+  return sorted.length === 1 ? `${sorted[0]}` : `${sorted.length} years, ${yearSpan(sorted[0], sorted[sorted.length - 1])}`
+}
+
 /** A four-digit year label is under 30px wide at the axis size; keep a clear gap between labels. */
 const LABEL_WIDTH_PX = 30
 const LABEL_GAP_PX = 14
 /** Centre-to-centre spacing between two centred interior labels. */
 const INTERIOR_SPACING_PX = LABEL_WIDTH_PX + LABEL_GAP_PX
-/**
- * The end labels are anchored to the rail ends (the first starts at 0, the
- * last ends at the rail's width), so an interior label's centre must sit a
- * label and a half plus the gap away from either end.
- */
+/** End labels are anchored to the rail ends, so an interior label's centre must sit a label and a half plus the gap from either end. */
 const END_SPACING_PX = LABEL_WIDTH_PX * 1.5 + LABEL_GAP_PX
 
-/**
- * Which years on an index-spaced timeline get a tick label so that no two
- * labels overlap at this rail width. First and last are labelled whenever both
- * fit; interior labels are added greedily left to right and must clear both
- * ends and the previous label.
- */
+/** Which years on an index-spaced timeline get a tick label without overlap at this rail width: first and last when both fit, then interior labels greedily left to right, clear of both ends and the previous label. */
 export function timelineLabelIndices(count: number, railWidth: number): Set<number> {
   const labelled = new Set<number>()
   if (count <= 0) return labelled

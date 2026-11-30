@@ -95,8 +95,7 @@
   }
 }
 
-/* Tailwind cannot reliably emit arbitrary z-index values backed by CSS vars in
-   every build mode, so map overlay stacking is set by role. */
+/* Tailwind does not reliably emit arbitrary z-index values backed by CSS vars in every build mode, so overlay stacking is set by role. */
 [data-map-overlay-role='recenter'] { z-index: var(--layer-map-control) !important; }
 [data-map-overlay-role='rankings'],
 [data-map-overlay-role='legend'],
@@ -279,7 +278,7 @@ a {
   text-decoration-thickness: 1px;
 }
 
-/* ---- Leaflet ---- */
+/* Leaflet */
 .leaflet-container {
   background: var(--sea);
   font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
@@ -410,13 +409,12 @@ a {
   border-bottom-right-radius: var(--radius);
 }
 
-/* Transition stroke only: transitioning fill makes the choropleth fade in from
-   0 every time Leaflet repaints a path on zoom or pan. */
+/* Stroke only: a fill transition fades the choropleth in from 0 whenever Leaflet repaints a path on zoom or pan. */
 path.leaflet-interactive {
   transition: stroke 0.15s ease, stroke-width 0.15s ease;
 }
 
-/* ---- Controls ---- */
+/* Controls */
 a,
 button,
 [role='button'],
@@ -436,9 +434,7 @@ button,
   outline-color: var(--rail-ink);
 }
 
-/* MUI's ButtonBase sets `outline: 0` in a sheet that loads after this one, at
-   the same specificity, so IconButtons, switches and disclosures lost the ring
-   above. The extra class puts the shared ring back. */
+/* MUI's ButtonBase sets `outline: 0` in a later sheet at the same specificity, which dropped the ring above. The extra class restores it. */
 .MuiButtonBase-root.Mui-focusVisible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
@@ -537,10 +533,8 @@ button,
   }
 }
 
-/* The hovered region lifts off the map as one sheet: its fill, its white edge and the rivers,
-   basins and grid clipped to it rise, tilt slightly toward the reader and cast the float shadow
-   (DESIGN.md Elevation). It is the only raised thing on the map, so the shadow and the soft
-   light rim mark elevation and focus, not decoration. */
+/* The hovered region lifts as one sheet: fill, white edge and the clipped rivers, basins and grid
+   rise, tilt and cast the float shadow (DESIGN.md Elevation). It is the only raised thing on the map. */
 .leaflet-region-lift-pane {
   transition:
     transform 260ms cubic-bezier(0.16, 1, 0.3, 1),

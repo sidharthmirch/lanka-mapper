@@ -20,11 +20,10 @@ export interface RankingScale {
 }
 
 /**
- * One scale for the rankings bars across every year of the series, so a
- * bar's length means the same value in each frame of playback (D38, D57,
- * R8.3). `pooled` holds every displayed value of the series (flagged values
- * left out, like the colour classes); `current` covers single-year data and
- * any frame value outside the pooled range (interpolated frames never are).
+ * One scale for the rankings bars across every year, so bar length means the same
+ * value in each playback frame (D38, D57, R8.3). `pooled` is every displayed value
+ * (flagged ones left out, like the colour classes); `current` covers single-year
+ * data and frame values outside the pooled range.
  */
 export function rankingScale(
   pooled: readonly number[],

@@ -1,20 +1,13 @@
 /**
- * Put nuuuwan/lanka_data_timeseries all.json in a stable order before it is
- * snapshotted.
+ * Puts nuuuwan/lanka_data_timeseries all.json in a stable order before it is snapshotted.
  *
- * Upstream commits about twice an hour, but almost every commit only touches
- * update.log or rewrites last-updated timestamps in summary.json; all.json
- * itself changes a few times a week. Even then, part of that churn is not new
- * data: 80 CBSL series appear twice (an annual table and a quarterly or
- * monthly one under the same source/category/sub_category), and upstream
- * emits rows in a different order from run to run. Over 21 Oct–21 Nov 2026,
+ * Upstream emits rows in a different order from run to run, and 80 CBSL series appear twice (an annual
+ * and a quarterly or monthly table under the same source/category/sub_category). Over 21 Oct-21 Nov 2026,
  * 6 of 15 all.json changes were reorderings with every value identical.
  *
- * Row order carries no meaning (the app merges a series' frequencies per year,
- * published annual values first: finalizeGroup in src/services/dataService.ts),
- * so the snapshot sorts rows by identity and frequency. A reordering then
- * writes identical bytes: no commit, no deploy, and the job's `dataAsOf` only
- * moves when a value or a period changes.
+ * Row order carries no meaning (the app merges a series' frequencies per year, annual values first:
+ * finalizeGroup in src/services/dataService.ts), so rows are sorted by identity and frequency. A
+ * reordering then writes identical bytes: no commit, no deploy, and `dataAsOf` moves only when a value or period changes.
  */
 
 /** 'A' annual (YYYY keys), 'Q' quarter-end months only, 'M' anything finer. */

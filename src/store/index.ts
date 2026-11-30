@@ -3,7 +3,7 @@
 import { create } from 'zustand'
 import type { PlotLensId } from '@/lib/plotLens'
 import { persist, devtools } from 'zustand/middleware'
-import type { AppTab, DatasetSource, LatLngTuple, MapAdminLevel, MapData, TabularData, ThemeMode, DatasetManifestEntry } from '@/types'
+import type { AppTab, DatasetSource, MapAdminLevel, MapData, MeasureOverrides, TabularData, ThemeMode, DatasetManifestEntry } from '@/types'
 import {
   fetchDataset,
   fetchDatasetCatalog,
@@ -16,7 +16,9 @@ import {
   inferDatasetLevel,
   normalizeDistrict,
   normalizeProvince,
+  onSourceDecimalsLearned,
 } from '@/services/dataService'
+import { widenSourceDecimals } from '@/lib/measure'
 import { DEFAULT_GRADIENT_ID, isGradientPresetId } from '@/lib/uiThemePresets'
 import { buildMapDataInterpolated, PROVINCE_TO_DISTRICTS } from '@/lib/mapInterpolation'
 import { defaultPlotSeries as defaultPlotSeriesFor } from '@/lib/seriesOrder'
@@ -28,11 +30,7 @@ import { ALL_REFERENCE_PARTS, PLANT_CATEGORIES, type ReferencePart } from '@/lib
 
 interface LoadDatasetOptions {
   forceRefresh?: boolean
-  /**
-   * Background revalidations (catalog polls) should not blank the visible
-   * map/table/series while the new payload is in flight; only clear state
-   * when the identity of the dataset actually changes.
-   */
+  /** Background revalidations (catalog polls) must not blank the visible map/table/series in flight; state clears only when the dataset identity changes. */
   silent?: boolean
 }
 
@@ -61,19 +59,15 @@ interface MapFrame {
 }
 
 interface AppState {
-  mapCenter: LatLngTuple
-  zoom: number
-  /**
-   * The shared selection. One of district/province is set, matching the
-   * active dataset's level; every view (map, plots, table, inspector) reads
-   * it and `selectRegion` is the one way views write it.
-   */
+  /** The shared selection: district or province, matching the dataset's level. Every view reads it; `selectRegion` is the one writer. */
   selectedDistrict: string | null
   selectedProvince: string | null
   /** Extra regions pinned for comparison in Plots and on the map. */
   comparisonRegions: string[]
 
   datasetManifest: DatasetManifestEntry[]
+  /** Precision learned from loaded tables, per dataset (read through `resolveMeasure`, src/lib/formatDataValue.ts). Cleared when a newly built catalog arrives: its entries start from their own measures. */
+  measureOverrides: MeasureOverrides
   catalogLoading: boolean
   lastCatalogSync: number | null
   catalogCounts: {
@@ -90,18 +84,13 @@ interface AppState {
   currentDatasetLevel: 'district' | 'province' | 'national' | null
   currentDatasetSource: DatasetSource | null
   currentDatasetSecondarySource: string | null
-  currentDatasetUnit: string | null
   availableMetrics: string[]
   tableData: TabularData | null
   seriesData: Record<string, Record<number, number>>
   /** Inclusive year range for the Plots tab (map tab uses currentYear). */
   plotYearRange: [number, number] | null
   plotSeriesSelection: string[]
-  /**
-   * True until the reader picks series. The Plots tab then opens on the
-   * default taken from the displayed values (rates when a rate is shown),
-   * through usePlotSeriesSelection, rather than on this raw-value list.
-   */
+  /** True until the reader picks series; the Plots tab then derives its default from the displayed values (rates when a rate is shown) via usePlotSeriesSelection, not this raw-value list. */
   plotSeriesAuto: boolean
   /** Chart form on the Plots tab; null = the lens the data defaults to (src/lib/plotLens.ts). */
   plotLens: PlotLensId | null
@@ -115,11 +104,7 @@ interface AppState {
   sidebarOpen: boolean
   showChoropleth: boolean
   showCentroids: boolean
-  /**
-   * Choropleth boundary granularity. `null` follows the dataset's native level;
-   * an explicit value overrides it (e.g. drilling a province dataset down to
-   * cities). Reset to `null` whenever the active dataset changes.
-   */
+  /** Choropleth boundary granularity. `null` follows the dataset's native level; a value overrides it (a province dataset drilled to cities). Reset to `null` when the dataset changes. */
   mapAdminLevel: MapAdminLevel | null
   /** Optional map data layers (off by default). */
   showRivers: boolean
@@ -147,23 +132,13 @@ interface AppState {
   /** Inspector widened to show the selection and pinned regions side by side. */
   inspectorCompare: boolean
   currentTab: AppTab
-  showTooltips: boolean
   themeMode: ThemeMode
   /** Choropleth / region shading color ramp. */
   gradientPresetId: string
-  /**
-   * What the map shows for the active dataset: 'auto' follows the map
-   * decision, 'total' draws proportional symbols, an option id picks that
-   * rate. Reset to 'auto' when the dataset or metric changes; in the URL as `norm`.
-   */
+  /** What the map shows: 'auto' follows the map decision, 'total' draws symbols, an option id picks that rate. Reset to 'auto' when dataset or metric changes; URL `norm`. */
   valueMode: ValueMode
   /** Interpolated playback frame; null when the map shows a data year. */
   mapFrame: MapFrame | null
-
-  setMapCenter: (center: LatLngTuple) => void
-  setZoom: (zoom: number) => void
-  selectDistrict: (district: string | null) => void
-  selectProvince: (province: string | null) => void
   /** Select a region by name from any view; routes to district/province by dataset level. */
   selectRegion: (name: string | null) => void
   toggleComparisonRegion: (name: string) => void
@@ -202,31 +177,21 @@ interface AppState {
   setGradientPresetId: (id: string) => void
   setValueMode: (mode: ValueMode) => void
   toggleSidebar: () => void
-  toggleTooltips: () => void
-  resetSelection: () => void
   /** Updates map data + year from preloaded time series (no network). False when the series cannot serve that year. */
   applyMapYearFromSeries: (year: number) => boolean
   /** Linearly interpolates values between two data years for smooth playback. */
   applyMapInterpolatedFrame: (y0: number, y1: number, t: number) => void
 }
 
-const SRI_LANKA_CENTER: LatLngTuple = [7.8731, 80.7718]
 
 let _loadRequestId = 0
 
-/**
- * De-dupe in-flight loadDataset calls with identical (datasetId, year,
- * metric, forceRefresh) tuples. Tab/metric/interval-poll wiring can all
- * fire into the same underlying fetch within a single render burst; the
- * `_loadRequestId` guard only prevents stale *writes*, not duplicate
- * network round-trips.
- */
+/** De-dupe in-flight loadDataset calls with the same (datasetId, year, metric, forceRefresh). Tab, metric and poll wiring can fire one fetch several times in a render burst; `_loadRequestId` only stops stale *writes*, not duplicate round-trips. */
 const _inFlightLoads = new Map<string, Promise<void>>()
 
 function buildLoadDedupKey(datasetId: string, year: number, metric: string | undefined, forceRefresh: boolean): string {
   return `${datasetId}::${year}::${metric ?? ''}::${forceRefresh ? '1' : '0'}`
 }
-
 
 function pickDefaultDataset(manifest: DatasetManifestEntry[]): DatasetManifestEntry | null {
   if (manifest.length === 0) return null
@@ -308,13 +273,12 @@ export const useAppStore = create<AppState>()(
   devtools(
     persist(
       (set, get) => ({
-        mapCenter: SRI_LANKA_CENTER,
-        zoom: 8,
         selectedDistrict: null,
         selectedProvince: null,
         comparisonRegions: [],
 
         datasetManifest: [],
+        measureOverrides: {},
         catalogLoading: false,
         lastCatalogSync: null,
         catalogCounts: {
@@ -331,7 +295,6 @@ export const useAppStore = create<AppState>()(
         currentDatasetLevel: null,
         currentDatasetSource: null,
         currentDatasetSecondarySource: null,
-        currentDatasetUnit: null,
         availableMetrics: [],
         tableData: null,
         seriesData: {},
@@ -363,16 +326,10 @@ export const useAppStore = create<AppState>()(
         datasetFilters: NO_FILTERS,
         inspectorCompare: false,
         currentTab: 'map',
-        showTooltips: true,
         themeMode: 'light',
         gradientPresetId: DEFAULT_GRADIENT_ID,
         valueMode: 'auto',
         mapFrame: null,
-
-        setMapCenter: (center) => set({ mapCenter: center }),
-        setZoom: (zoom) => set({ zoom }),
-        selectDistrict: (district) => get().selectRegion(district),
-        selectProvince: (province) => get().selectRegion(province),
 
         selectRegion: (name) => {
           if (!name) {
@@ -459,6 +416,7 @@ export const useAppStore = create<AppState>()(
 
             set({
               datasetManifest: manifest,
+              measureOverrides: manifest === get().datasetManifest ? get().measureOverrides : {},
               catalogLoading: false,
               lastCatalogSync: meta.lastSyncedAt,
               catalogCounts: meta.counts,
@@ -498,9 +456,7 @@ export const useAppStore = create<AppState>()(
             ? requestedMetric
             : getDefaultMetricForYear(datasetId, supportedYear)
 
-          // Switching to a different dataset returns the choropleth to that
-          // dataset's native granularity; metric/year changes keep the drill level.
-          // A new dataset also starts from its recommended "Show as".
+          // A new dataset resets granularity and "Show as"; metric/year changes keep the drill level.
           if (get().currentDataset !== datasetId) {
             set({ mapAdminLevel: null, valueMode: 'auto' })
           }
@@ -512,12 +468,9 @@ export const useAppStore = create<AppState>()(
             return existing
           }
 
-          // Silent refresh: same dataset identity + data already on screen →
-          // keep the old payload rendered while the new one is in flight so
-          // we don't flash a loading spinner on background revalidation.
+          // Silent refresh (same dataset, data on screen): keep the old payload rendered, no spinner.
           const currentState = get()
-          // Same dataset + metric: a year move or a background poll. Keep the
-          // map, plot choices and selection rather than resetting them.
+          // Same dataset + metric (year move or poll): keep map, plot choices and selection.
           const isSameSeries = currentState.currentDataset === datasetId
             && currentState.selectedMetric === selectedMetric
           const keepExistingRender = Boolean(options.silent)
@@ -535,7 +488,6 @@ export const useAppStore = create<AppState>()(
               currentDatasetLevel: dataset.level,
               currentDatasetSource: dataset.source,
               currentDatasetSecondarySource: dataset.secondarySource ?? null,
-              currentDatasetUnit: dataset.metricUnits?.[selectedMetric] ?? dataset.unit,
               availableMetrics,
             })
           } else {
@@ -552,7 +504,6 @@ export const useAppStore = create<AppState>()(
               currentDatasetLevel: dataset.level,
               currentDatasetSource: dataset.source,
               currentDatasetSecondarySource: dataset.secondarySource ?? null,
-              currentDatasetUnit: dataset.metricUnits?.[selectedMetric] ?? dataset.unit,
               availableMetrics,
             })
           }
@@ -611,9 +562,7 @@ export const useAppStore = create<AppState>()(
             const rawSeries = shouldLoadSeries
               ? await fetchDatasetSeries(datasetId, selectedMetric, options)
               : []
-            // Series keys must match the map's region names so playback, the
-            // plot highlight and the profile's "previous observation" join up
-            // (local tables label some rows by police division or misspell them).
+            // Series keys must match the map's region names so playback, plot highlight and the profile's previous observation join up (local tables use police divisions or misspell).
             const canonicalName = dataset.level === 'district'
               ? normalizeDistrict
               : dataset.level === 'province'
@@ -662,9 +611,7 @@ export const useAppStore = create<AppState>()(
             })
           } catch (err) {
             if (requestId !== _loadRequestId) return
-            // On silent refresh, keep the last-known-good payload visible so
-            // a transient upstream failure doesn't wipe the screen; only the
-            // error string is surfaced.
+            // On silent refresh keep the last good payload so a transient failure does not wipe the screen; only the error is surfaced.
             if (keepExistingRender) {
               set({
                 error: err instanceof Error ? err.message : 'Failed to load dataset',
@@ -702,8 +649,7 @@ export const useAppStore = create<AppState>()(
         setShowCentroids: (show) => set({ showCentroids: show }),
         setMapAdminLevel: (level) => set({ mapAdminLevel: level }),
         setShowRivers: (show) => set({ showRivers: show }),
-        // Plants are read against the grid that carries their power, so turning
-        // plants on brings the grid with them; the grid switch stays independent.
+        // Plants are read against the grid carrying their power, so plants on turns the grid on; the grid switch stays independent.
         setShowPlants: (show) => set((state) => {
           if (show) return state.showGrid ? { showPlants: true } : { showPlants: true, showGrid: true, gridFollowsPlants: true }
           return state.gridFollowsPlants ? { showPlants: false, showGrid: false, gridFollowsPlants: false } : { showPlants: false }
@@ -738,8 +684,6 @@ export const useAppStore = create<AppState>()(
         setValueMode: (mode) => set({ valueMode: mode }),
         setGradientPresetId: (id) => set({ gradientPresetId: id }),
         toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
-        toggleTooltips: () => set((state) => ({ showTooltips: !state.showTooltips })),
-        resetSelection: () => set({ selectedDistrict: null, selectedProvince: null, comparisonRegions: [] }),
 
         applyMapYearFromSeries: (year: number) => {
           const dataset = get().datasetManifest.find((d) => d.id === get().currentDataset)
@@ -770,8 +714,7 @@ export const useAppStore = create<AppState>()(
           const data = buildMapDataInterpolated(seriesData, y0, y1, t, level)
           if (data.length === 0) return
 
-          // The frame lets the displayed model interpolate rates between data
-          // years; breaks stay fixed and colours snap by class (R5.5).
+          // The frame lets the model interpolate rates between data years; breaks stay fixed, colours snap by class (R5.5).
           set({ data, mapFrame: { y0, y1, t } })
         },
       }),
@@ -829,7 +772,6 @@ export const useAppStore = create<AppState>()(
         partialize: (state) => ({
           sidebarOpen: state.sidebarOpen,
           currentTab: state.currentTab,
-          showTooltips: state.showTooltips,
           currentYear: state.currentYear,
           selectedMetric: state.selectedMetric,
           themeMode: state.themeMode,
@@ -846,3 +788,11 @@ export const useAppStore = create<AppState>()(
     { name: 'SriLankaStore' },
   ),
 )
+
+// The data layer reports precision it reads from loaded tables; the store keeps it.
+onSourceDecimalsLearned((datasetId, decimals) => {
+  useAppStore.setState((state) => {
+    const measureOverrides = widenSourceDecimals(state.measureOverrides, datasetId, decimals)
+    return measureOverrides === state.measureOverrides ? state : { measureOverrides }
+  })
+})

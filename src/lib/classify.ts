@@ -19,10 +19,8 @@ export type ClassMethod = 'equal-interval' | 'natural-breaks' | 'quantile' | 'ma
 type ClassLevel = 'district' | 'province'
 export type ClassSide = 'below' | 'neutral' | 'above'
 
-/** Serialisable result of a classification. */
 export interface Classification {
   method: ClassMethod
-  /** Number of classes (breaks.length + 1). */
   k: number
   /** Ascending interior breaks; each is the inclusive lower bound of the next class. */
   breaks: number[]
@@ -62,9 +60,6 @@ export interface ClassifyOptions {
 const DEFAULT_K: Record<ClassLevel, number> = { district: 5, province: 4 }
 const MAX_K: Record<ClassLevel, number> = { district: 6, province: 5 }
 
-// ---------------------------------------------------------------------------
-// Statistics
-// ---------------------------------------------------------------------------
 
 function finiteSorted(values: Iterable<number | null | undefined>): number[] {
   const out: number[] = []
@@ -106,9 +101,6 @@ function hasExtremeOutliers(values: readonly number[]): boolean {
   return s[0] < q1 - 3 * iqr || s[s.length - 1] > q3 + 3 * iqr
 }
 
-// ---------------------------------------------------------------------------
-// Raw breaks per method
-// ---------------------------------------------------------------------------
 
 function equalIntervalBreaks(min: number, max: number, k: number): number[] {
   const width = (max - min) / k
@@ -125,11 +117,7 @@ function quantileBreaks(sorted: readonly number[], k: number): number[] {
   return breaks
 }
 
-/**
- * Optimal 1-D k-means (ckmeans / Jenks natural breaks) by dynamic programming
- * over the distinct values with multiplicities: O(k·m²) for m distinct values.
- * Returns interior breaks placed midway between adjacent clusters.
- */
+/** Optimal 1-D k-means (ckmeans / Jenks) by DP over distinct values with multiplicities, O(k·m²). Breaks sit midway between adjacent clusters. */
 export function naturalBreaks(values: readonly number[], k: number): number[] {
   const sorted = finiteSorted(values)
   const xs: number[] = []
@@ -192,9 +180,6 @@ export function naturalBreaks(values: readonly number[], k: number): number[] {
   return starts.map((i) => (xs[i - 1] + xs[i]) / 2)
 }
 
-// ---------------------------------------------------------------------------
-// Nice rounding (R4.1)
-// ---------------------------------------------------------------------------
 
 function stepDecimals(step: number): number {
   return Math.max(0, Math.ceil(-Math.log10(step) - 1e-9))
@@ -260,9 +245,6 @@ function niceBreaks(
   return { breaks: [...raw] }
 }
 
-// ---------------------------------------------------------------------------
-// Classification
-// ---------------------------------------------------------------------------
 
 function resolveK(opts: ClassifyOptions, units: number, distinct: number): number {
   const requested = opts.k ?? DEFAULT_K[opts.level]
@@ -423,11 +405,7 @@ export function valuesByYear(seriesData: Record<string, Record<number, number>>,
   return out
 }
 
-/**
- * Class index (0 = lowest) of a value, or null for no data. Lower bounds are
- * inclusive; values outside [min, max] (another year, unpooled) clamp to the
- * end classes.
- */
+/** Class index (0 = lowest), null for no data. Values outside [min, max] (another year) clamp to the end classes. */
 export function classIndexFor(value: number | null | undefined, c: Pick<Classification, 'breaks'>): number | null {
   if (value === null || value === undefined || !Number.isFinite(value)) return null
   return classOfValue(value, c.breaks)
@@ -468,9 +446,6 @@ export function classLabels(c: Classification, format: (value: number) => string
   })
 }
 
-// ---------------------------------------------------------------------------
-// Proportional symbols (R8)
-// ---------------------------------------------------------------------------
 
 /** Circle radius with area proportional to value; 0 for zero, negative or no data. */
 export function symbolRadius(value: number | null | undefined, maxValue: number, rMax: number): number {

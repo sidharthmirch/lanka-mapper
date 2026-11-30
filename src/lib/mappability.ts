@@ -1,27 +1,24 @@
 /**
  * Internal suitability ranking: how well a catalog entry suits a choropleth
- * map, a table, or a time-series plot, judged purely from manifest metadata
- * (no data fetch). Deterministic and pure: the only clock is the entry's own
- * `fetchedAt` (or an explicit `asOfYear`), never `Date.now()`.
+ * map, a table or a time-series plot, from manifest metadata only (no data
+ * fetch). Pure and deterministic: the only clock is the entry's `fetchedAt`
+ * (or an explicit `asOfYear`), never `Date.now()`.
  *
- * Every score is a weighted sum of factors with scores in [0, 1]; the factors
- * are returned so a ranking can be explained. Factor ids are prefixed with the
- * axis they feed: `map.*`, `table.*`, `plot.*`.
+ * Each score is a weighted sum of factors in [0, 1], returned so a ranking can
+ * be explained. Factor ids are prefixed by axis: `map.*`, `table.*`, `plot.*`.
  *
- * Weights (each axis sums to 100, so a score reads as "points out of 100"):
+ * Weights (each axis sums to 100):
  *
- *   map.geography 30  The number of polygons is the spatial signal itself:
- *                     25 districts show pattern, 9 provinces show much less.
- *   map.measure   30  Equally decisive, and read from the reviewed map decision
- *                     (src/data/map-decisions.json via resolveMapDecision): a
- *                     plain or normalised choropleth is a mapped rate (full
- *                     score); proportional symbols (distinct counts, too few
- *                     cases, no sensible denominator) score low. Undecided
- *                     entries use the rule-table default.
- *   map.timeDepth 15  More years = map playback is worth something; secondary.
+ *   map.geography 30  Polygon count is the spatial signal: 25 districts show
+ *                     pattern, 9 provinces much less.
+ *   map.measure   30  From the reviewed map decision (src/data/map-decisions.json
+ *                     via resolveMapDecision): a plain or normalised choropleth is
+ *                     a mapped rate (full score); proportional symbols score low.
+ *                     Undecided entries use the rule-table default.
+ *   map.timeDepth 15  More years make playback worth something.
  *   map.focus     15  One choropleth shows one metric; many metrics or
- *                     sub-series dilute what a single map can say.
- *   map.freshness 10  Mild: an old map is still a correct map of its year.
+ *                     sub-series dilute it.
+ *   map.freshness 10  Mild: an old map is still correct for its year.
  *
  *   table.breadth    45  Many metrics / sub-series are what tables are for.
  *   table.singleYear 25  A single snapshot loses nothing in a table.
@@ -47,7 +44,6 @@ import { isTotalLabel, resolveDistrict, resolveProvince } from './regions'
 export type SuitabilityView = 'map' | 'plot' | 'table'
 
 interface SuitabilityFactor {
-  /** `axis.name`, e.g. `map.geography`. */
   id: string
   /** Points this factor is worth on its axis (axis weights sum to 100). */
   weight: number
@@ -139,7 +135,6 @@ export function assessDataset(entry: DatasetManifestEntry, options: AssessOption
     return weight * s
   }
 
-  // --- map --------------------------------------------------------------
   let mappability = 0
   if (!geographic) {
     factors.push({ id: 'map.gate', weight: 0, score: 0, note: entry.level === 'national' ? 'national level: nothing to map' : 'no geography' })
@@ -157,7 +152,6 @@ export function assessDataset(entry: DatasetManifestEntry, options: AssessOption
     )
   }
 
-  // --- table ------------------------------------------------------------
   const wt = WEIGHTS.table
   const tabularity = round(
     add('table.breadth', wt.breadth, Math.log2(breadth) / Math.log2(32), `${breadth} metric(s)/sub-series`) +
@@ -166,7 +160,6 @@ export function assessDataset(entry: DatasetManifestEntry, options: AssessOption
       add('table.measure', wt.measure, 1 - MEASURE_SCORE[mClass], mClass === 'rate' ? 'rate-like values' : 'exact totals read well in a table'),
   )
 
-  // --- plot -------------------------------------------------------------
   let plotability = 0
   if (!timed) {
     factors.push({ id: 'plot.gate', weight: 0, score: 0, note: 'no time axis of two or more years' })

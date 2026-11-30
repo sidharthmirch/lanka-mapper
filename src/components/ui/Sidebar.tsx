@@ -39,9 +39,9 @@ import { formatValue } from '@/lib/formatDataValue'
 import SnapshotStats from '@/components/inspector/SnapshotStats'
 
 interface SidebarProps {
-  /** Expanded (full panel) vs collapsed (narrow rail). */
+  /** Full panel, or the narrow rail when false. */
   open: boolean
-  /** Toggles expanded/collapsed; used for header close and rail expand. */
+  /** Header close and rail expand. */
   onClose: () => void
   loading: boolean
   currentTab: AppTab
@@ -153,10 +153,7 @@ function segmentSx(checked: boolean) {
   } as const
 }
 
-/**
- * "Show as": the recommended rate, other valid rates, and Total. More than
- * three choices collapse to Rate | Total plus a select for which rate.
- */
+/** "Show as": the recommended rate, other valid rates, and Total. Over three choices collapse to Rate | Total plus a select for the rate. */
 function ShowAsControl({ choices, selected, help, disabled, onChoose }: {
   choices: ShowAsChoice[]
   selected: ShowAsChoice['id']
@@ -405,8 +402,7 @@ export default function Sidebar({
   const setLayersPanelOpen = useAppStore((s) => s.setLayersPanelOpen)
   const showRandom = currentTab !== 'sources' && Boolean(onRandomPick)
 
-  // Focus moves into the sheet only when a person opened it, so the first-load
-  // collapse on phones does not put focus (and a tooltip) on the rail.
+  // Focus moves into the sheet only when a person opened it, so the first-load phone collapse doesn't focus (and tooltip) the rail.
   const userOpenedRef = useRef(false)
   useEffect(() => {
     if (openRequestId > 0) userOpenedRef.current = true

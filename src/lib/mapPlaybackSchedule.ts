@@ -4,17 +4,14 @@ export const FRAMES_PER_GAP = 12
 /** Base ms per animation frame at 1× speed. Tuned with FRAMES_PER_GAP. */
 const MAP_PLAYBACK_BASE_MS = 450
 
-/** Converts a playback speed multiplier to a setInterval duration (ms). */
+/** Playback speed multiplier to a setInterval duration (ms). */
 export function getMapPlaybackFrameIntervalMs(speed: number): number {
   return Math.max(150, Math.round(MAP_PLAYBACK_BASE_MS / speed))
 }
 
 export type PlaybackFrame = { y0: number; y1: number; t: number }
 
-/**
- * Expands sorted data years into frames with t ∈ [0, 1] between each pair.
- * Skips duplicate boundary frames when moving to the next pair.
- */
+/** Expand sorted data years into frames with t ∈ [0, 1] between each pair, without duplicate boundary frames. */
 export function buildPlaybackSchedule(sortedYears: number[], framesPerGap: number): PlaybackFrame[] {
   const sorted = [...sortedYears].sort((a, b) => a - b)
   if (sorted.length < 2) {
@@ -43,10 +40,7 @@ function sortedTimelineYears(years: number[]): number[] {
   return [...years].sort((a, b) => a - b)
 }
 
-/**
- * Converts a calendar year to an ordinal timeline position. This keeps sparse
- * economic series visually even while still interpolating within each real year gap.
- */
+/** Calendar year to ordinal timeline position: keeps sparse series visually even while interpolating within each real gap. */
 export function getTimelinePositionForYear(years: number[], year: number): number {
   const sorted = sortedTimelineYears(years)
   if (sorted.length < 2) return 0
@@ -67,7 +61,7 @@ export function getTimelinePositionForYear(years: number[], year: number): numbe
   return lastIndex
 }
 
-/** Converts the ordinal slider position back to the closest available data year. */
+/** Ordinal slider position back to the closest data year. */
 export function getTimelineYearFromPosition(years: number[], position: number): number {
   const sorted = sortedTimelineYears(years)
   if (sorted.length === 0) return 0

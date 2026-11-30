@@ -16,6 +16,7 @@ import { activeFilterCount, ALL_PUBLISHERS, compatibleWithTab, describeFilters, 
 import { domainById, primaryDomain, relatedDatasets } from '@/lib/datasetDomains'
 import { cadenceLabel, datasetRecency } from '@/lib/datasetRecency'
 import { formatAge } from '@/lib/freshness'
+import { yearCoverage } from '@/lib/timelineLabels'
 
 const MAX_OPTIONS = 180
 
@@ -42,13 +43,6 @@ const KIND_LABEL: Record<MeasureSpec['kind'], string> = {
   percent: 'percentage',
   rate: 'rate',
   index: 'index',
-}
-
-function yearsLabel(years: number[]): string {
-  if (years.length === 0) return 'no years'
-  const sorted = [...years].sort((a, b) => a - b)
-  if (sorted.length === 1) return `${sorted[0]}`
-  return `${sorted.length} years, ${sorted[0]}–${sorted[sorted.length - 1]}`
 }
 
 const compatibleWith = compatibleWithTab
@@ -161,7 +155,7 @@ export default function DatasetSummary({
                 <Box sx={{ minWidth: 0, flex: 1 }}>
                   <Typography variant="body2" className="truncate font-semibold">{d.name}</Typography>
                   <Typography variant="caption" className="block truncate text-ink-3">
-                    {sourceShortLabel(d.source)} · {yearsLabel(d.years)}
+                    {sourceShortLabel(d.source)} · {yearCoverage(d.years)}
                   </Typography>
                 </Box>
                 <Chip
@@ -246,7 +240,7 @@ export default function DatasetSummary({
         <div className="space-y-1.5 text-s">
           <p className="text-ink-2">
             {agency}
-            {' · '}{yearsLabel(active.years)}
+            {' · '}{yearCoverage(active.years)}
             {' · '}{active.level === 'national' ? 'national' : `by ${active.level}`}
             {unit ? <> · <span className="num">{unit}</span> ({KIND_LABEL[measure.kind]})</> : ` · ${KIND_LABEL[measure.kind]}`}
           </p>

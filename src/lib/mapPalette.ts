@@ -2,16 +2,15 @@
  * Class colours for the choropleth (digest R6, R7; D24–D28). Every colour is a
  * published ColorBrewer stop; nothing is interpolated or hand-mixed.
  *
- * - Sequential: for k classes, the scheme's published (k+1)-class set without
- *   its palest stop, so the lowest class stays clear of the map ground and the
- *   no-data hatch. Both themes run light to dark, so darker always means more
- *   and a colour means the same value in either theme; the darkest classes
- *   stay well clear of the night ground (tested in mapPalette.test.ts).
- * - Diverging (only with a declared midpoint): ColorBrewer BrBG, teal below and
- *   brown above, the published neutral in the middle. Unequal arms take the
- *   symmetric set for the longer arm, so the same shade means the same distance
- *   from the midpoint on either side. It separates on the blue–yellow axis, so
- *   it survives deuteranopia and protanopia (never red ↔ green).
+ * - Sequential: for k classes, the published (k+1)-class set without its palest
+ *   stop, keeping the lowest class clear of the map ground and no-data hatch.
+ *   Both themes run light to dark (darker = more), and the darkest classes stay
+ *   clear of the night ground (mapPalette.test.ts).
+ * - Diverging (only with a declared midpoint): ColorBrewer BrBG, teal below,
+ *   brown above, published neutral in the middle. Unequal arms take the
+ *   symmetric set for the longer arm so a shade means the same distance from the
+ *   midpoint on either side. Blue–yellow axis, so it survives deuteranopia and
+ *   protanopia (never red ↔ green).
  * - No data is never a palette colour (hatched neutral; see NO_DATA_STYLE).
  */
 import type { ClassSide } from './classify'

@@ -1,22 +1,17 @@
 /**
- * Build curated "local" datasets from data.gov.lk, CBSL and the DCS Census
- * 2024 final report into the app's LocalDataFile format under
- * public/data/local/, and assemble the manifest.
+ * Builds the curated "local" datasets (district/province aggregates the LDFLK and nuuuwan
+ * parents lack: census population, literacy, poverty, crime, ...) from data.gov.lk, CBSL and the
+ * DCS Census 2024 final report. Writes LocalDataFile JSON under public/data/local/ plus the manifest.
  *
- * These are district/province aggregates the LDFLK + nuuuwan parents lack
- * (census population, literacy, poverty, crime, …). data.gov.lk's TLS cert is
- * EXPIRED, so requests to that host alone skip certificate verification at
- * build time; every other host (CBSL, raw GitHub) is verified. The repo-baked
- * static files are unaffected at app runtime.
+ * Caveat: data.gov.lk's TLS certificate is expired, so only that host skips verification at build
+ * time. Every other host (CBSL, raw GitHub) is verified.
  *
- * Every dataset is written with:
- *   - canonical region names, exactly the `name`s in
- *     public/data/sri-lanka-{districts,provinces}.geojson (the choropleth join);
- *     totals rows, province subtotals and unknown labels are excluded and the
- *     build fails if a row cannot be placed;
- *   - an explicit curated `measure` (+ `metricMeasures` for multi-metric
- *     datasets) whose `sourceDecimals` is inferred from the values written;
- *   - `latestObservation` (latest year) and `fetchedAt` (build time).
+ * Every dataset gets:
+ *   - region names equal to the `name`s in public/data/sri-lanka-{districts,provinces}.geojson
+ *     (the choropleth join); totals rows, province subtotals and unknown labels are excluded,
+ *     and the build fails if a row cannot be placed
+ *   - a curated `measure` (+ `metricMeasures` for multi-metric sets), `sourceDecimals` inferred from the values
+ *   - `latestObservation` and `fetchedAt`
  *
  * Usage:
  *   node scripts/build-local-datasets.mjs
@@ -41,9 +36,7 @@ const BUILT_AT = new Date().toISOString()
 fs.mkdirSync(OUT_DIR, { recursive: true })
 if (CACHE_DIR) fs.mkdirSync(CACHE_DIR, { recursive: true })
 
-// ---------------------------------------------------------------------------
-// Fetching (with an optional on-disk cache so sources are downloaded once)
-// ---------------------------------------------------------------------------
+// Fetching, with an optional on-disk cache
 
 function cachePath(url) {
   return path.join(CACHE_DIR, crypto.createHash('sha1').update(url).digest('hex'))
@@ -56,7 +49,7 @@ const verifiesTls = (url) => !/(^|\.)data\.gov\.lk$/i.test(new URL(url).hostname
 
 function fetchBuffer(url) {
   if (CACHE_DIR && fs.existsSync(cachePath(url))) return Promise.resolve(fs.readFileSync(cachePath(url)))
-  // A refusal (404/403) is cached too, so re-runs do not keep asking.
+  // Refusals (4xx) are cached too.
   if (CACHE_DIR && fs.existsSync(`${cachePath(url)}.status`)) {
     return Promise.reject(new Error(`HTTP ${fs.readFileSync(`${cachePath(url)}.status`, 'utf8')} for ${url} (cached)`))
   }
@@ -118,9 +111,7 @@ const num = (v) => {
 
 const round = (n, dp) => Math.round(n * 10 ** dp) / 10 ** dp
 
-// ---------------------------------------------------------------------------
-// Canonical regions (the geojson feature names are the single source of truth)
-// ---------------------------------------------------------------------------
+// Canonical regions: the geojson feature names
 
 const geojsonNames = (file) => JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data', file), 'utf8'))
   .features.map((f) => f.properties.name)
@@ -151,12 +142,10 @@ const DISTRICT_SPELLING = {
   kurunagala: 'Kurunegala',
   polannaruwa: 'Polonnaruwa',
   rathnapura: 'Ratnapura',
-  // Police tables (crime, road accidents) label some areas by police
-  // division; these divisions lie wholly inside one district.
+  // Police tables (crime, road accidents) use police divisions, each inside one district.
   'colombo mt laviniya nugegoda': 'Colombo',
   tangalle: 'Hambantota',
-  // Chilaw: a police division today, and a census district 1891–1953 that
-  // was merged into Puttalam — both now lie in Puttalam district.
+  // Chilaw: a police division, and a census district 1891-1953 later merged into Puttalam.
   chilaw: 'Puttalam',
 }
 const PROVINCE_SPELLING = { nothern: 'Northern Province' }
@@ -174,11 +163,7 @@ const canonicalDistrict = (raw) => DISTRICT_BY_KEY.get(regionKey(raw)) ?? null
 const canonicalProvince = (raw) => PROVINCE_BY_KEY.get(regionKey(raw)) ?? null
 const TOTAL_RE = /^(?:grand\s+)?total\b|^sri\s*lanka$|^all\s*island$|^island\s*wide$/i
 
-/**
- * Place a row label at `level`, or explain why it is excluded. Province
- * subtotals in district tables and totals rows are expected exclusions;
- * anything else unknown fails the build rather than vanish.
- */
+/** Place a row label at `level`. Totals rows and province subtotals in district tables return null; any other unknown label fails the build. */
 function placeRow(label, level, datasetId) {
   const raw = String(label ?? '').trim()
   // Blank, header ("District") and totals rows are not regions.
@@ -189,9 +174,7 @@ function placeRow(label, level, datasetId) {
   throw new Error(`${datasetId}: cannot place ${level} row ${JSON.stringify(raw)}`)
 }
 
-// ---------------------------------------------------------------------------
 // Minimal zero-dependency XLSX reader (ZIP + sharedStrings + sheet XML)
-// ---------------------------------------------------------------------------
 
 function unzip(buf) {
   let i = buf.length - 22
@@ -282,22 +265,14 @@ function readXlsx(buf) {
   return parseSheet(files[sheetName].toString('utf8'), shared)
 }
 
-/**
- * Clean a data.gov.lk district label before placing it: "Nuwara - Eliya",
- * footnotes "Matale (a)", and police-division notes "Badulla (Badulla &
- * Bandarawela Divisions)" / the unclosed "Kegalle (Kegalle, Sithawakapura0".
- */
+/** Clean a data.gov.lk district label: "Nuwara - Eliya", footnotes "Matale (a)", police-division notes "Badulla (Badulla & Bandarawela Divisions)", unclosed "Kegalle (Kegalle, Sithawakapura0". */
 const tidyLabel = (name) => String(name ?? '')
   .replace(/\s*-\s*/g, ' ')
   .replace(/\s*\([^)]*\)?/g, '')
   .replace(/\s+/g, ' ')
   .trim()
 
-/**
- * Some sources now refuse scripted downloads (CBSL answers 403). Rather than
- * drop a dataset, rebuild it from the values committed earlier from the same
- * source, migrated to the current conventions, and say so loudly.
- */
+/** Fallback when a source refuses scripted downloads (CBSL answers 403): rebuild from the values committed earlier from that source, migrated to current conventions, with a warning. */
 function committedValues(id, migrate = (v) => v) {
   const file = path.join(OUT_DIR, `${id}.json`)
   if (!fs.existsSync(file)) throw new Error(`${id}: source unavailable and no committed copy to rebuild from`)
@@ -306,9 +281,7 @@ function committedValues(id, migrate = (v) => v) {
   return migrate(data)
 }
 
-// ---------------------------------------------------------------------------
-// Measures (curated: we know what each table measures)
-// ---------------------------------------------------------------------------
+// Measures (curated)
 
 const COUNT = (unit, annualRollup = 'sum') => ({ kind: 'count', unit, scale: 1, additive: true, annualRollup })
 const PERCENT = (annualRollup = 'mean') => ({ kind: 'percent', unit: '%', scale: 1, additive: false, annualRollup })
@@ -335,20 +308,16 @@ function legacyUnit(measure) {
   return label.trim()
 }
 
-// ---------------------------------------------------------------------------
 // Datasets
-// ---------------------------------------------------------------------------
 
 const datasets = []
 
-// ---- Census sources --------------------------------------------------------
+// Census sources
 //
-// Census of Population and Housing 2024, DCS Final Report Table 3.3
-// ("Population and Average Annual Growth Rate by District, Census Years
-// 1981–2024"), as structured by nuuuwan/lk_census_2024 (MIT). Pinned to a
-// commit so the build is reproducible. `data.json` has exact integers but
-// writes the report's "-" (2001: no census in the North and East) as 0, so
-// the raw table is read alongside it and those cells stay unpublished.
+// Census 2024 Final Report Table 3.3 ("Population and Average Annual Growth Rate by District, Census
+// Years 1981-2024"), as structured by nuuuwan/lk_census_2024 (MIT), pinned to a commit. `data.json`
+// writes the report's "-" (2001: no census in the North and East) as 0, so the raw table is read
+// alongside it and those cells stay unpublished.
 const CENSUS_2024_COMMIT = '19d83f177252f9b256b125e30130b5bb5f733480'
 const CENSUS_2024_TABLE = 'data/final-report-tables/chapter-3/3.3-Population-and-Average-Annual-Growth-Rate-by-District-Census-Years-1981-2024'
 const censusUrl = (file) => `https://raw.githubusercontent.com/nuuuwan/lk_census_2024/${CENSUS_2024_COMMIT}/${CENSUS_2024_TABLE}/${file}`
@@ -361,8 +330,7 @@ let censusTablePromise = null
 function loadCensusTable() {
   censusTablePromise ||= (async () => {
     const [data, raw] = await Promise.all([fetchJson(censusUrl('data.json')), fetchJson(censusUrl('raw_data.json'))])
-    // Raw rows spell some names differently ("Moneragala" vs "Monaragala") and
-    // one merges two cells ("Polonnaruwa      253,411"); match on the district.
+    // Raw rows spell some names differently ("Moneragala"/"Monaragala") and one merges two cells ("Polonnaruwa      253,411").
     const rawByName = new Map(raw.map((row) => [canonicalDistrict(String(row[0]).replace(/\s{2,}.*$/, '')), row]))
     const rows = {}
     for (const entry of data) {
@@ -393,8 +361,7 @@ function loadCensusTable() {
   return censusTablePromise
 }
 
-// Census 2001, DCS table "Population by district, 5 year age groups and sex"
-// (the 2001 census report's own district counts), as structured by
+// Census 2001, DCS table "Population by district, 5 year age groups and sex", as structured by
 // nuuuwan/lk_census_2001 (MIT), pinned. Only the 18 enumerated districts.
 const CENSUS_2001_COMMIT = '887875ec031e6c55539b5e48b7397f996e7af5c5'
 const CENSUS_2001_URL = `https://raw.githubusercontent.com/nuuuwan/lk_census_2001/${CENSUS_2001_COMMIT}/data/district-age-distribution/data.tsv`
@@ -421,8 +388,7 @@ async function loadCensus2001() {
   return rows
 }
 
-// 1) Population by District, census years 1871–2024 — one canonical series.
-//    Each census year comes from its best published district counts:
+// Population by District, census years 1871-2024, one series. Source per year:
 //      1871–1981  data.gov.lk historical census table (DCS), in thousands
 //      2001       2001 census report, enumerated districts only
 //      2012, 2024 Census 2024 Final Report, Table 3.3 (final counts)
@@ -480,22 +446,15 @@ datasets.push({
       })
     }
 
-    // 1981 and 2001 deliberately do NOT come from Table 3.3. Its 1981 and 2001
-    // columns are DCS re-tabulations for the 2024 report: lower than the
-    // censuses' own district counts in every district (1981 by 0.2–4.3%,
-    // 2001 by up to 0.5%), and its 1981 districts sum to 14,629,224 — 217,050
-    // short of the 14,846,274 national total printed in the same row. The
-    // report's footnote only says Jaffna/Kilinochchi are re-cut to current
-    // boundaries, which moves people between two districts but cannot change
-    // the sum. The historical table's 1981 counts do add up to the total.
-    // 1981: the district counts must add up to the 1981 census total
-    // (14,846,274) within the table's rounding to 100 persons.
+    // 1981 and 2001 do not come from Table 3.3: its columns are DCS re-tabulations, lower than the
+    // censuses' own district counts in every district (1981 by 0.2-4.3%, 2001 by up to 0.5%). Its 1981
+    // districts sum to 14,629,224, which is 217,050 short of the 14,846,274 total in the same row, and
+    // the Jaffna/Kilinochchi re-cut in its footnote cannot change a sum. The historical table does add up.
+    // 1981 districts must sum to the census total within the table's rounding to 100 persons.
     const sum1981 = Object.values(valuesByLocation).reduce((a, b) => a + (b[1981]?.Value ?? 0), 0)
     if (Math.abs(sum1981 - 14846274) > 25 * 50) throw new Error(`population: 1981 districts sum to ${sum1981}, census total is 14,846,274`)
 
-    // 2001: the census report's exact counts. data.gov.lk carries the same
-    // counts rounded to 100 (plus DCS estimates for the 7 districts not
-    // enumerated, which are not census counts and are left out).
+    // 2001: the census report's exact counts. data.gov.lk has them rounded to 100, plus DCS estimates for the 7 unenumerated districts (not census counts, left out).
     const census2001 = await loadCensus2001()
     for (const [district, persons] of Object.entries(census2001)) {
       if (Math.abs((legacy2001[district] ?? NaN) - persons) > 50) {
@@ -504,7 +463,6 @@ datasets.push({
       add(district, '2001', persons)
     }
 
-    // 2012 and 2024: final counts.
     const finalCounts = await loadCensusTable()
     for (const [district, row] of Object.entries(finalCounts)) {
       add(district, '2012', row[2012])
@@ -578,10 +536,8 @@ datasets.push({
         valuesByLocation[province][yr][sector] = Math.round(v)
       })
     }
-    // gdp.csv repeats Central Province's 2006 row verbatim as Southern's (the
-    // province sum then exceeds the published all-island sector totals). A
-    // row identical to an earlier province's in every sector is a copy, not
-    // data: withhold it rather than paint a wrong number.
+    // gdp.csv repeats Central Province's 2006 row as Southern's (the sum then exceeds the all-island
+    // sector totals). A row identical to an earlier province's in every sector is a copy: withhold it.
     for (const yr of years) {
       const seen = new Map()
       for (const [province, byYear] of Object.entries(valuesByLocation)) {
@@ -800,13 +756,10 @@ datasets.push({
 })
 
 // 9) Poverty indicators by district, HIES 2012/13–2019 (CBSL ESS 2026 table 2.13).
-//    Survey rounds are keyed by their starting year (HIES 2012/13 → 2012),
-//    the World Bank WDI convention, so they line up with Census 2012.
-//    The table carries two poverty lines: the old one (2002 CCPI based) for
-//    every round, and the updated one (2012/13 NCPI based) for 2019 only. The
-//    old-line metrics keep their names so the rounds compare; the updated line
-//    adds "(updated line)" metrics for 2019. The 2026 edition repeats the 2025
-//    figures exactly.
+//    Rounds are keyed by starting year (HIES 2012/13 -> 2012, the World Bank WDI convention) to line up with Census 2012.
+//    Two poverty lines: the old one (2002 CCPI based) for every round, the updated one (2012/13 NCPI based)
+//    for 2019 only. Old-line metrics keep their names; the updated line adds "(updated line)" metrics.
+//    The 2026 edition repeats the 2025 figures exactly.
 const POVERTY_TABLE_URL = 'https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_2026_table2.13_e.xlsx'
 const POVERTY_CITATION = 'Central Bank of Sri Lanka, Economic & Social Statistics 2026 (Table 2.13), from DCS HIES'
 const POVERTY_METRICS = ['Head Count Index', 'Poor Household %', 'Poverty Gap']
@@ -930,19 +883,15 @@ datasets.push({
   },
 })
 
-// ---- Census 2024 district tables ------------------------------------------
+// Census 2024 district tables
 //
-// District tables of the DCS Census of Population and Housing 2024 Final
-// Report, as structured by nuuuwan/lk_census_2024 (MIT), pinned to the commit
-// the source inventory lists (scripts/source-inventory/upstream-listings.json).
-// Each table's data.json gives one row per region with category `values` and
-// often a `total_value`. Where DCS publishes a percentage distribution, the
-// structured counts are back-calculated from the one-decimal percentages
-// (Colombo: 0.7% of 661,822 households = 4,633), so those tables ship the
-// percentage DCS printed, recovered as count / total to one decimal, and only
-// the totals as counts. Tables whose counts DCS published ship them as well.
-// Every table must place all 25 districts; repeated identical rows are
-// dropped, conflicting ones fail the build.
+// DCS Census 2024 Final Report tables as structured by nuuuwan/lk_census_2024 (MIT), pinned to the
+// commit in scripts/source-inventory/upstream-listings.json. Each data.json row has category `values`
+// and often a `total_value`. Where DCS published a percentage distribution, the structured counts are
+// back-calculated from the one-decimal percentages (Colombo: 0.7% of 661,822 households = 4,633), so
+// those tables ship the printed percentage (count / total to one decimal) and only totals as counts.
+// Tables with published counts ship them too. Every table must place all 25 districts; identical
+// repeated rows are dropped, conflicting ones fail the build.
 const CENSUS_TABLES_SHA = 'e5d766e4caa90631a38019c793f607ee35742ddd'
 const CENSUS_TABLES_ROOT = 'data/final-report-tables'
 const censusTableUrl = (folder) => `https://raw.githubusercontent.com/nuuuwan/lk_census_2024/${CENSUS_TABLES_SHA}/${CENSUS_TABLES_ROOT}/${folder}/data.json`
@@ -1388,9 +1337,7 @@ censusDataset({
   cell: ([t], _d, year) => ({ Women: t.values[`avg_age_female_${year}`], Men: t.values[`avg_age_male_${year}`] }),
 })
 
-// ---------------------------------------------------------------------------
 // Run
-// ---------------------------------------------------------------------------
 
 function withDecimals(measure, values) {
   return { ...measure, sourceDecimals: inferSourceDecimals(values) }
@@ -1465,7 +1412,7 @@ if (failures > 0) {
   process.exit(1)
 }
 if (only) {
-  // Every dataset not rebuilt keeps its committed entry, in build order.
+  // Datasets not rebuilt keep their committed entry, in build order.
   const committed = new Map(JSON.parse(fs.readFileSync(path.join(OUT_DIR, 'manifest.json'), 'utf8')).map((entry) => [entry.id, entry]))
   const rebuilt = new Map(manifest.map((entry) => [entry.id, entry]))
   const merged = datasets.map((ds) => rebuilt.get(ds.manifest.id) ?? committed.get(ds.manifest.id)).filter(Boolean)
@@ -1474,8 +1421,7 @@ if (only) {
 fs.writeFileSync(path.join(OUT_DIR, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
 console.log(`\nwrote manifest with ${manifest.length} local dataset(s) -> public/data/local/manifest.json`)
 
-// Data files of datasets that are no longer built (merged or retired) would
-// otherwise linger and be served; remove them.
+// Remove data files of merged or retired datasets so they are not served.
 const built = new Set(manifest.map((entry) => `${entry.id}.json`))
 for (const file of fs.readdirSync(OUT_DIR)) {
   if (file.endsWith('.json') && file !== 'manifest.json' && !built.has(file)) {

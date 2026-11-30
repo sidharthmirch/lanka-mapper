@@ -223,8 +223,7 @@ test.describe('coarse-pointer inspector ergonomics', () => {
     await page.getByRole('button', { name: 'Dismiss dataset inspector' }).click({ position: { x: 8, y: 8 } })
     await expect(dialog).toHaveCount(0)
     await expect(opener).toBeFocused()
-    // Measure after the required tweened rail transition settles, rather than
-    // reading a transient transformed rectangle during collapse.
+    // Measure after the tweened rail transition settles, not a transient transformed rectangle.
     await page.waitForTimeout(450)
     const targets = await page.evaluate(() => ['[aria-label="Expand sidebar"]', '[aria-label="Random dataset"]', '[aria-label="Region shading"]', '[data-map-overlay-role="recenter"]'].map((selector) => {
       const element = document.querySelector<HTMLElement>(selector)
@@ -286,8 +285,7 @@ test.describe('coarse-pointer inspector ergonomics', () => {
           return rect.width > 1 && rect.height > 1 && style.visibility !== 'hidden' && style.display !== 'none'
         })
         .map((element) => {
-          // MUI renders proxies (native select input, switch input, slider input,
-          // autocomplete input); measure the control root the finger lands on.
+          // MUI renders proxy inputs (select, switch, slider, autocomplete); measure the control root the finger lands on.
           const surface = element.closest<HTMLElement>('[data-touch-target]')
             ?? element.closest<HTMLElement>('.MuiInputBase-root, .MuiSwitch-root, .MuiSlider-root')
             ?? element

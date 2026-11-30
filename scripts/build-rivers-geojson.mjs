@@ -4,36 +4,27 @@
  * HDX: sri-lanka-water-bodies-0-0, file lka_rapidsl_rvr_250k_sdlka), as
  * redistributed by nuuuwan/rivers_lk. Reprojected from Kandawala / Sri Lanka Grid.
  *
- * Why this source (docs/cartography/river-sources.md has the comparison): its
- * channels sit closest to OpenStreetMap's (OSM main stems are a median 115 m from
- * it; 255 m from HydroRIVERS, 216 m from the Irrigation Department's DEM-derived
- * streams), it carries river names, and the network is cleanly noded.
+ * Why this source (comparison in docs/cartography/river-sources.md): its channels sit closest to
+ * OpenStreetMap's (OSM main stems are a median 115 m from it, 255 m from HydroRIVERS, 216 m from the
+ * Irrigation Department's DEM-derived streams), it carries river names, and the network is cleanly noded.
  *
- * The raw layer is 4,199 reaches whose NAME is smeared over whole sub-networks
- * (every twig in the Mahaweli basin says "Mahaweli Ganga") and whose main stems
- * break at every reservoir. Drawing it as-is is noise, so this script rebuilds
- * the network and keeps the rivers people know:
+ * The raw layer is 4,199 reaches whose NAME is smeared over whole sub-networks (every twig in the
+ * Mahaweli basin says "Mahaweli Ganga") and whose main stems break at every reservoir, so the script
+ * rebuilds the network:
  *
- *   1. Graph of CODE 1 reaches (rivers and streams; CODE 2 canals and CODE 3–12
- *      standing water are not rivers). Endpoints coincide exactly at confluences.
- *      Each reach is assigned to the basin (sri-lanka-basins.geojson, built
- *      first) holding its midpoint; where reaches of two basins meet inland the
- *      node is split, because a few streams run across watersheds at 1:250k.
- *   2. Outlets: dangling ends within OUTLET_COAST_KM of the coast, or touching a
- *      lagoon / coastal lake that does.
- *   3. Reservoir bridging: a piece cut off by a tank (Victoria, Randenigala,
- *      Senanayake Samudra, …) is joined to the downstream network's exit from
- *      that tank, along a path routed through the water body away from its shores.
- *   4. Flow direction from a shortest-path tree rooted at the outlets; upstream
- *      channel length accumulated at every node.
- *   5. Main stems: from each mouth go upstream along the branch with the most
- *      channel upstream, unless a branch carries the stem's own name and is at
- *      least NAME_KEEP_SHARE as large (so Mahaweli does not turn up Amban Ganga).
- *      Every side branch then starts its own stem, recursively.
- *   6. Names: the main stem of a basin's largest river system takes the official
- *      basin name; any other stem takes the SDLKA name covering most of it,
- *      unless that name is its basin's, an ancestor's, or held by a longer stem
- *      within SAME_NAME_KM (all signs of smearing).
+ *   1. Graph of CODE 1 reaches (CODE 2 canals and CODE 3-12 standing water are not rivers). Each reach
+ *      goes to the basin (sri-lanka-basins.geojson, built first) holding its midpoint; where two basins
+ *      meet inland the node is split, because a few streams cross watersheds at 1:250k.
+ *   2. Outlets: dangling ends within OUTLET_COAST_KM of the coast, or touching a lagoon / coastal lake that does.
+ *   3. Reservoir bridging: a piece cut off by a tank (Victoria, Randenigala, Senanayake Samudra, ...)
+ *      is joined to the downstream network's exit from that tank, routed through the water away from shores.
+ *   4. Flow direction from a shortest-path tree rooted at the outlets; upstream channel length per node.
+ *   5. Main stems: from each mouth go up the branch with the most channel upstream, unless a branch
+ *      carries the stem's own name and is at least NAME_KEEP_SHARE as large (so Mahaweli does not turn up
+ *      Amban Ganga). Every side branch then starts its own stem, recursively.
+ *   6. Names: the main stem of a basin's largest river system takes the official basin name; any other
+ *      stem takes the SDLKA name covering most of it, unless that name is its basin's, an ancestor's, or
+ *      held by a longer stem within SAME_NAME_KM (signs of smearing).
  *
  * Output: LineString per stem (one feature per named river, so a label fits),
  *   properties { name: string|null, tier: 1|2|3, lengthKm, basin: string|null }
@@ -59,11 +50,9 @@ const requireFromTurf = createRequire(createRequire(import.meta.url).resolve('@t
 const { topology } = requireFromTurf('topojson-server')
 
 /**
- * Source CRS: Kandawala / Sri Lanka Grid (EPSG:5234) — Transverse Mercator on
- * the Everest 1830 (Sri Lanka) ellipsoid, taken from the SDLKA .prj. The
- * `towgs84` 3-parameter shift (EPSG transformation "Kandawala to WGS 84 (1)",
- * code 1259) is what makes the reprojected channels land on OSM (median offset
- * vector to OSM after this shift: under 20 m).
+ * Source CRS: Kandawala / Sri Lanka Grid (EPSG:5234), Transverse Mercator on the Everest 1830 (Sri Lanka)
+ * ellipsoid, from the SDLKA .prj. The `towgs84` shift (EPSG "Kandawala to WGS 84 (1)", code 1259) is what
+ * puts reprojected channels on OSM (median offset under 20 m).
  */
 const SLD_KANDAWALA =
   '+proj=tmerc +lat_0=7.0004802778 +lon_0=80.77171111111112 +k=0.9999238418'
@@ -106,11 +95,7 @@ const T3_MIN_ACC_KM = Number(process.env.T3_MIN_ACC_KM || 20)
 const SIMPLIFY_TOL = { 1: 0.0005, 2: 0.0008, 3: 0.0014 }
 const PRECISION = 4
 
-/**
- * Main stems drawn at tier 1: the basins over ~800 km² (official names), and
- * tributaries that feed the big hydro schemes (Moragahakanda/Kalu Ganga on
- * Amban Ganga, Uma Oya into Rantembe).
- */
+/** Tier 1 main stems: basins over ~800 km² (official names) and tributaries feeding the big hydro schemes (Moragahakanda/Kalu Ganga on Amban Ganga, Uma Oya into Rantembe). */
 const TIER1_BASINS = new Set([
   'Mahaweli Ganga', 'Malwathu Oya', 'Kalu Ganga', 'Deduru Oya', 'Kala Oya', 'Walawe Ganga',
   'Kelani Ganga', 'Gal Oya', 'Mi Oya', 'Yan Oya', 'Maha Oya', 'Maduru Oya', 'Mundeni Aru',
@@ -135,7 +120,7 @@ const normName = (s) => {
   return n ? (NAME_FIX[n] ?? n) : null
 }
 
-// ---------------------------------------------------------------- geometry helpers
+// geometry helpers
 
 const LAT0 = 7.8
 const KX = 111.32 * Math.cos(LAT0 * Math.PI / 180)
@@ -238,7 +223,7 @@ class MinHeap {
   }
 }
 
-// ---------------------------------------------------------------- 1. read + reproject
+// 1. read + reproject
 
 const fc = JSON.parse(fs.readFileSync(SRC, 'utf8'))
 const raw = fc.type === 'FeatureCollection' ? fc.features : [fc]
@@ -274,7 +259,7 @@ for (const f of raw) {
 const sourceReaches = edges.length
 let watershedSplits = 0
 
-// ---------------------------------------------------------------- 2. coastline, basins, water bodies
+// 2. coastline, basins, water bodies
 
 const provinces = JSON.parse(fs.readFileSync(provincesPath, 'utf8'))
 const provTopo = topology({ p: provinces })
@@ -444,7 +429,7 @@ function routeThroughWater(a, b, body) {
   return douglasPeucker([a, ...pts, b], (cell * 1.5) / KY)
 }
 
-// ---------------------------------------------------------------- 3. outlets + reservoir bridging
+// 3. outlets + reservoir bridging
 
 const dangling = []
 const nodeBodies = new Map()
@@ -544,7 +529,7 @@ for (const n of dangling) {
 }
 for (const [n] of orphanRoots.values()) outlets.add(n)
 
-// ---------------------------------------------------------------- 4. flow tree + accumulation
+// 4. flow tree + accumulation
 
 const { dist, via } = shortestFromOutlets()
 const upstreamOf = (ei, down) => (edges[ei].a === down ? edges[ei].b : edges[ei].a)
@@ -570,7 +555,7 @@ for (const n of [...order].reverse()) {
   treeOf[n] = ei < 0 ? n : treeOf[edges[ei].a === n ? edges[ei].b : edges[ei].a]
 }
 
-// ---------------------------------------------------------------- 5. stems
+// 5. stems
 
 /** Walk upstream from `down` along `first`, preferring the running name at confluences. */
 function traceStem(down, first) {
@@ -623,7 +608,7 @@ while (queue.length) {
   }
 }
 
-// ---------------------------------------------------------------- 6. basins, names, tiers
+// 6. basins, names, tiers
 
 const stemCoords = (stem) => {
   // mouth → source; a tributary that enters a reservoir stops at the shore
@@ -713,7 +698,7 @@ for (const s of stems.filter((x) => x.tier === 1).sort((a, b) => b.lengthKm - a.
   else tier1Seen.set(s.name, s)
 }
 
-// ---------------------------------------------------------------- 7. emit
+// 7. emit
 
 const round = (p) => [Number(p[0].toFixed(PRECISION)), Number(p[1].toFixed(PRECISION))]
 const features = []

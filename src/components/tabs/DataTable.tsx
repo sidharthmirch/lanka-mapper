@@ -8,6 +8,7 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import { YEAR_PLATE, YearPlateButton, YearSlider } from '@/components/ui/YearControls'
+import { seriesValues } from '@/lib/displayedValues'
 import { onRadioGroupKeyDown } from '@/lib/radioGroupKeys'
 import ChangeBaseSelect from '@/components/ui/ChangeBaseSelect'
 import type { AppTab, DatasetManifestEntry, MeasureSpec, TabularData } from '@/types'
@@ -45,10 +46,7 @@ interface DataTableProps {
   loading: boolean
   /** Flag / withhold from the data-quality register for a region (and metric column) in this year. */
   qualityAt?: (region: string, metric?: string) => ValueQuality | null
-  /**
-   * The rate the map shows when it divides the published value by a
-   * denominator: shown beside the published value, with the denominator named.
-   */
+  /** The map's rate (published value over a denominator), shown beside the published value with the denominator named. */
   rate?: {
     model: RegionModel
     measure: MeasureSpec
@@ -90,7 +88,7 @@ function numericCell(cell: unknown): number | null {
 
 /** All values of a region × year series, or the fallback when there is no series. */
 function pooledValues(series: Record<string, Record<number, number>> | undefined, fallback: number[]): number[] {
-  const values = Object.values(series ?? {}).flatMap((byYear) => Object.values(byYear)).filter(Number.isFinite)
+  const values = series ? seriesValues(series) : []
   return values.length > 0 ? values : fallback
 }
 
@@ -137,11 +135,9 @@ function YearBar({ year, years, disabled, compact, onChange }: { year: number; y
 }
 
 /**
- * The table answers "how do the regions compare this year?": ranked, with the
- * unit once in the header, grouped full-precision figures that share their
- * decimals, share of total for additive measures, and change since each
- * region's previous observation. It shares year and selection with the map
- * and plots; the published rows stay one toggle away.
+ * Answers "how do the regions compare this year?": ranked rows, unit once in the header, full-precision
+ * figures sharing decimals, share of total (additive measures) and change since the previous observation.
+ * Year and selection are shared with the map and plots; published rows are one toggle away.
  */
 export default function DataTable({
   tableData,
@@ -259,7 +255,7 @@ export default function DataTable({
     </th>
   )
 
-  // Raw source rows ----------------------------------------------------------
+  // Raw source rows
   const rawRows = useMemo(() => {
     if (!tableData) return []
     const q = deferredQuery.trim().toLowerCase()

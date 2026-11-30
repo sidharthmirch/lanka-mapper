@@ -3,16 +3,13 @@
  * `PipelineStatus` / `PipelineJobStatus` in src/types/index.ts.
  *
  * Rules:
- * - A failed run sets status 'failed' + message + lastAttemptAt and keeps
- *   lastSuccessAt / dataAsOf, because the job never overwrites the last good
- *   data file.
- * - A successful run is 'ok' unless its freshness basis is older than
- *   `staleAfterHours`, in which case it is 'stale'. Every run also re-evaluates
- *   jobs it did not run, so an idle pipeline turns stale instead of claiming 'ok'.
- * - Messages are stable strings (no clocks or counters), and an unchanged
- *   outcome inside HEARTBEAT_HOURS keeps the previous timestamps, so the file
- *   (and therefore git + the Pages deploy) only changes when something real
- *   changes, or at most about once a day as a liveness heartbeat.
+ * - A failed run sets status 'failed' + message + lastAttemptAt and keeps lastSuccessAt / dataAsOf
+ *   (a job never overwrites the last good data file).
+ * - A successful run is 'ok' unless its freshness basis is older than `staleAfterHours` ('stale').
+ *   Every run also re-evaluates jobs it did not run, so an idle pipeline turns stale instead of claiming 'ok'.
+ * - Messages are stable strings (no clocks or counters), and an unchanged outcome inside
+ *   HEARTBEAT_HOURS keeps the previous timestamps, so the file (and the git + Pages deploy) changes
+ *   only on a real change, or about once a day as a heartbeat.
  */
 import { STATUS_PATH, prettyJson, readJson, writeTextIfChanged } from './files.mjs'
 

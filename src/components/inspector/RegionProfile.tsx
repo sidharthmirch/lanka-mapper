@@ -88,12 +88,7 @@ function ActionButton({ children, onClick, pressed }: { children: ReactNode; onC
   )
 }
 
-/**
- * One readout for the selected region: its value, rank, share of the total
- * (additive measures only), distance from the district and provincial means,
- * change since its previous observation, and where it sits on every curated
- * district indicator.
- */
+/** Readout for the selected region: value, rank, share of total (additive only), distance from district and provincial means, change since the previous observation, and its place on every curated district indicator. */
 export default function RegionProfile({
   name,
   model,
