@@ -10,7 +10,8 @@ import { seriesYearMatrix, type MatrixOrder } from '@/lib/plotLens'
 import { useAppStore } from '@/store'
 import { hoverEnter, hoverLeave } from '@/store/hover'
 import { onRadioGroupKeyDown } from '@/lib/radioGroupKeys'
-import { clip, LensCaption, NoDataPattern, omittedText, useElementSize, type LensViewProps } from './lensShared'
+import { slotScale, useElementSize } from '@/components/charts/chartKit'
+import { clip, LensCaption, NoDataPattern, omittedText, type LensViewProps } from './lensShared'
 
 const MAX_ROWS = 40
 const ROW_H = 20
@@ -47,6 +48,9 @@ export default function PlotGrid(props: LensViewProps) {
   const top = 20
   const rowH = Math.max(ROW_H, Math.min(34, Math.floor((height - top - 4) / Math.max(1, rows.length))))
   const h = top + rows.length * rowH
+  const col = slotScale(years, labelW, labelW + cellW * years.length)
+  const row = slotScale(rows.map((r) => r.name), top, h)
+  const colX = (yr: number) => col(yr) ?? labelW
 
   const leave = (name: string) => {
     hoverLeave(name, 'plot')
@@ -82,10 +86,10 @@ export default function PlotGrid(props: LensViewProps) {
           <svg width={width} height={h} className="block" onMouseLeave={() => setReadout(null)}>
             <defs><NoDataPattern id={patternId} isDark={isDark} /></defs>
             {years.map((yr, j) => (j % everyK === 0 || yr === currentYear) && (
-              <text key={yr} x={labelW + cellW * (j + 0.5)} y={13} textAnchor="middle" fontSize={11} fontWeight={yr === currentYear ? 700 : 400} fill={yr === currentYear ? 'var(--ink)' : 'var(--ink-3)'} className="num">{yr}</text>
+              <text key={yr} x={colX(yr) + cellW / 2} y={13} textAnchor="middle" fontSize={11} fontWeight={yr === currentYear ? 700 : 400} fill={yr === currentYear ? 'var(--ink)' : 'var(--ink-3)'} className="num">{yr}</text>
             ))}
-            {rows.map((r, i) => {
-              const yTop = top + i * rowH
+            {rows.map((r) => {
+              const yTop = row(r.name) ?? top
               const isSelected = r.name === selectedKey
               const isHovered = r.name === hoveredKey
               return (
@@ -99,7 +103,7 @@ export default function PlotGrid(props: LensViewProps) {
                     return (
                       <rect
                         key={years[j]}
-                        x={labelW + cellW * j}
+                        x={colX(years[j])}
                         y={yTop + 1}
                         width={Math.max(1, cellW - 1)}
                         height={rowH - 2}
@@ -118,7 +122,7 @@ export default function PlotGrid(props: LensViewProps) {
               )
             })}
             {years.includes(currentYear) && (
-              <rect x={labelW + cellW * years.indexOf(currentYear)} y={top - 2} width={cellW} height={rows.length * rowH + 2} fill="none" stroke="var(--ink)" strokeWidth={1} pointerEvents="none" />
+              <rect x={colX(currentYear)} y={top - 2} width={cellW} height={rows.length * rowH + 2} fill="none" stroke="var(--ink)" strokeWidth={1} pointerEvents="none" />
             )}
           </svg>
         )}

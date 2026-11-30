@@ -3,7 +3,9 @@
 import { useMemo } from 'react'
 import { formatValue, measureUnitLabel, niceTicks } from '@/lib/formatDataValue'
 import { dodgeLabels, slopeEndpoints, slopePairs } from '@/lib/plotLens'
-import { clip, hoverHandlers, LensCaption, linear, mutedInk, omittedText, pressable, useElementSize, type LensViewProps } from './lensShared'
+import { extent } from 'd3-array'
+import { tickScale, useElementSize, ValueGrid } from '@/components/charts/chartKit'
+import { clip, hoverHandlers, LensCaption, mutedInk, omittedText, pressable, type LensViewProps } from './lensShared'
 
 const LABEL_GAP = 14
 
@@ -21,8 +23,7 @@ export default function PlotSlope(props: LensViewProps) {
   if (!ends || !slope) return null
 
   const values = slope.rows.flatMap((r) => [r.start, r.end])
-  const lo = Math.min(...values)
-  const hi = Math.max(...values)
+  const [lo = 0, hi = 0] = extent(values)
   const { ticks, step } = niceTicks(lo, hi, 5, measure.additive && lo >= 0)
   const narrow = width < 520
   const labelChars = narrow ? 11 : 20
@@ -32,7 +33,7 @@ export default function PlotSlope(props: LensViewProps) {
   const h = Math.max(240, height)
   const x0 = m.left
   const x1 = Math.max(m.left + 60, width - m.right)
-  const y = linear(ticks[0], ticks[ticks.length - 1], h - m.bottom, m.top)
+  const y = tickScale(ticks, h - m.bottom, m.top)
   const muted = mutedInk(isDark)
   const emphasised = (n: string) => n === selectedKey || compared.has(n) || n === hoveredKey || colorOf.has(n)
   const colorFor = (n: string) => colorOf.get(n) ?? (n === selectedKey || n === hoveredKey ? 'var(--ink)' : muted)
@@ -55,12 +56,7 @@ export default function PlotSlope(props: LensViewProps) {
       <div ref={ref} className="min-h-[260px] flex-1" data-testid="plot-canvas" role="figure" aria-label={`Slope chart: ${title}, ${ends[0]} to ${ends[1]}`} aria-describedby={summaryId}>
         {width > 0 && (
           <svg width={width} height={h} className="block overflow-visible">
-            {ticks.map((t) => (
-              <g key={t}>
-                <line x1={x0} x2={x1} y1={y(t)} y2={y(t)} stroke="var(--rule)" strokeDasharray="2 4" />
-                <text x={(x0 + x1) / 2} y={y(t) - 3} textAnchor="middle" fontSize={11} fill="var(--ink-3)">{formatValue(t, measure, 'axis', { step, domain: ticks })}</text>
-              </g>
-            ))}
+            <ValueGrid ticks={ticks} y={y} x0={x0} x1={x1} labels="centre" format={(t) => formatValue(t, measure, 'axis', { step, domain: ticks })} />
             {[x0, x1].map((x, i) => (
               <g key={x}>
                 <line x1={x} x2={x} y1={m.top - 6} y2={h - m.bottom} stroke="var(--rule-strong)" />

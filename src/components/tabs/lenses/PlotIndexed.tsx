@@ -6,7 +6,8 @@ import { lineSegments, needsObservationMarkers } from '@/lib/lineGaps'
 import { dodgeLabels, INDEXED_MEASURE, indexToBase } from '@/lib/plotLens'
 import { useAppStore } from '@/store'
 import ChangeBaseSelect from '@/components/ui/ChangeBaseSelect'
-import { clip, hoverHandlers, LensCaption, linear, mutedInk, omittedText, pressable, useElementSize, type LensViewProps } from './lensShared'
+import { seriesPath, tickScale, useElementSize, ValueGrid, yearScale } from '@/components/charts/chartKit'
+import { clip, hoverHandlers, LensCaption, mutedInk, omittedText, pressable, type LensViewProps } from './lensShared'
 
 /**
  * Indexed: each picked series as 100 at a common base year, so growth compares
@@ -28,8 +29,8 @@ export default function PlotIndexed(props: LensViewProps) {
   const narrow = width < 520
   const m = { top: 14, bottom: 26, left: 52, right: narrow ? 92 : 160 }
   const h = Math.max(260, height)
-  const x = linear(years[0], years[years.length - 1] === years[0] ? years[0] + 1 : years[years.length - 1], m.left, Math.max(m.left + 60, width - m.right))
-  const y = linear(ticks[0], ticks[ticks.length - 1], h - m.bottom, m.top)
+  const x = yearScale(years, m.left, Math.max(m.left + 60, width - m.right))
+  const y = tickScale(ticks, h - m.bottom, m.top)
   const muted = mutedInk(isDark)
   const fmt = (v: number) => formatValue(v, INDEXED_MEASURE, 'table', { domain: all })
   const fmtAxis = (v: number) => formatValue(v, INDEXED_MEASURE, 'table', { step, domain: ticks })
@@ -54,19 +55,15 @@ export default function PlotIndexed(props: LensViewProps) {
       <div ref={ref} className="min-h-[280px] flex-1" data-testid="plot-canvas" role="figure" aria-label={`Indexed lines, ${indexed.baseYear} = 100: ${title}`} aria-describedby={summaryId}>
         {width > 0 && (
           <svg width={width} height={h} className="block overflow-visible">
-            {ticks.map((t) => (
-              <g key={t}>
-                <line x1={x(years[0])} x2={x(years[years.length - 1])} y1={y(t)} y2={y(t)} stroke="var(--rule)" strokeDasharray="2 4" />
-                <text x={m.left - 6} y={y(t) + 4} textAnchor="end" fontSize={12} fill="var(--ink-2)" className="num">{fmtAxis(t)}</text>
-              </g>
-            ))}
+            <ValueGrid ticks={ticks} y={y} x0={x(years[0])} x1={x(years[years.length - 1])} format={fmtAxis} />
             <line x1={x(years[0])} x2={x(years[years.length - 1])} y1={y(100)} y2={y(100)} stroke="var(--ink-2)" strokeWidth={1.5} />
             {years.includes(currentYear) && <line x1={x(currentYear)} x2={x(currentYear)} y1={m.top} y2={h - m.bottom} stroke={muted} strokeDasharray="4 3" />}
             {xTicks.map((yr) => (
               <text key={yr} x={x(yr)} y={h - m.bottom + 16} textAnchor="middle" fontSize={12} fill="var(--ink-2)" className="num" {...pressable(`Show ${yr}`, () => onYearChange(yr))}>{yr}</text>
             ))}
             {names.map((n) => {
-              const { segments, isolated } = lineSegments(years, indexed.values[n])
+              const { isolated } = lineSegments(years, indexed.values[n])
+              const d = seriesPath(years, (yr) => indexed.values[n][yr], x, y)
               const color = colorOf.get(n) ?? 'var(--ink)'
               const isSelected = n === selectedKey
               const isHovered = n === hoveredKey
@@ -74,12 +71,8 @@ export default function PlotIndexed(props: LensViewProps) {
               const marks = markAll ? years.filter((yr) => Number.isFinite(indexed.values[n][yr])) : isolated
               return (
                 <g key={n} {...pressable(`Select ${n}`, () => onSelectRegion(n))} {...hoverHandlers(n)} opacity={faded ? 0.5 : 1}>
-                  {segments.map((seg) => (
-                    <g key={seg[0]}>
-                      <polyline points={seg.map((yr) => `${x(yr)},${y(indexed.values[n][yr])}`).join(' ')} fill="none" stroke="transparent" strokeWidth={12} />
-                      <polyline points={seg.map((yr) => `${x(yr)},${y(indexed.values[n][yr])}`).join(' ')} fill="none" stroke={color} strokeWidth={isSelected || isHovered ? 3 : 2} strokeDasharray={compared.has(n) ? '6 3' : undefined} />
-                    </g>
-                  ))}
+                  <path d={d} fill="none" stroke="transparent" strokeWidth={12} />
+                  <path d={d} fill="none" stroke={color} strokeWidth={isSelected || isHovered ? 3 : 2} strokeDasharray={compared.has(n) ? '6 3' : undefined} />
                   {marks.map((yr) => <circle key={yr} cx={x(yr)} cy={y(indexed.values[n][yr])} r={2.5} fill={color} />)}
                 </g>
               )

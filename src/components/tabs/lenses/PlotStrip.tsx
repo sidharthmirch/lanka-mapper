@@ -3,7 +3,10 @@
 import { useMemo } from 'react'
 import { formatValue, measureUnitLabel, niceTicks } from '@/lib/formatDataValue'
 import { dodgeLabels, stripColumns } from '@/lib/plotLens'
-import { clip, hoverHandlers, LensCaption, linear, mutedInk, pressable, useElementSize, type LensViewProps } from './lensShared'
+import { extent } from 'd3-array'
+import { line } from 'd3-shape'
+import { slotScale, tickScale, useElementSize, ValueGrid } from '@/components/charts/chartKit'
+import { clip, hoverHandlers, LensCaption, mutedInk, pressable, type LensViewProps } from './lensShared'
 
 /** Stable horizontal offset for a dot, so the same region sits in the same place every year. */
 function jitter(name: string): number {
@@ -24,16 +27,16 @@ export default function PlotStrip(props: LensViewProps) {
   const columns = useMemo(() => stripColumns(seriesData, years), [seriesData, years])
   const values = columns.flatMap((c) => c.points.map((p) => p.value))
   if (values.length === 0) return null
-  const lo = Math.min(...values)
-  const hi = Math.max(...values)
+  const [lo = 0, hi = 0] = extent(values)
   const { ticks, step } = niceTicks(lo, hi, 5, measure.additive && lo >= 0)
   const narrow = width < 520
   const m = { top: 12, bottom: 40, left: 56, right: narrow ? 84 : 140 }
   const h = Math.max(260, height)
   const plotW = Math.max(60, width - m.left - m.right)
-  const band = plotW / Math.max(1, columns.length)
-  const cx = (i: number) => m.left + band * (i + 0.5)
-  const y = linear(ticks[0], ticks[ticks.length - 1], h - m.bottom, m.top)
+  const column = slotScale(columns.map((_, i) => i), m.left, m.left + plotW)
+  const band = column.bandwidth()
+  const cx = (i: number) => (column(i) ?? m.left) + band / 2
+  const y = tickScale(ticks, h - m.bottom, m.top)
   const muted = mutedInk(isDark)
   const fmtAxis = (v: number) => formatValue(v, measure, 'axis', { step, domain: ticks })
   const traced = Array.from(new Set([...Array.from(colorOf.keys()), ...(selectedKey ? [selectedKey] : []), ...Array.from(compared)]))
@@ -53,12 +56,7 @@ export default function PlotStrip(props: LensViewProps) {
       <div ref={ref} className="min-h-[280px] flex-1" data-testid="plot-canvas" role="figure" aria-label={`Dot strip by year: ${title}`} aria-describedby={summaryId}>
         {width > 0 && (
           <svg width={width} height={h} className="block overflow-visible">
-            {ticks.map((t) => (
-              <g key={t}>
-                <line x1={m.left} x2={m.left + plotW} y1={y(t)} y2={y(t)} stroke="var(--rule)" strokeDasharray="2 4" />
-                <text x={m.left - 6} y={y(t) + 4} textAnchor="end" fontSize={12} fill="var(--ink-2)" className="num">{fmtAxis(t)}</text>
-              </g>
-            ))}
+            <ValueGrid ticks={ticks} y={y} x0={m.left} x1={m.left + plotW} format={fmtAxis} />
             {columns.map((c, i) => (
               <g key={c.year}>
                 <rect
@@ -71,9 +69,10 @@ export default function PlotStrip(props: LensViewProps) {
               </g>
             ))}
             {traced.map((name) => {
-              const pts = columns.flatMap((c, i) => (Number.isFinite(seriesData[name]?.[c.year]) ? [`${dotX(i, name)},${y(seriesData[name][c.year])}`] : []))
+              // Joined across the years it has, skipping a missing year: columns are data years, not time.
+              const pts = columns.flatMap((c, i) => (Number.isFinite(seriesData[name]?.[c.year]) ? [[dotX(i, name), y(seriesData[name][c.year])] as [number, number]] : []))
               return pts.length > 1
-                ? <polyline key={`t-${name}`} points={pts.join(' ')} fill="none" stroke={colorOf.get(name) ?? 'var(--ink)'} strokeWidth={name === selectedKey ? 2 : 1.25} strokeDasharray={compared.has(name) ? '5 3' : undefined} pointerEvents="none" />
+                ? <path key={`t-${name}`} d={line()(pts) ?? ''} fill="none" stroke={colorOf.get(name) ?? 'var(--ink)'} strokeWidth={name === selectedKey ? 2 : 1.25} strokeDasharray={compared.has(name) ? '5 3' : undefined} pointerEvents="none" />
                 : null
             })}
             {columns.map((c, i) => (

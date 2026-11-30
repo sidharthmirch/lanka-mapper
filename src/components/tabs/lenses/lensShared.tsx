@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import type { MeasureSpec } from '@/types'
 import type { PlotDataProfile, SeriesData } from '@/lib/plotLens'
 import { SERIES_MUTED } from '@/lib/seriesPalette'
@@ -62,31 +62,6 @@ export function pressable(label: string, onPress: () => void) {
     },
     style: { cursor: 'pointer' },
   } as const
-}
-
-/**
- * Width and height of an element, kept current with a ResizeObserver. Returns
- * a callback ref, so an element that mounts later (after a lens switch) is
- * still observed, plus the element itself.
- */
-export function useElementSize<T extends HTMLElement>() {
-  const [el, setEl] = useState<T | null>(null)
-  const [size, setSize] = useState({ width: 0, height: 0 })
-  useEffect(() => {
-    if (!el) return undefined
-    const update = () => setSize((s) => (s.width === el.clientWidth && s.height === el.clientHeight ? s : { width: el.clientWidth, height: el.clientHeight }))
-    update()
-    const ro = new ResizeObserver(update)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [el])
-  return [setEl, size, el] as const
-}
-
-/** Linear map from a data domain to a pixel range. */
-export function linear(d0: number, d1: number, r0: number, r1: number) {
-  const span = d1 - d0 || 1
-  return (v: number) => r0 + ((v - d0) / span) * (r1 - r0)
 }
 
 /** Shorten a label to `max` characters with an ellipsis. */

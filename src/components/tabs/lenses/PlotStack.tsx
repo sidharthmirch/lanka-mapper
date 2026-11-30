@@ -5,7 +5,9 @@ import { formatShare, formatValue, measureUnitLabel, niceTicks } from '@/lib/for
 import { seriesPalette } from '@/lib/seriesPalette'
 import { dodgeLabels, LINE_CAP, OTHER_BAND, stackLayout } from '@/lib/plotLens'
 import { orderSeriesByMagnitude } from '@/lib/seriesOrder'
-import { clip, hoverHandlers, LensCaption, linear, mutedInk, pressable, useElementSize, type LensViewProps } from './lensShared'
+import { max } from 'd3-array'
+import { bandPath, slotScale, tickScale, useElementSize, ValueGrid, yearScale } from '@/components/charts/chartKit'
+import { clip, hoverHandlers, LensCaption, mutedInk, pressable, type LensViewProps } from './lensShared'
 
 /** Annual and evenly spaced: an area reads honestly; otherwise bars, so nothing is drawn between observations (D17). */
 function drawAsBars(years: readonly number[]): boolean {
@@ -38,7 +40,7 @@ export default function PlotStack(props: LensViewProps & { mode: 'absolute' | 's
   if (stack.years.length === 0) return null
 
   const totals = stack.years.map((y) => stack.totals[y])
-  const { ticks, step } = mode === 'share' ? { ticks: [0, 0.25, 0.5, 0.75, 1], step: 0.25 } : niceTicks(0, Math.max(...totals), 5, true)
+  const { ticks, step } = mode === 'share' ? { ticks: [0, 0.25, 0.5, 0.75, 1], step: 0.25 } : niceTicks(0, max(totals) ?? 0, 5, true)
   const fmtAxis = (v: number) => (mode === 'share' ? formatShare(v, 0) : formatValue(v, measure, 'axis', { step, domain: ticks }))
   const fmtValue = (v: number) => (mode === 'share' ? formatShare(v) : formatValue(v, measure, 'inline', { withUnit: false, domain: totals }))
   const narrow = width < 520
@@ -49,25 +51,18 @@ export default function PlotStack(props: LensViewProps & { mode: 'absolute' | 's
   const valueAt = (b: (typeof stack.bands)[number]) => (b.points.find((pt) => pt.year === shownYear) ?? b.points[b.points.length - 1]).value
   const h = Math.max(260, height)
   const plotW = Math.max(60, width - m.left - m.right)
-  const y = linear(ticks[0], ticks[ticks.length - 1], h - m.bottom, m.top)
-  const lo = stack.years[0]
-  const hi = stack.years[stack.years.length - 1]
-  const bandW = plotW / stack.years.length
-  const xOf = bars
-    ? (yr: number) => m.left + bandW * (stack.years.indexOf(yr) + 0.5)
-    : linear(lo, hi === lo ? lo + 1 : hi, m.left, m.left + plotW)
+  const y = tickScale(ticks, h - m.bottom, m.top)
+  // Bars: one slot per stacked year, the bar 72% of it. Areas: calendar years to scale.
+  const slot = slotScale(stack.years, m.left, m.left + plotW, 0.28)
+  const bandW = slot.step()
+  const barW = slot.bandwidth()
+  const timeX = yearScale(stack.years, m.left, m.left + plotW)
+  const xOf = bars ? (yr: number) => (slot(yr) ?? m.left) + barW / 2 : (yr: number) => timeX(yr)
   const last = stack.years[stack.years.length - 1]
   const labelY = dodgeLabels(stack.bands.map((b) => {
     const p = b.points[b.points.length - 1]
     return y((p.y0 + p.y1) / 2)
   }), 14, m.top, h - m.bottom)
-  // Consecutive complete years form one area; a skipped year breaks it.
-  const runs: number[][] = []
-  for (const yr of years) {
-    if (!stack.years.includes(yr)) { if (runs.length && runs[runs.length - 1].length) runs.push([]); continue }
-    if (!runs.length) runs.push([])
-    runs[runs.length - 1].push(yr)
-  }
   const shownYear = readYear ?? (stack.years.includes(currentYear) ? currentYear : last)
 
   return (
@@ -84,12 +79,7 @@ export default function PlotStack(props: LensViewProps & { mode: 'absolute' | 's
       <div ref={ref} className="min-h-[280px] flex-1" data-testid="plot-canvas" role="figure" aria-label={`${mode === 'share' ? '100% stacked' : 'Stacked'} ${bars ? 'bars' : 'area'}: ${title}`} aria-describedby={summaryId}>
         {width > 0 && (
           <svg width={width} height={h} className="block overflow-visible" onMouseLeave={() => setReadYear(null)}>
-            {ticks.map((t) => (
-              <g key={t}>
-                <line x1={m.left} x2={m.left + plotW} y1={y(t)} y2={y(t)} stroke="var(--rule)" strokeDasharray={t === 0 ? undefined : '2 4'} />
-                <text x={m.left - 6} y={y(t) + 4} textAnchor="end" fontSize={12} fill="var(--ink-2)" className="num">{fmtAxis(t)}</text>
-              </g>
-            ))}
+            <ValueGrid ticks={ticks} y={y} x0={m.left} x1={m.left + plotW} format={fmtAxis} solidZero />
             {stack.bands.map((b, i) => {
               const color = hue(b.key, i)
               const single = b.key !== OTHER_BAND
@@ -100,17 +90,16 @@ export default function PlotStack(props: LensViewProps & { mode: 'absolute' | 's
                 <g key={b.key} {...events} opacity={hoveredKey && single && !isHovered && !isSelected ? 0.75 : 1}>
                   {bars
                     ? b.points.map((p) => (
-                      <rect key={p.year} x={xOf(p.year) - bandW * 0.36} width={bandW * 0.72} y={y(p.y1)} height={Math.max(0, y(p.y0) - y(p.y1))} fill={color} stroke="var(--surface)" strokeWidth={1} onMouseEnter={() => setReadYear(p.year)} />
+                      <rect key={p.year} x={slot(p.year)} width={barW} y={y(p.y1)} height={Math.max(0, y(p.y0) - y(p.y1))} fill={color} stroke="var(--surface)" strokeWidth={1} onMouseEnter={() => setReadYear(p.year)} />
                     ))
-                    : runs.filter((r) => r.length > 0).map((run) => {
-                      const pts = b.points.filter((p) => run.includes(p.year))
-                      const d = `M${pts.map((p) => `${xOf(p.year)},${y(p.y1)}`).join('L')}L${[...pts].reverse().map((p) => `${xOf(p.year)},${y(p.y0)}`).join('L')}Z`
-                      return <path key={run[0]} d={d} fill={color} stroke="var(--surface)" strokeWidth={1} />
-                    })}
-                  {(isSelected || isHovered) && b.points.map((p) => (
-                    bars
-                      ? <rect key={`o-${p.year}`} x={xOf(p.year) - bandW * 0.36} width={bandW * 0.72} y={y(p.y1)} height={Math.max(0, y(p.y0) - y(p.y1))} fill="none" stroke="var(--ink)" strokeWidth={2} pointerEvents="none" />
-                      : null
+                    : (() => {
+                      // A skipped year breaks the area: nothing is drawn between complete years across a gap (D82).
+                      const at = new Map(b.points.map((p) => [p.year, p]))
+                      const d = bandPath(years, (yr) => at.has(yr), xOf, (yr) => y(at.get(yr)!.y0), (yr) => y(at.get(yr)!.y1))
+                      return <path d={d} fill={color} stroke="var(--surface)" strokeWidth={1} />
+                    })()}
+                  {(isSelected || isHovered) && bars && b.points.map((p) => (
+                    <rect key={`o-${p.year}`} x={slot(p.year)} width={barW} y={y(p.y1)} height={Math.max(0, y(p.y0) - y(p.y1))} fill="none" stroke="var(--ink)" strokeWidth={2} pointerEvents="none" />
                   ))}
                 </g>
               )
