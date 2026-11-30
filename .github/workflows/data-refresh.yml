@@ -93,6 +93,9 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Install dependencies
+        # The validator imports the app's own parsing rules, which need their packages.
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Validate curated datasets and upstream catalogs
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -104,7 +107,6 @@ jobs:
         if: ${{ !cancelled() }}
         continue-on-error: true
         run: |
-          npm ci --ignore-scripts --no-audit --no-fund
           if ! npm run --silent review:datasets -- --markdown --check >> "$GITHUB_STEP_SUMMARY"; then
             echo "::warning title=Map decisions pending::Datasets need a map-decision review (npm run review:datasets); see the job summary."
             exit 1

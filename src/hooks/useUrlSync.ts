@@ -87,19 +87,23 @@ function sliceOf(state: ReturnType<typeof useAppStore.getState>): SyncedSlice {
 
 const sourceKey = (v: SourceView | null | undefined) => (v ? `${v.id}#${v.section ?? ''}` : '')
 
-/** Apply a URL (back/forward) to the store without writing history. */
-function applyUrlState(url: UrlAnalysisState) {
+/** True while a Back/Forward URL is being applied: the store's intermediate updates must not write history. */
+let applyingUrl = 0
+
+/** Apply a URL (back/forward) to the store. The URL leaves out the map tab and a dataset's default metric, so their absence means exactly those. */
+async function applyUrlState(url: UrlAnalysisState): Promise<void> {
   const store = useAppStore.getState()
-  if (url.tab && url.tab !== store.currentTab) store.setCurrentTab(url.tab)
+  const tab = url.dataset ? url.tab ?? 'map' : url.tab
+  if (tab && tab !== store.currentTab) store.setCurrentTab(tab)
   const datasetChanged = url.dataset && url.dataset !== store.currentDataset
-  const metricChanged = url.metric !== undefined && url.metric !== store.selectedMetric
+  const metric = url.metric ?? store.datasetManifest.find((d) => d.id === url.dataset)?.defaultMetric ?? undefined
+  const metricChanged = metric !== undefined && metric !== store.selectedMetric
   if (url.dataset && (datasetChanged || metricChanged)) {
-    void store.loadDataset(url.dataset, url.year ?? store.currentYear, url.metric).then(() => {
-      useAppStore.getState().setValueMode(url.norm ?? 'auto')
-      useAppStore.getState().setPlotLens(url.lens ?? null)
-      useAppStore.getState().setChangeBase(url.base ?? null)
-      useAppStore.getState().selectRegion(url.region || null)
-    })
+    await store.loadDataset(url.dataset, url.year ?? store.currentYear, metric)
+    useAppStore.getState().setValueMode(url.norm ?? 'auto')
+    useAppStore.getState().setPlotLens(url.lens ?? null)
+    useAppStore.getState().setChangeBase(url.base ?? null)
+    useAppStore.getState().selectRegion(url.region || null)
     return
   }
   if ((url.lens ?? null) !== store.plotLens) store.setPlotLens(url.lens ?? null)
@@ -117,6 +121,7 @@ export function useUrlSync(enabled: boolean) {
     if (!enabled || typeof window === 'undefined') return undefined
 
     const write = (state: ReturnType<typeof useAppStore.getState>, prev: ReturnType<typeof useAppStore.getState>) => {
+      if (applyingUrl > 0) return
       if (!state.currentDataset || state.datasetManifest.length === 0) return
       const next = buildUrlSearch(sliceOf(state))
       if (next === window.location.search) return
@@ -139,7 +144,18 @@ export function useUrlSync(enabled: boolean) {
     }
 
     const unsubscribe = useAppStore.subscribe(write)
-    const onPopState = () => applyUrlState(readUrlState(window.location.search))
+    // Back/Forward: apply the entry, then settle the address once if the app normalised anything (an unsupported year, say).
+    const onPopState = () => {
+      applyingUrl += 1
+      void applyUrlState(readUrlState(window.location.search)).catch(() => undefined).then(() => {
+        applyingUrl -= 1
+        if (applyingUrl > 0) return
+        const state = useAppStore.getState()
+        if (!state.currentDataset) return
+        const search = buildUrlSearch(sliceOf(state))
+        if (search !== window.location.search) window.history.replaceState(null, '', `${window.location.pathname}${search}${window.location.hash}`)
+      })
+    }
     window.addEventListener('popstate', onPopState)
     return () => {
       unsubscribe()

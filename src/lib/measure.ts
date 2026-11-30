@@ -575,6 +575,9 @@ export function parsePeriodKey(raw: string | number): PeriodKey | null {
   const t = String(raw).trim()
   let m = t.match(/^(\d{4})$/)
   if (m) return { year: Number(m[1]), month: null }
+  // A hyphenated pair past 12 that is the next year is a fiscal year ("2019-20"); "2011-12" stays December 2011.
+  m = t.match(/^(\d{4})-(\d{2})$/)
+  if (m && Number(m[2]) === (Number(m[1]) + 1) % 100 && Number(m[2]) > 12) return { year: Number(m[1]), month: null }
   m = t.match(/^(\d{4})-(\d{1,2})(?:-\d{1,2})?(?:T.*)?$/)
   if (m) {
     const month = Number(m[2])

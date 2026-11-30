@@ -35,6 +35,8 @@ describe('formatValue precision contract', () => {
     [2309810, persons, 'tooltip', {}, sp('2,309,810 persons')],
     [2309810, persons, 'table', { domain: censusDomain }, '2,309,810'],
     [2309810, persons, 'inline', {}, sp('2.31M persons')],
+    // Rounding up to the next unit takes its suffix: never "1,000K".
+    [999700, persons, 'inline', {}, sp('1M persons')],
     [2309810, persons, 'legend', { domain: censusDomain }, '2.3M'],
     [91950, persons, 'legend', { domain: censusDomain }, '92K'],
     // Counts never show fractional people, even for a derived mean.

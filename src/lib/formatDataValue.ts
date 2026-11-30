@@ -340,6 +340,9 @@ function formatCompact(base: number, measure: MeasureSpec, context: FormatContex
   const decimals = context === 'legend'
     ? (s >= 10 ? 0 : 1)
     : (s >= 100 ? 0 : s >= 10 ? 1 : 2)
+  // 999,700 rounds to 1,000K: once rounding reaches the next unit, use it (1M).
+  const next = Math.round(s) >= 1000 ? compactStepFor(abs * 1000) : null
+  if (next && next[0] > step[0]) return `${groupNumber(base / next[0], context === 'legend' ? 1 : 2, useGrouping, 0)}${next[1]}`
   return `${groupNumber(scaled, decimals, useGrouping, 0)}${step[1]}`
 }
 

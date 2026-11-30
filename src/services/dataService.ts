@@ -110,11 +110,15 @@ export async function fetchDatasetCatalog(options: FetchOptions = {}): Promise<D
 
   try {
     const { ldflk, nuuuwan, local } = catalogProviders
-    const [ldflkCatalog, nuuuwanCatalog, localCatalog] = await Promise.all([
+    // One source being unreachable must not drop the other two: keep whatever loaded.
+    const settled = await Promise.allSettled([
       ldflk.fetchCatalog(options),
       nuuuwan.fetchCatalog(options),
       local.fetchCatalog(options),
     ])
+    if (settled.every((r) => r.status === 'rejected')) return getManifestState()
+    const [ldflkCatalog, nuuuwanCatalog, localCatalog] = settled.map((r) => (r.status === 'fulfilled' ? r.value : []))
+    const complete = settled.every((r) => r.status === 'fulfilled')
 
     // Local (curated) entries first so they surface at the top of the catalog.
     const enriched = [...localCatalog, ...ldflkCatalog, ...nuuuwanCatalog].map(enrichDatasetName)
@@ -130,7 +134,8 @@ export async function fetchDatasetCatalog(options: FetchOptions = {}): Promise<D
       local: localCatalog.length,
     }
 
-    setCache('dataset-catalog', manifest, CATALOG_TTL)
+    // A partial catalog is shown but not cached, so the next sync tries the missing source again.
+    if (complete) setCache('dataset-catalog', manifest, CATALOG_TTL)
     return manifest
   } catch {
     return getManifestState()

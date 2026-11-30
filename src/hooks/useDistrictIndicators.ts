@@ -80,7 +80,10 @@ function loadSnapshot({ entry, label, metric: metricName }: IndicatorSpec): Prom
       if (values.size < 2) return null
       return { entry, label, measure: resolveMeasure(entry, metric, useAppStore.getState().measureOverrides[entry.id]), year, values, domain: Array.from(values.values()) }
     })
-    .catch(() => null)
+    .catch(() => {
+      snapshots.delete(key)
+      return null
+    })
   snapshots.set(key, promise)
   return promise
 }

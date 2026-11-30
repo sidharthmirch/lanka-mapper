@@ -188,6 +188,7 @@ let _loadRequestId = 0
 
 /** De-dupe in-flight loadDataset calls with the same (datasetId, year, metric, forceRefresh). Tab, metric and poll wiring can fire one fetch several times in a render burst; `_loadRequestId` only stops stale *writes*, not duplicate round-trips. */
 const _inFlightLoads = new Map<string, Promise<void>>()
+let _latestLoadKey: string | null = null
 
 function buildLoadDedupKey(datasetId: string, year: number, metric: string | undefined, forceRefresh: boolean): string {
   return `${datasetId}::${year}::${metric ?? ''}::${forceRefresh ? '1' : '0'}`
@@ -416,16 +417,17 @@ export const useAppStore = create<AppState>()(
             : getDefaultMetricForYear(datasetId, supportedYear)
 
           // A new dataset resets granularity and "Show as"; metric/year changes keep the drill level.
-          if (get().currentDataset !== datasetId) {
-            set({ mapAdminLevel: null, valueMode: 'auto' })
-          }
+          // Written in the same update as the dataset, so the URL never records the old dataset with the reset mode.
+          const resetForNewDataset = get().currentDataset !== datasetId ? { mapAdminLevel: null, valueMode: 'auto' as const } : {}
 
           const forceRefresh = Boolean(options.forceRefresh)
           const dedupKey = buildLoadDedupKey(datasetId, supportedYear, selectedMetric, forceRefresh)
           const existing = _inFlightLoads.get(dedupKey)
-          if (existing) {
+          // Reuse a load only while it is still the newest one: after A, B, A the first A is stale and must run again.
+          if (existing && _latestLoadKey === dedupKey) {
             return existing
           }
+          _latestLoadKey = dedupKey
 
           // Silent refresh (same dataset, data on screen): keep the old payload rendered, no spinner.
           const currentState = get()
@@ -440,6 +442,7 @@ export const useAppStore = create<AppState>()(
 
           if (keepExistingRender) {
             set({
+              ...resetForNewDataset,
               error: null,
               currentDataset: datasetId,
               currentYear: supportedYear,
@@ -457,6 +460,7 @@ export const useAppStore = create<AppState>()(
               tableData: null,
               seriesData: {},
               mapFrame: null,
+              ...resetForNewDataset,
               currentDataset: datasetId,
               currentYear: supportedYear,
               selectedMetric,
@@ -540,11 +544,15 @@ export const useAppStore = create<AppState>()(
             const plotSeriesSelection = [selection.selectedProvince ?? selection.selectedDistrict, ...latest.comparisonRegions]
               .reduce((acc, name) => withRegionInPlot(acc, findSeriesKey(seriesData, name)), basePlotSeries)
 
+            // The reader moved the year while this load ran (a background poll): keep their year, drawn from the fresh series.
+            const movedYear = isSameSeries && latest.currentYear !== supportedYear ? buildMapDataAtYear(seriesData, latest.currentYear, resolvedLevel) : []
+            const yearMoved = movedYear.length > 0
+
             set({
-              data,
+              data: yearMoved ? movedYear : data,
               loading: false,
               mapFrame: null,
-              tableData,
+              tableData: yearMoved ? latest.tableData : tableData,
               seriesData,
               plotYearRange: keepPlotChoices && latest.plotYearRange ? latest.plotYearRange : defaultPlotRange,
               plotSeriesSelection,

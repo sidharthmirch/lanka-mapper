@@ -188,6 +188,8 @@ describe('parsePeriodKey', () => {
     ['2024-03-01', { year: 2024, month: 3 }],
     ['2024 Q2', { year: 2024, month: 6 }],
     ['2019/20', { year: 2019, month: null }],
+    ['2019-20', { year: 2019, month: null }],
+    ['2011-12', { year: 2011, month: 12 }],
     ['2012/2013', { year: 2012, month: null }],
     ['2019/22', null],
     ['31.12.2019', null],

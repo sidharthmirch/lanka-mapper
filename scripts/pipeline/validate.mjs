@@ -12,6 +12,7 @@
  *
  * Usage: node scripts/pipeline/validate.mjs
  */
+import fs from 'node:fs'
 import path from 'node:path'
 import { CEB_PATH, SNAPSHOT_DIR, SNAPSHOT_MANIFEST_PATH, STATUS_PATH, readText, relativeToRepo, sha256 } from './lib/files.mjs'
 import { POPULATION_SNAPSHOT_FILE, countPopulationRecords } from './lib/population.mjs'
@@ -56,7 +57,14 @@ function check(file, errors) {
 
 // Catalog snapshots: every manifest entry must exist, parse, validate, and hash-match.
 {
-  const { doc: manifest } = parse(SNAPSHOT_MANIFEST_PATH, { required: false })
+  const { doc: manifest } = parse(SNAPSHOT_MANIFEST_PATH, { required: true })
+  // A snapshot the manifest does not list would be loaded by the app unchecked.
+  const listed = new Set(Object.keys(manifest?.snapshots ?? {}))
+  for (const name of fs.existsSync(SNAPSHOT_DIR) ? fs.readdirSync(SNAPSHOT_DIR) : []) {
+    if (name.endsWith('.json') && name !== path.basename(SNAPSHOT_MANIFEST_PATH) && !listed.has(name)) {
+      problems.push(`${relativeToRepo(path.join(SNAPSHOT_DIR, name))}: not listed in manifest.json`)
+    }
+  }
   for (const [name, meta] of Object.entries(manifest?.snapshots ?? {})) {
     const file = path.join(SNAPSHOT_DIR, name)
     const { text, doc } = parse(file, { required: true })

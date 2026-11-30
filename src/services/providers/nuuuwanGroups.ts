@@ -370,11 +370,29 @@ function majoritySignature(members: Array<{ series: AnalysedSeries }>): string {
   return Array.from(counts.entries()).sort((a, b) => b[1] - a[1])[0][0]
 }
 
-export async function fetchNuuuwanGroups(options: FetchOptions = {}): Promise<Record<string, NuuuwanGroup>> {
+/** A forced refresh that finished this recently is fresh enough: one reload asks for the groups several times. */
+const REFRESH_REUSE_MS = 5000
+let groupsInFlight: Promise<Record<string, NuuuwanGroup>> | null = null
+let groupsRefreshedAt = 0
+
+export function fetchNuuuwanGroups(options: FetchOptions = {}): Promise<Record<string, NuuuwanGroup>> {
   const forceRefresh = Boolean(options.forceRefresh)
-  if (!forceRefresh && nuuuwanCatalogCache && Date.now() < nuuuwanCatalogCache.expiresAt) {
-    return nuuuwanCatalogCache.groupsByKey
+  if (nuuuwanCatalogCache && Date.now() < nuuuwanCatalogCache.expiresAt && (!forceRefresh || Date.now() - groupsRefreshedAt < REFRESH_REUSE_MS)) {
+    return Promise.resolve(nuuuwanCatalogCache.groupsByKey)
   }
+  if (groupsInFlight) return groupsInFlight
+  groupsInFlight = loadNuuuwanGroups(forceRefresh)
+    .then((groups) => {
+      groupsRefreshedAt = Date.now()
+      return groups
+    })
+    .finally(() => {
+      groupsInFlight = null
+    })
+  return groupsInFlight
+}
+
+async function loadNuuuwanGroups(forceRefresh: boolean): Promise<Record<string, NuuuwanGroup>> {
 
   const cacheKey = 'nuuuwan-all-json'
   const cached = getCached<NuuuwanRawSeries[]>(cacheKey, forceRefresh)
