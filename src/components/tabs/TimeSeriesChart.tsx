@@ -1,20 +1,12 @@
 'use client'
 
-import { useCallback, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Box } from '@mui/material'
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ReferenceDot,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
+import { ticks as d3Ticks } from 'd3-array'
+import { scaleLinear } from 'd3-scale'
 import type { AppTab, DatasetManifestEntry, MeasureSpec } from '@/types'
 import { formatShare, formatValue, measureUnitLabel, niceTicks } from '@/lib/formatDataValue'
+import { nearestIndex, seriesPath, spacedTicks, tickScale, useClientLayoutEffect, useElementSize } from '@/components/charts/chartKit'
 import { assignSeriesColors, MAX_SERIES_COLORS, SERIES_MUTED, SERIES_REFERENCE, seriesPalette } from '@/lib/seriesPalette'
 import { axisStartsAtZero, lineSegments, needsObservationMarkers } from '@/lib/lineGaps'
 import { summarizePlot, summarizeRanking, summarizeSlope, summarizeSpread, summarizeStack } from '@/lib/viewSummary'
@@ -43,7 +35,7 @@ import PlotPanels from '@/components/tabs/lenses/PlotPanels'
 import PlotGrid from '@/components/tabs/lenses/PlotGrid'
 import PlotStack from '@/components/tabs/lenses/PlotStack'
 import PlotIndexed from '@/components/tabs/lenses/PlotIndexed'
-import { lensYear, useElementSize, type LensViewProps } from '@/components/tabs/lenses/lensShared'
+import { lensYear, type LensViewProps } from '@/components/tabs/lenses/lensShared'
 import { orderSeriesByMagnitude } from '@/lib/seriesOrder'
 import { sourceShortLabel } from '@/lib/sourceLabels'
 import type { ValueQuality } from '@/lib/qualityRegister'
@@ -80,6 +72,13 @@ interface TimeSeriesChartProps {
 }
 /** The pointer picks the nearest line within this many pixels (D67). */
 const NEAREST_LINE_PX = 28
+/** Value-axis label column, x-axis band, tick length and the gap before the first year. */
+const Y_AXIS_W = 56
+const X_AXIS_H = 30
+const TICK = 6
+const X_PAD = 12
+/** Year labels closer than this are thinned from the left, so the last year always shows. */
+const YEAR_LABEL_GAP = 36
 
 type Row = Record<string, number | null>
 
@@ -107,16 +106,9 @@ function DatasetNote({ text }: { text: string }) {
   )
 }
 
-function nearestYear(sorted: number[], y: number): number {
-  let best = sorted[0] ?? y
-  for (const yy of sorted) if (Math.abs(yy - y) < Math.abs(best - y)) best = yy
-  return best
-}
-
 function yearTicks(min: number, max: number): number[] {
   if (min === max) return [min]
-  const { ticks } = niceTicks(min, max, 7)
-  const ints = ticks.map((t) => Math.round(t)).filter((t, i, arr) => t >= min && t <= max && arr.indexOf(t) === i)
+  const ints = d3Ticks(min, max, 6).map((t) => Math.round(t)).filter((t, i, arr) => t >= min && t <= max && arr.indexOf(t) === i)
   if (!ints.includes(min) && (ints[0] ?? max) - min > (max - min) * 0.08) ints.unshift(min)
   if (!ints.includes(max) && max - (ints[ints.length - 1] ?? min) > (max - min) * 0.08) ints.push(max)
   return ints
@@ -164,8 +156,11 @@ export default function TimeSeriesChart({
   }
   const palette = seriesPalette(isDark)
   const summaryId = useId()
-  const [canvasRef, canvasSize, canvasEl] = useElementSize<HTMLDivElement>()
+  const [canvasRef, canvasSize] = useElementSize<HTMLDivElement>()
   const plotHoverRef = useRef<string | null>(null)
+  const tipRef = useRef<HTMLDivElement | null>(null)
+  // The year under the pointer (or chosen with the arrow keys), with the pointer's height for the tooltip.
+  const [active, setActive] = useState<{ year: number; pointerY: number | null } | null>(null)
   const hovered = useHoveredRegion()
   const sortedYears = useMemo(() => [...years].sort((a, b) => a - b), [years])
   const names = useMemo(() => Object.keys(seriesData), [seriesData])
@@ -285,8 +280,16 @@ export default function TimeSeriesChart({
   // at most five, moved apart to at least 14px in pixel space.
   const narrowCanvas = canvasSize.width > 0 && canvasSize.width < 520
   const labelChars = narrowCanvas ? 10 : 16
-  const lineMargin = useMemo(() => ({ left: 4, right: narrowCanvas ? 96 : 150, top: 18, bottom: 4 }), [narrowCanvas])
-  const endLabels = useMemo(() => {
+  // Plot area inside the canvas: value labels on the left, years below, direct labels in the right margin.
+  const plotArea = {
+    left: 4 + Y_AXIS_W,
+    right: Math.max(4 + Y_AXIS_W + 1, canvasSize.width - (narrowCanvas ? 96 : 150)),
+    top: 18,
+    bottom: Math.max(19, canvasSize.height - 4 - X_AXIS_H),
+  }
+  const xOf = scaleLinear().domain([minYear ?? 0, maxYear ?? 1]).range([plotArea.left + X_PAD, plotArea.right])
+  const yOf = tickScale(yScale.ticks, plotArea.bottom, plotArea.top)
+  const endLabels = (() => {
     const raw = rendered.flatMap((name) => {
       for (let i = lineRows.length - 1; i >= 0; i--) {
         const v = lineRows[i][name]
@@ -294,15 +297,22 @@ export default function TimeSeriesChart({
       }
       return []
     })
-    const lo = yScale.ticks[0]
-    const hi = yScale.ticks[yScale.ticks.length - 1]
-    const plotH = canvasSize.height - lineMargin.top - lineMargin.bottom - 30
-    if (plotH <= 0 || hi <= lo) return raw.map((l) => ({ ...l, labelValue: l.value }))
-    const toPx = (v: number) => lineMargin.top + ((hi - v) / (hi - lo)) * plotH
-    const fromPx = (px: number) => hi - ((px - lineMargin.top) / plotH) * (hi - lo)
-    const placed = dodgeLabels(raw.map((l) => toPx(l.value)), 14, lineMargin.top, lineMargin.top + plotH)
-    return raw.map((l, i) => ({ ...l, labelValue: fromPx(placed[i]) }))
-  }, [rendered, lineRows, yScale.ticks, canvasSize.height, lineMargin])
+    const placed = dodgeLabels(raw.map((l) => yOf(l.value)), 14, plotArea.top, plotArea.bottom)
+    return raw.map((l, i) => ({ ...l, labelY: placed[i] }))
+  })()
+  const shownXTicks = spacedTicks(xTicks, xOf, YEAR_LABEL_GAP)
+  const activeRow = active ? lineRows.find((r) => r.year === active.year) ?? null : null
+
+  // Keep the tooltip inside the canvas: right of and below the point, flipped where it would overflow.
+  useClientLayoutEffect(() => {
+    const el = tipRef.current
+    if (!el || !active) return
+    const ax = xOf(active.year)
+    const ay = active.pointerY ?? plotArea.top
+    const left = ax + 10 + el.offsetWidth > canvasSize.width ? Math.max(0, ax - 10 - el.offsetWidth) : ax + 10
+    const top = ay + 10 + el.offsetHeight > canvasSize.height ? Math.max(0, ay - 10 - el.offsetHeight) : ay + 10
+    el.style.transform = `translate(${left}px, ${top}px)`
+  })
 
   const datasetName = dataset?.name ?? 'Dataset'
   const measureTitle = title ?? [datasetName, metric, unitCaption].filter(Boolean).join(', ')
@@ -380,40 +390,64 @@ export default function TimeSeriesChart({
     })
   }, [shownLens, shownYear, slopeEnds, lensYears, profile.parts, allValues, measure, regionNoun, names, measureTitle, minYear, maxYear, effectiveNames.length, formatInline, rendered, filteredYears, seriesData, changeBase])
 
-  /** Nearest drawn line to the pointer at the hovered year (D67): pixel distance within the plot area. */
-  const handleLineHover = (state: { activeLabel?: unknown } | null, event?: ReactMouseEvent<SVGGraphicsElement>) => {
-    const year = Number(state?.activeLabel)
-    const grid = canvasEl?.querySelector('.recharts-cartesian-grid')
-    const clientY = event?.clientY
-    let next: string | null = null
-    if (Number.isFinite(year) && grid && typeof clientY === 'number') {
-      const rect = grid.getBoundingClientRect()
-      const lo = yScale.ticks[0]
-      const hi = yScale.ticks[yScale.ticks.length - 1]
-      const row = lineRows.find((r) => r.year === year)
-      if (row && rect.height > 0 && hi > lo) {
-        let best = NEAREST_LINE_PX
-        for (const name of rendered) {
-          const v = row[name]
-          if (typeof v !== 'number') continue
-          const py = rect.top + ((hi - v) / (hi - lo)) * rect.height
-          const d = Math.abs(py - clientY)
-          if (d < best) {
-            best = d
-            next = name
-          }
-        }
-      }
-    }
+  const setLineHover = (next: string | null) => {
     const prev = plotHoverRef.current
     if (prev === next) return
     if (prev) hoverLeave(prev, 'plot')
     if (next) hoverEnter(next, 'plot')
     plotHoverRef.current = next
   }
+  /** The observed year nearest the pointer, while it is inside the plot area. */
+  const locate = (event: ReactPointerEvent<SVGSVGElement> | ReactMouseEvent<SVGSVGElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    const px = event.clientX - rect.left
+    const py = event.clientY - rect.top
+    if (px < plotArea.left || px > plotArea.right || py < plotArea.top || py > plotArea.bottom) return null
+    const i = nearestIndex(filteredYears.map((yr) => xOf(yr)), px)
+    return i < 0 ? null : { year: filteredYears[i], pointerY: py }
+  }
+  /** Follow the pointer: the tooltip's year, and the nearest drawn line within reach at that year (D67). */
+  const handlePointerMove = (event: ReactPointerEvent<SVGSVGElement>) => {
+    const at = locate(event)
+    setActive(at)
+    let next: string | null = null
+    const row = at ? lineRows.find((r) => r.year === at.year) : null
+    if (row && at?.pointerY != null) {
+      let best = NEAREST_LINE_PX
+      for (const name of rendered) {
+        const v = row[name]
+        if (typeof v !== 'number') continue
+        const d = Math.abs(yOf(v) - at.pointerY)
+        if (d < best) {
+          best = d
+          next = name
+        }
+      }
+    }
+    setLineHover(next)
+  }
   const clearLineHover = () => {
-    if (plotHoverRef.current) hoverLeave(plotHoverRef.current, 'plot')
-    plotHoverRef.current = null
+    setActive(null)
+    setLineHover(null)
+  }
+  /** Arrow keys read each year as the pointer would; Enter or Space moves the shared year there. */
+  const handlePlotKey = (event: KeyboardEvent<SVGSVGElement>) => {
+    if (filteredYears.length === 0) return
+    const at = active ? filteredYears.indexOf(active.year) : -1
+    const last = filteredYears.length - 1
+    const go = (i: number) => {
+      event.preventDefault()
+      setActive({ year: filteredYears[Math.max(0, Math.min(last, i))], pointerY: null })
+    }
+    if (event.key === 'ArrowRight') go(at < 0 ? last : at + 1)
+    else if (event.key === 'ArrowLeft') go(at < 0 ? last : at - 1)
+    else if (event.key === 'Home') go(0)
+    else if (event.key === 'End') go(last)
+    else if (event.key === 'Escape') setActive(null)
+    else if ((event.key === 'Enter' || event.key === ' ') && active) {
+      event.preventDefault()
+      onYearChange(active.year)
+    }
   }
 
   if (names.length === 0) {
@@ -450,18 +484,15 @@ export default function TimeSeriesChart({
     labelOf,
   }
 
-  const axisTick = { fontSize: 12, fill: chrome.tick }
-  const tooltipContent = ({ active, label, payload }: { active?: boolean; label?: unknown; payload?: ReadonlyArray<{ dataKey?: unknown; value?: unknown }> }) => {
-    if (!active || !payload?.length) return null
-    const rows = payload
-      .map((p) => ({ name: String(p.dataKey), value: typeof p.value === 'number' ? p.value : null }))
-      .filter((r): r is { name: string; value: number } => r.value !== null)
+  const tooltipContent = (year: number, yearRow: Row) => {
+    const label = year
+    const rows = drawOrder
+      .map((name) => ({ name, value: yearRow[name] }))
+      .filter((r): r is { name: string; value: number } => typeof r.value === 'number')
       .sort((a, b) => b.value - a.value)
     // Plotted series the source has no value for in this year: say so rather
     // than let the line's gap pass unexplained.
-    const year = Number(label)
-    const yearRow = lineRows.find((r) => r.year === year)
-    const gaps = yearRow ? rendered.filter((name) => yearRow[name] === null) : []
+    const gaps = rendered.filter((name) => yearRow[name] === null)
     const withheld = gaps.flatMap((name) => {
       const q = qualityAt?.(name, year)
       return q?.action === 'withhold' ? [{ name, text: q.text }] : []
@@ -505,7 +536,7 @@ export default function TimeSeriesChart({
             {x.name}: {x.text}
           </p>
         ))}
-        <p className="mt-1 text-s text-ink-3">Click to move the year here</p>
+        <p className="mt-1 text-s text-ink-3">{active?.pointerY == null ? 'Press Enter to move the year here' : 'Click to move the year here'}</p>
       </div>
     )
   }
@@ -538,7 +569,7 @@ export default function TimeSeriesChart({
 
   return (
     <Box className="h-full overflow-y-auto p-2 sm:p-3">
-      <div className="mx-auto flex min-h-full max-w-[1200px] sm:min-h-[460px] sm:h-full flex-col rounded border border-rule bg-surface p-3 sm:p-4 [&_.recharts-text]:[font-variant-numeric:tabular-nums_lining-nums]">
+      <div className="mx-auto flex min-h-full max-w-[1200px] sm:min-h-[460px] sm:h-full flex-col rounded border border-rule bg-surface p-3 sm:p-4">
         <header className="mb-2 flex flex-wrap items-start justify-between gap-3">
           {headerTitle}
           <nav aria-label="Related views" className="flex flex-wrap gap-1.5">
@@ -587,54 +618,76 @@ export default function TimeSeriesChart({
                 </div>
                 <div
                   ref={canvasRef}
-                  className="min-h-[280px] flex-1"
+                  className="relative min-h-[280px] flex-1"
                   data-testid="plot-canvas"
                   role="figure"
                   aria-label={`Line chart: ${measureTitle}`}
                   aria-describedby={summaryId}
                   onMouseLeave={clearLineHover}
                 >
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart
-                      data={lineRows}
-                      margin={lineMargin}
-                      onClick={(state) => {
-                        const label = Number((state as { activeLabel?: unknown } | null)?.activeLabel)
-                        if (Number.isFinite(label)) onYearChange(nearestYear(sortedYears, label))
-                      }}
-                      onMouseMove={(state, event) => handleLineHover(state as { activeLabel?: unknown }, event)}
-                      onMouseLeave={clearLineHover}
+                  {canvasSize.width > 0 && canvasSize.height > 0 && (
+                    <svg
+                      width={canvasSize.width}
+                      height={canvasSize.height}
+                      className="absolute left-0 top-0 block overflow-visible focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                       style={{ cursor: 'pointer' }}
+                      tabIndex={0}
+                      role="application"
+                      aria-label="Plot area: left and right arrows read each year, Enter moves the shared year there"
+                      onPointerMove={handlePointerMove}
+                      onPointerDown={handlePointerMove}
+                      // A tap leaves its tooltip up until the plot loses focus; a mouse leaving clears it.
+                      onPointerLeave={(event) => (event.pointerType === 'touch' ? setLineHover(null) : clearLineHover())}
+                      onClick={(event) => {
+                        const at = locate(event)
+                        if (at) onYearChange(at.year)
+                      }}
+                      onKeyDown={handlePlotKey}
+                      onFocus={() => {
+                        if (!active && filteredYears.length) setActive({ year: filteredYears.includes(currentYear) ? currentYear : filteredYears[filteredYears.length - 1], pointerY: null })
+                      }}
+                      onBlur={() => setActive(null)}
                     >
-                      <CartesianGrid strokeDasharray="2 4" stroke={chrome.grid} vertical={false} />
-                      <XAxis
-                        dataKey="year"
-                        type="number"
-                        scale="linear"
-                        domain={[minYear ?? 0, maxYear ?? 1]}
-                        ticks={xTicks}
-                        allowDecimals={false}
-                        tick={axisTick}
-                        tickFormatter={(v) => String(v)}
-                        stroke={chrome.grid}
-                        padding={{ left: 12 }}
-                      />
-                      <YAxis
-                        domain={[yScale.ticks[0], yScale.ticks[yScale.ticks.length - 1]]}
-                        ticks={yScale.ticks}
-                        tick={axisTick}
-                        width={56}
-                        stroke={chrome.grid}
-                        tickFormatter={(v: number) => formatValue(v, measure, 'axis', { step: yScale.step, domain: yScale.ticks })}
-                      />
-                      <Tooltip content={tooltipContent as never} cursor={{ stroke: chrome.grid }} isAnimationActive={false} />
+                      {yScale.ticks.map((t) => (
+                        <line key={`g-${t}`} x1={plotArea.left} x2={plotArea.right} y1={yOf(t)} y2={yOf(t)} stroke={chrome.grid} strokeDasharray="2 4" />
+                      ))}
+                      <g fontSize={12} fill={chrome.tick} className="num">
+                        <line x1={plotArea.left} x2={plotArea.left} y1={plotArea.top} y2={plotArea.bottom} stroke={chrome.grid} />
+                        {yScale.ticks.map((t) => (
+                          <g key={`y-${t}`}>
+                            <line x1={plotArea.left - TICK} x2={plotArea.left} y1={yOf(t)} y2={yOf(t)} stroke={chrome.grid} />
+                            <text x={plotArea.left - TICK - 2} y={yOf(t)} dy="0.355em" textAnchor="end">
+                              {formatValue(t, measure, 'axis', { step: yScale.step, domain: yScale.ticks })}
+                            </text>
+                          </g>
+                        ))}
+                        <line x1={plotArea.left} x2={plotArea.right} y1={plotArea.bottom} y2={plotArea.bottom} stroke={chrome.grid} />
+                        {shownXTicks.map((yr) => (
+                          <g key={`x-${yr}`}>
+                            <line x1={xOf(yr)} x2={xOf(yr)} y1={plotArea.bottom} y2={plotArea.bottom + TICK} stroke={chrome.grid} />
+                            <text x={xOf(yr)} y={plotArea.bottom + TICK + 2} dy="0.71em" textAnchor="middle">{yr}</text>
+                          </g>
+                        ))}
+                      </g>
+                      {active && (
+                        <line x1={xOf(active.year)} x2={xOf(active.year)} y1={plotArea.top} y2={plotArea.bottom} stroke={chrome.grid} pointerEvents="none" />
+                      )}
                       {currentYear >= (minYear ?? Infinity) && currentYear <= (maxYear ?? -Infinity) && (
-                        <ReferenceLine
-                          x={currentYear}
-                          stroke={chrome.ref}
-                          strokeDasharray="4 3"
-                          label={{ value: String(currentYear), position: currentYear === minYear ? 'insideTopLeft' : 'top', fill: chrome.ref, fontSize: 12, fontWeight: 700 }}
-                        />
+                        <g pointerEvents="none">
+                          <line x1={xOf(currentYear)} x2={xOf(currentYear)} y1={plotArea.top} y2={plotArea.bottom} stroke={chrome.ref} strokeDasharray="4 3" />
+                          <text
+                            x={currentYear === minYear ? xOf(currentYear) + 5 : xOf(currentYear)}
+                            y={currentYear === minYear ? plotArea.top + 5 : plotArea.top - 5}
+                            dy={currentYear === minYear ? '0.71em' : undefined}
+                            textAnchor={currentYear === minYear ? 'start' : 'middle'}
+                            fill={chrome.ref}
+                            fontSize={12}
+                            fontWeight={700}
+                            className="num"
+                          >
+                            {currentYear}
+                          </text>
+                        </g>
                       )}
                       {drawOrder.map((name) => {
                         const isSelected = name === selectedKey
@@ -645,61 +698,72 @@ export default function TimeSeriesChart({
                         const color = dim ? chrome.muted : colorOf.get(name)
                         const isolated = isolatedOf.get(name)
                         const r = isSelected ? 3.5 : 2.25
+                        const marks = lineRows.filter((row) => typeof row[name] === 'number' && (markEveryPoint || isolated?.has(row.year as number)))
                         return (
-                          <Line
-                            key={name}
-                            dataKey={name}
-                            type="linear"
-                            stroke={color}
-                            strokeWidth={isSelected ? 3 : isHovered ? 3 : isCompared ? 2.25 : dim ? 1.25 : 2}
-                            strokeOpacity={faded ? 0.5 : 1}
-                            strokeDasharray={isCompared ? '6 3' : undefined}
-                            dot={(props) => {
-                              const { cx, cy, payload } = props as { cx?: number; cy?: number; payload?: Row }
-                              const year = payload?.year as number | undefined
-                              const show = typeof cx === 'number' && typeof cy === 'number' && year !== undefined
-                                && typeof payload?.[name] === 'number' && (markEveryPoint || isolated?.has(year))
-                              return show
-                                ? <circle key={`${name}-${year}`} cx={cx} cy={cy} r={r} fill={color} fillOpacity={faded ? 0.5 : 1} stroke="none" />
-                                : <g key={`${name}-${year ?? 'none'}`} />
-                            }}
-                            activeDot={{ r: isSelected ? 5 : 4, onClick: () => onSelectRegion(name), style: { cursor: 'pointer' } }}
-                            connectNulls={false}
-                            isAnimationActive={false}
-                          />
+                          <g key={name} pointerEvents="none">
+                            <path
+                              d={seriesPath(filteredYears, (yr) => lineRows.find((row) => row.year === yr)?.[name], xOf, yOf)}
+                              fill="none"
+                              stroke={color}
+                              strokeWidth={isSelected ? 3 : isHovered ? 3 : isCompared ? 2.25 : dim ? 1.25 : 2}
+                              strokeOpacity={faded ? 0.5 : 1}
+                              strokeDasharray={isCompared ? '6 3' : undefined}
+                            />
+                            {marks.map((row) => (
+                              <circle key={row.year} cx={xOf(row.year as number)} cy={yOf(row[name] as number)} r={r} fill={color} fillOpacity={faded ? 0.5 : 1} />
+                            ))}
+                          </g>
                         )
                       })}
                       {suspectPoints.map((p) => (
-                        <ReferenceDot
-                          key={`suspect-${p.name}-${p.year}`}
-                          x={p.year}
-                          y={p.value}
-                          r={6}
-                          fill="none"
-                          stroke="var(--warn)"
-                          strokeWidth={1.5}
-                          ifOverflow="visible"
-                        />
+                        <circle key={`suspect-${p.name}-${p.year}`} cx={xOf(p.year)} cy={yOf(p.value)} r={6} fill="none" stroke="var(--warn)" strokeWidth={1.5} pointerEvents="none" />
                       ))}
                       {endLabels.map((l) => (
-                        <ReferenceDot
+                        <text
                           key={`label-${l.name}`}
-                          x={maxYear ?? l.year}
-                          y={l.labelValue}
-                          r={0}
-                          ifOverflow="visible"
-                          label={{
-                            value: `${labelOf(l.name).length > labelChars ? `${labelOf(l.name).slice(0, labelChars - 1)}…` : labelOf(l.name)} ${formatValue(l.value, measure, 'inline', { withUnit: false, domain: domainValues })}`,
-                            position: 'right',
-                            offset: 8,
-                            fill: chrome.ink,
-                            fontSize: 12,
-                            fontWeight: l.name === selectedKey ? 700 : 400,
-                          }}
-                        />
+                          x={xOf(maxYear ?? l.year) + 8}
+                          y={l.labelY}
+                          dy="0.355em"
+                          fill={chrome.ink}
+                          fontSize={12}
+                          fontWeight={l.name === selectedKey ? 700 : 400}
+                          className="num"
+                          pointerEvents="none"
+                        >
+                          {`${labelOf(l.name).length > labelChars ? `${labelOf(l.name).slice(0, labelChars - 1)}…` : labelOf(l.name)} ${formatValue(l.value, measure, 'inline', { withUnit: false, domain: domainValues })}`}
+                        </text>
                       ))}
-                    </LineChart>
-                  </ResponsiveContainer>
+                      {/* The hovered year's points: a click on one selects its series (and, like any click, moves the year). */}
+                      {active && activeRow && drawOrder.map((name) => {
+                        const v = activeRow[name]
+                        if (typeof v !== 'number') return null
+                        const isSelected = name === selectedKey
+                        const dim = emphasis && !isSelected && !compared.has(name) && name !== hoveredKey
+                        return (
+                          <circle
+                            key={`active-${name}`}
+                            cx={xOf(active.year)}
+                            cy={yOf(v)}
+                            r={isSelected ? 5 : 4}
+                            fill={dim ? chrome.muted : colorOf.get(name)}
+                            stroke="var(--surface)"
+                            strokeWidth={2}
+                            onClick={() => onSelectRegion(name)}
+                          />
+                        )
+                      })}
+                    </svg>
+                  )}
+                  {active && activeRow && rendered.length > 0 && (
+                    <div
+                      ref={tipRef}
+                      className="pointer-events-none absolute left-0 top-0 z-10"
+                      role={active.pointerY === null ? 'status' : undefined}
+                      aria-live={active.pointerY === null ? 'polite' : undefined}
+                    >
+                      {tooltipContent(active.year, activeRow)}
+                    </div>
+                  )}
                 </div>
                 <ul aria-label="Plotted series. Select one to select it on the map." className="mt-2 flex flex-wrap gap-1.5">
                   {rendered.map((name) => {

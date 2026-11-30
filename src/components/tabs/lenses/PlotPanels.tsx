@@ -6,7 +6,9 @@ import { formatValue, measureUnitLabel } from '@/lib/formatDataValue'
 import { lineSegments } from '@/lib/lineGaps'
 import { smallMultiplePanels, type PanelScale } from '@/lib/plotLens'
 import { onRadioGroupKeyDown } from '@/lib/radioGroupKeys'
-import { hoverHandlers, LensCaption, linear, mutedInk, omittedText, type LensViewProps } from './lensShared'
+import { scaleLinear } from 'd3-scale'
+import { seriesPath, yearScale } from '@/components/charts/chartKit'
+import { hoverHandlers, LensCaption, mutedInk, omittedText, type LensViewProps } from './lensShared'
 
 const W = 160
 const H = 56
@@ -21,7 +23,7 @@ export default function PlotPanels(props: LensViewProps) {
   const { seriesData, years, measure, profile, colorOf, selectedKey, compared, hoveredKey, currentYear, onSelectRegion, isDark, summaryId, title, labelOf } = props
   const [scale, setScale] = useState<PanelScale>('shared')
   const layout = useMemo(() => smallMultiplePanels(seriesData, profile.seriesNames, years, scale), [seriesData, profile.seriesNames, years, scale])
-  const x = linear(years[0], years[years.length - 1] ?? years[0] + 1, 4, W - 4)
+  const x = yearScale(years, 4, W - 4)
   const muted = mutedInk(isDark)
   const shared = layout.panels[0]?.domain
   const allValues = layout.panels.flatMap((p) => p.points.flatMap((pt) => (pt.value === null ? [] : [pt.value])))
@@ -59,9 +61,9 @@ export default function PlotPanels(props: LensViewProps) {
             const isCompared = compared.has(p.name)
             const d = p.domain ?? [0, 1]
             const d0 = scale === 'shared' && zeroBased ? Math.min(0, d[0]) : d[0]
-            const y = linear(d0, d[1] === d0 ? d0 + 1 : d[1], H - 4, 4)
-            const values = Object.fromEntries(p.points.flatMap((pt) => (pt.value === null ? [] : [[pt.year, pt.value]])))
-            const { segments, isolated } = lineSegments(years, values)
+            const y = scaleLinear().domain([d0, d[1] === d0 ? d0 + 1 : d[1]]).range([H - 4, 4])
+            const values: Record<number, number> = Object.fromEntries(p.points.flatMap((pt) => (pt.value === null ? [] : [[pt.year, pt.value]])))
+            const { isolated } = lineSegments(years, values)
             const latest = [...p.points].reverse().find((pt) => pt.value !== null)
             const stroke = colorOf.get(p.name) ?? (isSelected ? 'var(--ink)' : 'var(--ink-2)')
             return (
@@ -82,9 +84,7 @@ export default function PlotPanels(props: LensViewProps) {
                       <line x1={x(currentYear)} x2={x(currentYear)} y1={0} y2={H} stroke={muted} strokeDasharray="2 2" vectorEffect="non-scaling-stroke" />
                     )}
                     {scale === 'shared' && zeroBased && <line x1={0} x2={W} y1={y(0)} y2={y(0)} stroke="var(--rule-strong)" vectorEffect="non-scaling-stroke" />}
-                    {segments.map((seg) => (
-                      <polyline key={seg[0]} points={seg.map((yr) => `${x(yr)},${y(values[yr])}`).join(' ')} fill="none" stroke={stroke} strokeWidth={isSelected || isHovered ? 2.5 : 1.5} vectorEffect="non-scaling-stroke" />
-                    ))}
+                    <path d={seriesPath(years, (yr) => values[yr], x, y)} fill="none" stroke={stroke} strokeWidth={isSelected || isHovered ? 2.5 : 1.5} vectorEffect="non-scaling-stroke" />
                     {isolated.map((yr) => <circle key={yr} cx={x(yr)} cy={y(values[yr])} r={1.8} fill={stroke} />)}
                   </svg>
                   {scale === 'independent' && p.domain && (

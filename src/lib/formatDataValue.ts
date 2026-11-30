@@ -10,6 +10,7 @@
  * for entries without one.
  */
 
+import { nice, tickStep, ticks as d3Ticks } from 'd3-array'
 import type { DatasetManifestEntry, MeasureKind, MeasureOverrides, MeasureSpec } from '@/types'
 
 /** Shown for a missing or uncomputable value. */
@@ -465,16 +466,11 @@ export function formatCount(n: number): string {
   return groupNumber(n, 0, true)
 }
 
-function niceNumber(x: number): number {
-  const exp = Math.floor(Math.log10(x))
-  const f = x / 10 ** exp
-  const nf = f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10
-  return nf * 10 ** exp
-}
-
 /**
  * Round-number axis ticks covering [min, max]: (0, 2.31M) → 0, 0.5M … 2.5M.
- * Pass `includeZero` for additive measures so heights stay honest.
+ * Pass `includeZero` for additive measures so heights stay honest. `count`
+ * is the number of ticks wanted; d3 picks the 1-2-5 step and extends the
+ * ends to it.
  */
 export function niceTicks(min: number, max: number, count = 5, includeZero = false): { ticks: number[]; step: number } {
   let lo = Number.isFinite(min) ? min : 0
@@ -488,12 +484,7 @@ export function niceTicks(min: number, max: number, count = 5, includeZero = fal
     lo -= pad
     hi += pad
   }
-  const step = niceNumber((hi - lo) / Math.max(1, count - 1))
-  const start = Math.floor(lo / step) * step
-  const end = Math.ceil(hi / step) * step
-  const ticks: number[] = []
-  for (let v = start; v <= end + step * 1e-6; v += step) {
-    ticks.push(Number(v.toPrecision(12)))
-  }
-  return { ticks, step }
+  const intervals = Math.max(1, count - 1)
+  const [start, end] = nice(lo, hi, intervals)
+  return { ticks: d3Ticks(start, end, intervals), step: tickStep(start, end, intervals) }
 }

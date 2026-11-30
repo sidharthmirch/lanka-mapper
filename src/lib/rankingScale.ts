@@ -1,3 +1,5 @@
+import { extent } from 'd3-array'
+import { scaleLinear } from 'd3-scale'
 import type { MeasureSpec } from '@/types'
 
 /**
@@ -31,16 +33,8 @@ export function rankingScale(
   measure: Pick<MeasureSpec, 'kind'>,
   midpoint?: number,
 ): RankingScale {
-  let min = Infinity
-  let max = -Infinity
-  for (const list of [pooled, current]) {
-    for (const v of list) {
-      if (!Number.isFinite(v)) continue
-      if (v < min) min = v
-      if (v > max) max = v
-    }
-  }
-  if (min === Infinity) return { encoding: 'bar', min: 0, max: 1, baseline: 0 }
+  const [min, max] = extent([...pooled, ...current].filter(Number.isFinite))
+  if (min === undefined || max === undefined) return { encoding: 'bar', min: 0, max: 1, baseline: 0 }
 
   if (measure.kind === 'index') {
     // Interval-like: position, not length. The base value is the reference when it is in range.
@@ -68,9 +62,8 @@ export function rankingScale(
  * Dots return `left` as the centre and width 0.
  */
 export function rankingMark(value: number, scale: RankingScale): { left: number; width: number } {
-  const span = scale.max - scale.min
-  if (!Number.isFinite(value) || span <= 0) return { left: 0, width: 0 }
-  const pos = (v: number) => Math.min(100, Math.max(0, ((v - scale.min) / span) * 100))
+  if (!Number.isFinite(value) || scale.max - scale.min <= 0) return { left: 0, width: 0 }
+  const pos = scaleLinear().domain([scale.min, scale.max]).range([0, 100]).clamp(true)
   if (scale.encoding === 'dot') return { left: pos(value), width: 0 }
   const base = pos(scale.baseline ?? 0)
   const at = pos(value)

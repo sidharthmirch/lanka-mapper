@@ -19,6 +19,7 @@
  *
  * Numbers are returned raw; the UI formats them (`formatValue`, `formatShare`).
  */
+import { stack, stackOffsetExpand, stackOffsetNone } from 'd3-shape'
 import type { DatasetManifestEntry, MeasureSpec } from '@/types'
 import { DISTRICTS, PROVINCES, resolveDistrict, resolveProvince } from './regions'
 
@@ -594,16 +595,20 @@ export function stackLayout(
   const skipped = years.filter((y) => !complete.includes(y))
   const totals: Record<number, number> = {}
   for (const y of complete) totals[y] = parts.reduce((acc, n) => acc + seriesData[n][y], 0)
-  const bands: StackBand[] = groups.map((g) => ({ key: g.key, members: g.members, points: [] }))
-  for (const y of complete) {
-    let base = 0
-    for (const band of bands) {
-      const raw = band.members.reduce((acc, n) => acc + seriesData[n][y], 0)
-      const value = mode === 'share' ? (totals[y] ? raw / totals[y] : 0) : raw
-      band.points.push({ year: y, value, y0: base, y1: base + value })
-      base += value
-    }
-  }
+  // d3 stacks the groups in the given order (no reordering); share mode divides each year by its total.
+  const rows = complete.map((y) => Object.fromEntries(groups.map((g) => [g.key, g.members.reduce((acc, n) => acc + seriesData[n][y], 0)])))
+  const layers = stack<Record<string, number>>()
+    .keys(groups.map((g) => g.key))
+    .offset(mode === 'share' ? stackOffsetExpand : stackOffsetNone)(rows)
+  const bands: StackBand[] = groups.map((g, j) => ({
+    key: g.key,
+    members: g.members,
+    points: complete.map((year, i) => {
+      const [y0, y1] = layers[j][i]
+      const raw = rows[i][g.key]
+      return { year, value: mode === 'share' ? (totals[year] ? raw / totals[year] : 0) : raw, y0, y1 }
+    }),
+  }))
   return { mode, years: complete, skipped, bands, totals }
 }
 

@@ -2,6 +2,8 @@
 
 import { useId, useMemo } from 'react'
 import { formatShare, formatValue, measureUnitLabel } from '@/lib/formatDataValue'
+import { extent } from 'd3-array'
+import { scaleLinear } from 'd3-scale'
 import { rankedAt, rankedMark } from '@/lib/plotLens'
 import { hoverHandlers, LensCaption, lensYear, omittedText, YearSelect, type LensViewProps } from './lensShared'
 
@@ -17,10 +19,10 @@ export default function PlotRanked({ seriesData, years, measure, profile, select
   if (!ranked || year === undefined) return null
   const mark = rankedMark(measure)
   const domain = ranked.rows.map((r) => r.value)
-  const lo = Math.min(0, ...domain)
-  const hi = Math.max(0, ...domain)
-  const span = hi - lo || 1
-  const zeroPct = ((0 - lo) / span) * 100
+  // Positions as percentages of the track, from a zero that is always in the domain.
+  const [lo = 0, hi = 0] = extent([0, ...domain])
+  const pct = scaleLinear().domain([lo, hi === lo ? lo + 1 : hi]).range([0, 100])
+  const zeroPct = pct(0)
   // A share of the whole only for additive parts of one whole, every part recorded (AGENTS.md: no totals otherwise).
   const partValues = profile.parts.map((n) => seriesData[n]?.[year])
   const total = measure.additive && profile.partsOfWhole && partValues.every((v) => typeof v === 'number' && Number.isFinite(v))
@@ -47,7 +49,7 @@ export default function PlotRanked({ seriesData, years, measure, profile, select
             const isSelected = r.name === selectedKey
             const isCompared = compared.has(r.name)
             const isHovered = r.name === hoveredKey
-            const pos = ((r.value - lo) / span) * 100
+            const pos = pct(r.value)
             const left = Math.min(pos, zeroPct)
             const width = Math.abs(pos - zeroPct)
             return (

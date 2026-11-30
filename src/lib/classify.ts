@@ -15,6 +15,8 @@
  * at the maximum. Class i (0-based) covers [breaks[i-1], breaks[i]).
  */
 
+import { scaleSqrt } from 'd3-scale'
+
 export type ClassMethod = 'equal-interval' | 'natural-breaks' | 'quantile' | 'manual'
 type ClassLevel = 'district' | 'province'
 export type ClassSide = 'below' | 'neutral' | 'above'
@@ -452,7 +454,7 @@ export function symbolRadius(value: number | null | undefined, maxValue: number,
   if (value === null || value === undefined || !Number.isFinite(value) || value <= 0) return 0
   if (!Number.isFinite(maxValue) || maxValue <= 0) return 0
   // A flagged value above the scale's maximum (left out of it) draws at the largest size.
-  return Math.min(rMax, rMax * Math.sqrt(value / maxValue))
+  return scaleSqrt().domain([0, maxValue]).range([0, rMax]).clamp(true)(value)
 }
 
 function niceAtMost(v: number): number {
