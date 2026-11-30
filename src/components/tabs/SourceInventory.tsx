@@ -236,6 +236,7 @@ function PulledSection({ entries, manifest, activeDatasetId, onOpen }: {
                   {facts.length > 0 && <span className="num block text-s text-ink-2">{facts.join(' · ')}</span>}
                   {roles.length > 0 && <span className="block text-s text-ink-2">Used as {roles.map((r) => SURFACE_LABEL[r].toLowerCase()).join(', ')}</span>}
                   {e.note && <span className="block text-s text-ink-3">{e.note}</span>}
+                  {e.link && <span className="block text-s"><ExternalLink href={e.link.url}>{e.link.label}</ExternalLink></span>}
                   {e.upstream.series && e.upstream.series.length > 0 && (
                     <details className="mt-0.5 text-s">
                       <summary className="cursor-pointer text-link hover:underline">{formatCount(e.upstream.series.length)} upstream {e.upstream.series.length === 1 ? 'series' : 'series'}</summary>

@@ -4,7 +4,7 @@ import type { Feature, FeatureCollection, Geometry, MultiPolygon, Polygon } from
 import L from 'leaflet'
 import type { Layer, LeafletMouseEvent, PathOptions, StyleFunction } from 'leaflet'
 import type { MutableRefObject } from 'react'
-import { centerOfMass } from '@turf/turf'
+import { booleanPointInPolygon, centerOfMass } from '@turf/turf'
 import type { MapAdminLevel, MeasureSpec } from '@/types'
 import { applyGeoJsonStyle } from '@/lib/geoJsonStyleSync'
 import { formatRank, formatShare, formatValue } from '@/lib/formatDataValue'
@@ -104,6 +104,8 @@ type RegionFeature = Feature<Geometry, RegionProperties>
  * there (`LIFT_CLIP_ID`), so they rise with it. The base polygons are never restyled or reordered.
  */
 const LIFT_PANE = MAP_PANES.lift.name
+/** Marks drawn on a region that take the pointer: plants and circles. */
+const OWN_MARKS = `.leaflet-${MAP_PANES.plants.name}-pane, .leaflet-${MAP_PANES.symbols.name}-pane`
 const LIFT_CLIP_ID = 'region-lift-clip'
 /** Hover this long before the rest of the map softens; short moves between regions keep it. */
 const DWELL_MS = 450
@@ -443,6 +445,27 @@ function MapZoomReporter({ onZoomChange }: { onZoomChange?: (zoom: number) => vo
   return null
 }
 
+/** Double-click zooms in, except with Shift held: Shift+click pins regions, and two quick pins must not zoom. */
+function PlainDoubleClickZoom() {
+  const map = useMap()
+  useEffect(() => {
+    const zoomIn = (e: LeafletMouseEvent) => {
+      if (!e.originalEvent.shiftKey) map.setZoomAround(e.containerPoint, map.getZoom() + (map.options.zoomDelta ?? 1))
+    }
+    map.on('dblclick', zoomIn)
+    return () => {
+      map.off('dblclick', zoomIn)
+    }
+  }, [map])
+  return null
+}
+
+/** A pinned outline's weight and opacity: the newest pin is the strongest, earlier ones step down. */
+function pinEmphasis(index: number, count: number): { weight: number; opacity: number } {
+  const t = count <= 1 ? 1 : index / (count - 1)
+  return { weight: 2 + t, opacity: 0.55 + 0.45 * t }
+}
+
 function MapEdgeReset({ geoJsonRef, lastHoveredRef, onClearTooltip }: MapEdgeResetProps) {
   const map = useMap()
 
@@ -568,6 +591,8 @@ export default function SriLankaMap({
   const geoJsonRef = useRef<L.GeoJSON | null>(null)
   const lastHoveredRef = useRef<L.Layer | null>(null)
   const [mapHover, setMapHover] = useState<{ feature: RegionFeature; region: string | null } | null>(null)
+  // A clicked region stays lifted until a click lands elsewhere, so the pointer can move to the plants and names on it.
+  const [heldRegion, setHeldRegion] = useState<string | null>(null)
   /** When set, centroid marker owns the tooltip; polygon hover must not overwrite it. */
   const centroidHoverRef = useRef<string | null>(null)
   const pendingTooltipMoveRef = useRef<PendingTooltipMove | null>(null)
@@ -671,6 +696,23 @@ export default function SriLankaMap({
     return { key: `${renderLevel}-${name}`, geojson: { type: 'FeatureCollection' as const, features } }
   }, [renderLevel, selectedProvince, selectedDistrict, provinceGeojson, districtGeojson])
 
+  /** Pinned regions as outlines, oldest first so the newest draws on top. A region that is also selected keeps the selection outline only. */
+  const pinnedOutlines = useMemo(() => {
+    const source = renderLevel === 'province' ? provinceGeojson : districtGeojson
+    if (!source) return []
+    const selected = (renderLevel === 'province' ? selectedProvince : selectedDistrict)?.toLowerCase()
+    return comparisonRegions.flatMap((region, index) => {
+      const name = region.toLowerCase()
+      if (name === selected) return []
+      const features = source.features.filter((f) => {
+        const own = (f.properties?.name ?? '').toLowerCase()
+        return own === name || (isProvinceData && renderLevel !== 'province' && (DISTRICT_TO_PROVINCE[f.properties?.name ?? ''] ?? '').toLowerCase() === name)
+      })
+      if (features.length === 0) return []
+      return [{ name, index, geojson: { type: 'FeatureCollection' as const, features } }]
+    })
+  }, [comparisonRegions, renderLevel, provinceGeojson, districtGeojson, selectedProvince, selectedDistrict, isProvinceData])
+
   /** Rows by the painted feature's key. Province data on district (or city) polygons gives each district its province's row. */
   const featureRows = useMemo(
     () => (isProvinceData && renderLevel !== 'province' ? byDistrictOfProvince(rowsByName) : rowsByName),
@@ -721,17 +763,10 @@ export default function SriLankaMap({
     const hatched = noDataFill(isDarkMode)
     const neutral = isDarkMode ? NEUTRAL_BASE.dark : NEUTRAL_BASE.light
     const sepStroke = themeTokens(isDarkMode).boundary
-    const compareInk = themeTokens(isDarkMode).ink
-    const compared = new Set(comparisonRegions.map((r) => r.toLowerCase()))
     const hasLayer = featureRows.size > 0
     const regionKeyFor = (props: RegionProperties): string => (
       (renderLevel === 'city' ? props.district ?? '' : props.name ?? '').toLowerCase()
     )
-    const isSelectedFor = (props: RegionProperties): boolean => {
-      if (renderLevel === 'province') return selectedProvince?.toLowerCase() === (props.name ?? '').toLowerCase()
-      if (renderLevel === 'city') return Boolean(selectedDistrict) && selectedDistrict?.toLowerCase() === (props.district ?? '').toLowerCase()
-      return selectedDistrict?.toLowerCase() === (props.name ?? '').toLowerCase()
-    }
     // Hairline for the many small city polygons.
     const baseWeight = renderLevel === 'city' ? 0.6 : 1
     return (feature: RegionFeature | undefined): PathOptions => {
@@ -740,12 +775,7 @@ export default function SriLankaMap({
       }
       const props = feature.properties ?? {}
       const value = featureRows.get(regionKeyFor(props))?.value
-      const isSelected = isSelectedFor(props)
-      const isCompared = !isSelected && compared.has(regionKeyFor(props))
-      // Selection is drawn by its own layer; comparison is a dashed ink outline. Never a fill change, which could read as another class (R9.5).
-      const emphasis: PathOptions = isCompared
-        ? { color: compareInk, weight: 2, dashArray: '5 4', opacity: 0.95 }
-        : {}
+      // Selection and pins are drawn by their own layers above the choropleth, never as a fill change (R9.5).
 
       if (!showChoropleth) {
         return {
@@ -754,7 +784,6 @@ export default function SriLankaMap({
           color: noDataStroke,
           weight: baseWeight,
           opacity: 0.7,
-          ...emphasis,
         }
       }
 
@@ -766,7 +795,6 @@ export default function SriLankaMap({
           color: neutral.stroke,
           weight: baseWeight,
           dashArray: undefined,
-          ...emphasis,
         }
       }
 
@@ -778,7 +806,6 @@ export default function SriLankaMap({
           color: noDataStroke,
           weight: baseWeight,
           dashArray: undefined,
-          ...emphasis,
         }
       }
 
@@ -788,10 +815,9 @@ export default function SriLankaMap({
         color: sepStroke,
         weight: baseWeight,
         dashArray: undefined,
-        ...emphasis,
       }
     }
-  }, [classification, classColors, isSymbols, featureRows, renderLevel, isDarkMode, selectedDistrict, selectedProvince, showChoropleth, comparisonRegions])
+  }, [classification, classColors, isSymbols, featureRows, renderLevel, isDarkMode, showChoropleth])
 
   const clearTooltip = () => {
     centroidHoverRef.current = null
@@ -834,6 +860,8 @@ export default function SriLankaMap({
       click: (e: LeafletMouseEvent) => {
         L.DomEvent.stopPropagation(e)
         selectRegion()
+        const held = (isProvinceData ? labels.province : labels.district)?.toLowerCase() ?? null
+        if (!e.originalEvent.shiftKey) setHeldRegion(held)
       },
       mouseover: (event: LeafletMouseEvent) => {
         const target = event.target as L.Path
@@ -871,8 +899,12 @@ export default function SriLankaMap({
       mouseout: (event: LeafletMouseEvent) => {
         const target = event.target as L.Path
         const hoverName = isProvinceData ? labels.province : labels.district
-        setMapHover((current) => (current?.feature === feature ? null : current))
-        if (hoverName) hoverLeave(hoverName, 'map')
+        // Onto a plant or circle drawn on this region: still this region. `OWN_MARKS` clears it if the pointer then leaves the region.
+        const onto = (event.originalEvent as MouseEvent).relatedTarget as Element | null
+        if (!onto?.closest?.(OWN_MARKS)) {
+          setMapHover((current) => (current?.feature === feature ? null : current))
+          if (hoverName) hoverLeave(hoverName, 'map')
+        }
         if (lastHoveredRef.current === target) {
           lastHoveredRef.current = null
         }
@@ -893,32 +925,72 @@ export default function SriLankaMap({
     if (!layer) return
     const styleFn = polygonStyle as unknown as StyleFunction
     applyGeoJsonStyle(layer, styleFn)
-  }, [polygonStyle, selectedDistrict, selectedProvince, comparisonRegions])
+  }, [polygonStyle])
 
   // Lifted: the region under the cursor or hovered in another view (D64). Provincial data lifts every district of the province.
   const hoveredElsewhere = useHoveredElsewhere('map')
   const liftFeatures = useMemo<RegionFeature[]>(() => {
     const features = (activeChoroplethGeojson?.features ?? []) as RegionFeature[]
     const provinceOf = (f: RegionFeature) => (f.properties?.name ? DISTRICT_TO_PROVINCE[f.properties.name] : undefined)
-    if (mapHover) {
-      if (isProvinceData && renderLevel !== 'province' && mapHover.region) {
-        const region = mapHover.region.toLowerCase()
-        return features.filter((f) => provinceOf(f)?.toLowerCase() === region)
-      }
-      return [mapHover.feature]
-    }
-    if (!hoveredElsewhere) return []
-    return features.filter((f) => {
+    const named = (region: string) => features.filter((f) => {
       const props = f.properties ?? {}
       const keys = [props.name, props.district, isProvinceData ? provinceOf(f) : undefined]
-      return keys.some((k) => k && k.toLowerCase() === hoveredElsewhere)
+      return keys.some((k) => k && k.toLowerCase() === region)
     })
-  }, [mapHover, hoveredElsewhere, activeChoroplethGeojson, isProvinceData, renderLevel])
+    const held = heldRegion ? named(heldRegion) : []
+    let hovered: RegionFeature[] = []
+    if (mapHover) {
+      hovered = isProvinceData && renderLevel !== 'province' && mapHover.region
+        ? features.filter((f) => provinceOf(f)?.toLowerCase() === mapHover.region!.toLowerCase())
+        : [mapHover.feature]
+    } else if (hoveredElsewhere) {
+      hovered = named(hoveredElsewhere)
+    }
+    if (held.length === 0) return hovered
+    return [...held, ...hovered.filter((f) => !held.includes(f))]
+  }, [mapHover, heldRegion, hoveredElsewhere, activeChoroplethGeojson, isProvinceData, renderLevel])
+
+  // A click on the sea or anywhere off the regions lets the held region down.
+  useEffect(() => {
+    if (!mapInstance) return undefined
+    // A click on a plant or circle is a click on something drawn on the region, not off it.
+    const release = (e: LeafletMouseEvent) => {
+      if (!(e.originalEvent.target as Element | null)?.closest?.(OWN_MARKS)) setHeldRegion(null)
+    }
+    mapInstance.on('click', release)
+    return () => {
+      mapInstance.off('click', release)
+    }
+  }, [mapInstance])
+
+  // Leaving a plant or circle for somewhere that is not the hovered region ends that hover (the canvas fires nothing over the sea).
+  const mapHoverRef = useRef(mapHover)
+  mapHoverRef.current = mapHover
+  useEffect(() => {
+    const container = mapInstance?.getContainer()
+    if (!mapInstance || !container) return undefined
+    const onOut = (e: MouseEvent) => {
+      const current = mapHoverRef.current
+      if (!current || !(e.target as Element | null)?.closest?.(OWN_MARKS)) return
+      if ((e.relatedTarget as Element | null)?.closest?.(OWN_MARKS)) return
+      const { lat, lng } = mapInstance.mouseEventToLatLng(e)
+      const shape = current.feature
+      if ((shape.geometry.type === 'Polygon' || shape.geometry.type === 'MultiPolygon') && booleanPointInPolygon([lng, lat], shape as Feature<Polygon | MultiPolygon>)) return
+      setMapHover(null)
+      if (current.region) hoverLeave(current.region, 'map')
+    }
+    container.addEventListener('mouseout', onOut)
+    return () => container.removeEventListener('mouseout', onOut)
+  }, [mapInstance])
 
   const selectedNames = useMemo(
     () => new Set((selectedOutline?.geojson.features ?? []).map((f) => (f.properties?.name ?? '').toLowerCase())),
     [selectedOutline],
   )
+  const liftedNames = useMemo(() => new Set(liftFeatures.flatMap((f) => {
+    const name = f.properties?.name ?? ''
+    return [name.toLowerCase(), (DISTRICT_TO_PROVINCE[name] ?? '').toLowerCase()]
+  })), [liftFeatures])
   const liftsSelection = liftFeatures.some((f) => selectedNames.has((f.properties?.name ?? '').toLowerCase()))
   const liftRenderer = useMemo(() => L.svg({ pane: LIFT_PANE }), [])
   const bedRenderer = useMemo(() => L.svg({ pane: MAP_PANES.bed.name }), [])
@@ -930,16 +1002,15 @@ export default function SriLankaMap({
   const liftLayerOptions = { renderer: liftRenderer } as object
   // A light edge in both themes; the selection keeps its yellow-over-dark outline (DESIGN.md: yellow = selected).
   const liftEdge = isDarkMode ? themeTokens(true).ink : themeTokens(false).boundary
-  const isPinned = (name: string) => comparisonRegions.some((r) => r.toLowerCase() === name)
+  const pinIndex = (name: string) => comparisonRegions.findIndex((r) => r.toLowerCase() === name)
   // The footprint under a lifted region is sea: every class colour is tested clear of it, so a sliver never reads as a class.
-  // A pinned region's dashes are part of the canvas polygon, so its bed edge is wide enough to cover them.
-  const bedStyle = (feature: RegionFeature): PathOptions => {
+  const bedStyle = (): PathOptions => {
     const tokens = themeTokens(isDarkMode)
     return {
       fillColor: tokens.sea,
       fillOpacity: 1,
       color: tokens.boundary,
-      weight: isPinned((feature.properties?.name ?? '').toLowerCase()) ? 3.5 : 1,
+      weight: 1,
       opacity: 1,
       lineJoin: 'round',
     }
@@ -965,7 +1036,8 @@ export default function SriLankaMap({
     const name = (feature.properties?.name ?? '').toLowerCase()
     if (selectedNames.has(name)) return { color: MAP_SELECTION.outline, weight: MAP_SELECTION.outlineWeight, fill: false, opacity: 1, lineJoin: 'round' }
     // At night the rim is ink, so the dashes take the ground colour to stay visible on it.
-    if (isPinned(name)) return { color: isDarkMode ? themeTokens(true).ground : themeTokens(false).ink, weight: 2, dashArray: '5 4', fill: false, opacity: 1 }
+    const pin = pinIndex(name)
+    if (pin >= 0) return { color: isDarkMode ? themeTokens(true).ground : themeTokens(false).ink, weight: pinEmphasis(pin, comparisonRegions.length).weight, dashArray: '6 4', fill: false, opacity: 1 }
     return null
   }
 
@@ -1058,6 +1130,9 @@ export default function SriLankaMap({
         zoomControl={false}
         attributionControl={false}
         worldCopyJump={false}
+        /* Shift is the pin modifier, so Leaflet's Shift+drag box zoom and Shift+double-click zoom are off. */
+        boxZoom={false}
+        doubleClickZoom={false}
         zoomAnimation={false}
         fadeAnimation={false}
         markerZoomAnimation={false}
@@ -1100,13 +1175,25 @@ export default function SriLankaMap({
           </>
         )}
 
+        {/* Pinned regions: a dashed ink outline over a light companion, so it reads on any class colour. The newest pin is strongest. */}
+        {pinnedOutlines.filter((p) => !liftedNames.has(p.name)).map((p) => {
+          const { weight, opacity } = pinEmphasis(p.index, comparisonRegions.length)
+          const tokens = themeTokens(isDarkMode)
+          return (
+            <Fragment key={`pin-${renderLevel}-${p.name}-${p.index}-${comparisonRegions.length}-${geoJsonKey}`}>
+              <GeoJSON data={p.geojson} interactive={false} style={() => ({ color: tokens.surface, weight: weight + 2.5, fill: false, opacity, lineJoin: 'round' })} />
+              <GeoJSON data={p.geojson} interactive={false} style={() => ({ color: tokens.ink, weight, dashArray: '6 4', fill: false, opacity, lineJoin: 'round' })} />
+            </Fragment>
+          )
+        })}
+
         <Pane name={MAP_PANES.bed.name} style={{ zIndex: MAP_PANES.bed.zIndex, pointerEvents: 'none' }}>
           {liftFeatures.map((feature, i) => (
             <GeoJSON
               key={`bed-${geoJsonKey}-${feature.properties?.name ?? i}-${feature.properties?.district ?? ''}-${isDarkMode}`}
               data={feature}
               interactive={false}
-              style={() => bedStyle(feature)}
+              style={bedStyle}
               {...bedLayerOptions}
             />
           ))}
@@ -1126,6 +1213,7 @@ export default function SriLankaMap({
           })}
         </Pane>
 
+        <PlainDoubleClickZoom />
         <MapEdgeReset
           geoJsonRef={geoJsonRef}
           lastHoveredRef={lastHoveredRef}
@@ -1179,7 +1267,10 @@ export default function SriLankaMap({
                 fillOpacity: style.opacity,
               }}
               eventHandlers={{
-                click: () => onRegionSelect(regionName),
+                click: (e: LeafletMouseEvent) => {
+                  onRegionSelect(regionName)
+                  if (!e.originalEvent.shiftKey) setHeldRegion(regionName.toLowerCase())
+                },
                 mouseover: (e: LeafletMouseEvent) => {
                   centroidHoverRef.current = regionName
                   hoverEnter(regionName, 'map')

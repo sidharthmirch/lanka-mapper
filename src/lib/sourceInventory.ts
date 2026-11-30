@@ -153,6 +153,8 @@ export interface PulledEntry {
   upstream: UpstreamRef
   appearsIn: AppSurface[]
   note?: string
+  /** A related site the app links out to for this entry (the plant wiki for power plants). */
+  link?: { label: string; url: string }
   /** Inventory ids (`<sourceId>/<entryId>`) of the inputs a derived table is built from. */
   inputs?: string[]
 }

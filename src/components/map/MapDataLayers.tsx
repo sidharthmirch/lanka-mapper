@@ -27,6 +27,7 @@ const PLANT_PANE = MAP_PANES.plants.name
 /** At most this many names on a lifted region: up to two basins (largest first), then rivers by longest stretch. */
 const LIFT_NAMES = 4
 const LIFT_BASIN_NAMES = 2
+const NO_SHAPES: ReadonlyArray<Feature<Polygon | MultiPolygon>> = []
 /** Class on the line copies in the lift pane; globals.css clips it to the lifted region. */
 const LIFT_CLIPPED = 'region-lift-clipped'
 
@@ -292,10 +293,11 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
   // Once settled: the longest stretch of each named river inside the lifted region, basins whose name point is inside, and plants inside.
   const liftFeatures = lift?.features
   const liftSettled = Boolean(lift?.settled)
-  const liftPolygons = useMemo(
-    () => (liftSettled ? (liftFeatures ?? []).filter((f): f is Feature<Polygon | MultiPolygon> => f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon') : []),
-    [liftFeatures, liftSettled],
+  const liftShapes = useMemo(
+    () => (liftFeatures ?? []).filter((f): f is Feature<Polygon | MultiPolygon> => f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon'),
+    [liftFeatures],
   )
+  const liftPolygons = liftSettled ? liftShapes : NO_SHAPES
   const liftLabels = useMemo(() => {
     if (liftPolygons.length === 0) return []
     const inside = (p: Position) => liftPolygons.some((poly) => booleanPointInPolygon(p as [number, number], poly))
@@ -354,8 +356,9 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
     // eslint-disable-next-line react-hooks/exhaustive-deps -- partsKey stands for referenceParts; tiers follows it
   }, [liftPolygons, showRivers, showRiverLabels, showBasins, showBasinLabels, riverTiers, basinLabels, partsKey])
   const liftedPlants = useMemo(
-    () => (liftPolygons.length === 0 ? [] : visiblePlants.filter((f) => liftPolygons.some((poly) => booleanPointInPolygon(f.geometry.coordinates as [number, number], poly)))),
-    [liftPolygons, visiblePlants],
+    // Plants ride up with the lift at once: the lifted fill covers the originals, so waiting would blink them out.
+    () => (liftShapes.length === 0 ? [] : visiblePlants.filter((f) => liftShapes.some((poly) => booleanPointInPolygon(f.geometry.coordinates as [number, number], poly)))),
+    [liftShapes, visiblePlants],
   )
 
   return (

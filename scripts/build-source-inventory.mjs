@@ -605,8 +605,8 @@ function buildMapLayers() {
     ['sri-lanka-rivers.geojson', 'Rivers: 23 named main stems, 64 other named rivers, 161 unnamed channels', 'line', 'Survey Department of Sri Lanka 1:250k (RapidSL) via nuuuwan/rivers_lk, traced into main stems (docs/cartography/river-sources.md).', ['overlay']],
     ['sri-lanka-basins.geojson', 'River basins, one per river mouth', 'polygon', 'HydroSHEDS/HydroBASINS v1c level 12 © World Wildlife Fund, Inc., merged by outlet; names from the Irrigation Department of Sri Lanka basin list (55 of 103).', ['overlay']],
     ['sri-lanka-grid.geojson', 'Transmission grid', 'line', 'OpenStreetMap power=line and minor_line via Overpass.', ['overlay']],
-    ['sri-lanka-power-plants.geojson', 'Power plants', 'point', 'CSE-listed plants from a power-map artefact, OpenStreetMap coordinates and town-level geocoded CEB plants. 91 plants link to their Global Energy Monitor wiki page (src/data/gem-wiki-links.json, matched 2026-11-25); the rest link to a wiki search.', ['overlay']],
-  ].map(([file, title, level, note, appearsIn]) => ({ id: file, title, level, rows: layer(file), upstream: { repo: 'public/data', id: file }, appearsIn, note }))
+    ['sri-lanka-power-plants.geojson', 'Power plants', 'point', 'CSE-listed plants from a power-map artefact, OpenStreetMap coordinates and town-level geocoded CEB plants. 91 plants link to their Global Energy Monitor wiki page (src/data/gem-wiki-links.json, matched 2026-11-25); the rest link to a wiki search.', ['overlay'], { label: 'Global Energy Monitor wiki', url: 'https://www.gem.wiki/' }],
+  ].map(([file, title, level, note, appearsIn, link]) => ({ id: file, title, level, rows: layer(file), upstream: { repo: 'public/data', id: file }, appearsIn, note, ...(link ? { link } : {}) }))
   const notPulled = curatedNotPulled('map-layers')
   const admin = listing('adminRegions')
   if (admin) {
