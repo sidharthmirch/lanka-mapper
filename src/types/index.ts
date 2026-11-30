@@ -92,16 +92,21 @@ export interface TabularData {
   rows: unknown[][]
 }
 
+/** One region's value for the year on screen, at the dataset's own level: a district row per district, a province row per province. */
 export interface MapData {
+  /** Canonical region name (src/lib/regions.ts): a district, or a province for provincial data. */
   name: string
-  district: string
+  /** Set on district rows only. */
+  district?: string
   value: number
-  originalName?: string
   originalValue?: unknown
 }
 
 export interface DistrictData extends MapData {
+  district: string
   province?: string
+  /** The source's own spelling of the region, for diagnostics only; rows join on `name`. */
+  originalName?: string
   originalDistrict?: string
 }
 
@@ -110,6 +115,7 @@ export interface ProvinceData {
   district?: string
   province: string
   value: number
+  /** The source's own spelling of the region, for diagnostics only; rows join on `name`. */
   originalName?: string
   originalProvince?: string
   originalValue?: unknown

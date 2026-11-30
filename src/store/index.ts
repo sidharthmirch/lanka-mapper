@@ -20,9 +20,9 @@ import {
 } from '@/services/dataService'
 import { widenSourceDecimals } from '@/lib/measure'
 import { DEFAULT_GRADIENT_ID, isGradientPresetId } from '@/lib/uiThemePresets'
-import { buildMapDataInterpolated, PROVINCE_TO_DISTRICTS } from '@/lib/mapInterpolation'
+import { buildMapDataAtYear, buildMapDataInterpolated } from '@/lib/mapInterpolation'
 import { defaultPlotSeries as defaultPlotSeriesFor } from '@/lib/seriesOrder'
-import { canonicalProvinceName, provinceOfDistrict } from '@/lib/regionNames'
+import { canonicalProvinceName, isProvinceName, provinceOfDistrict } from '@/lib/regionNames'
 import type { ValueMode } from '@/lib/displayedValues'
 import type { SourceView } from '@/lib/sourceInventory'
 import { NO_FILTERS, type DatasetFilters } from '@/lib/datasetFilters'
@@ -198,47 +198,6 @@ function pickDefaultDataset(manifest: DatasetManifestEntry[]): DatasetManifestEn
 
   const mapFriendly = manifest.find((dataset) => dataset.level !== 'national')
   return mapFriendly ?? manifest[0]
-}
-
-function buildMapDataFromSeries(
-  seriesData: Record<string, Record<number, number>>,
-  year: number,
-  level: 'district' | 'province' | 'national' | null,
-): MapData[] {
-  if (!level || level === 'national') {
-    return []
-  }
-
-  // A year the source did not report is "no data" and is omitted; a real 0
-  // is a value and stays on the map (matches playback interpolation).
-  if (level === 'district') {
-    const rows: MapData[] = []
-    for (const [name, values] of Object.entries(seriesData)) {
-      const value = values[year]
-      if (isObserved(value)) rows.push({ name, district: name, value })
-    }
-    return rows
-  }
-
-  const expanded: MapData[] = []
-  for (const [provinceName, values] of Object.entries(seriesData)) {
-    const v = values[year]
-    if (!isObserved(v)) continue
-    const districts = PROVINCE_TO_DISTRICTS[provinceName] ?? []
-    for (const d of districts) {
-      expanded.push({
-        name: d,
-        district: d,
-        value: v,
-        originalName: provinceName,
-      })
-    }
-  }
-  return expanded
-}
-
-function isObserved(value: number | undefined): value is number {
-  return typeof value === 'number' && Number.isFinite(value)
 }
 
 /** Series key matching a region name, case-insensitively (series keys keep source casing). */
@@ -524,7 +483,6 @@ export const useAppStore = create<AppState>()(
                 name: district.name,
                 district: district.district,
                 value: district.value,
-                originalName: district.originalName,
                 originalValue: district.originalValue,
               }))
             }
@@ -533,22 +491,10 @@ export const useAppStore = create<AppState>()(
               const provinceData = await fetchProvinceData(supportedYear, dataset.path, selectedMetric, options)
               if (provinceData.length > 0) {
                 resolvedLevel = 'province'
-                const expanded: MapData[] = []
-
-                for (const province of provinceData) {
-                  const districts = PROVINCE_TO_DISTRICTS[province.name] || []
-                  for (const district of districts) {
-                    expanded.push({
-                      name: district,
-                      district,
-                      value: province.value,
-                      originalName: province.originalName,
-                      originalValue: province.originalValue,
-                    })
-                  }
-                }
-
-                data = expanded
+                // One row per province; a label that is not one of the nine has no polygon.
+                data = provinceData
+                  .filter((province) => isProvinceName(province.name))
+                  .map((province) => ({ name: province.name, value: province.value, originalValue: province.originalValue }))
               }
             }
 
@@ -694,7 +640,7 @@ export const useAppStore = create<AppState>()(
             return false
           }
 
-          const data = buildMapDataFromSeries(seriesData, year, level)
+          const data = buildMapDataAtYear(seriesData, year, level)
           if (data.length === 0) return false
 
           // Classes are fixed over all years (useDisplayedValues), so a year move only swaps values.

@@ -31,7 +31,6 @@ import {
 import { classCounts, classify, classifySeries, valuesByYear, type Classification } from './classify'
 import { formatValue, inferSourceDecimals } from './formatDataValue'
 import { buildMapDataInterpolated } from './mapInterpolation'
-import { DISTRICT_TO_PROVINCE } from './regions'
 import type { ValueQuality } from './qualityRegister'
 
 
@@ -348,20 +347,15 @@ function displayedFrameRows(
   const raw = new Map(rawRows.map((r) => [r.name.toLowerCase(), r.value]))
   return buildMapDataInterpolated(series.values, frame.y0, frame.y1, frame.t, level).map((r) => {
     const region = mapRowRegion(r, level) ?? r.name
-    const dens = series.denominators[r.originalName ?? r.name]
+    const dens = series.denominators[r.name]
     const denominator = dens?.[frame.t < 0.5 ? frame.y0 : frame.y1] ?? dens?.[frame.y0] ?? null
     return { ...r, rawValue: raw.get(r.name.toLowerCase()) ?? r.value, denominator, region }
   })
 }
 
-/** One value per region (province datasets arrive expanded onto districts). */
-function uniqueRegionValues(rows: readonly Pick<DisplayedRow, 'region' | 'value'>[]): number[] {
-  const seen = new Map<string, number>()
-  for (const r of rows) {
-    const key = r.region.toLowerCase()
-    if (!seen.has(key) && Number.isFinite(r.value)) seen.set(key, r.value)
-  }
-  return Array.from(seen.values())
+/** The rows' finite values (one row per region). */
+function finiteValues(rows: readonly Pick<DisplayedRow, 'value'>[]): number[] {
+  return rows.map((r) => r.value).filter((v) => Number.isFinite(v))
 }
 
 /** Every finite value in a series (all regions, all years). */
@@ -505,13 +499,13 @@ export function buildDisplayBase(input: DisplayBaseInput): DisplayBase {
   const classification = level && resolved.display !== 'symbols'
     ? classifyDisplayed({
       series: hasSeries ? withoutFlagged(series.values, flagged) : null,
-      currentValues: uniqueRegionValues(clean(option ? currentDisplayed : currentRaw)),
+      currentValues: finiteValues(clean(option ? currentDisplayed : currentRaw)),
       level,
       measure,
       ...(midpoint !== undefined ? { midpoint } : {}),
     })
     : null
-  const rawMax = symbolMaxValue(hasSeries ? withoutFlagged(seriesData, flagged) : null, uniqueRegionValues(clean(currentRaw)))
+  const rawMax = symbolMaxValue(hasSeries ? withoutFlagged(seriesData, flagged) : null, finiteValues(clean(currentRaw)))
   return {
     level,
     decision,
@@ -532,9 +526,9 @@ export function buildDisplayBase(input: DisplayBaseInput): DisplayBase {
 }
 
 export interface DisplayFrame {
-  /** Displayed rows for the year / frame on screen (province data: expanded onto districts). */
+  /** Displayed rows for the year / frame on screen, one per region at the dataset's level. */
   rows: DisplayedRow[]
-  /** Lowercased map row name → row, for polygon lookups. */
+  /** Lowercased region name → row. */
   byName: Map<string, DisplayedRow>
   /** Regions with a raw value but no denominator this year. */
   missingDenominator: Set<string>
@@ -543,7 +537,7 @@ export interface DisplayFrame {
   /** Regions of the level without a displayed value this year. */
   noDataCount: number
   denominatorCaption: string | null
-  /** Flag / withhold for a region (district names resolve to their province for provincial data) in the year on screen. */
+  /** Flag / withhold for a region in the year on screen. */
   qualityAt: (region: string) => ValueQuality | null
   /** Regions on screen whose value is flagged suspect (one per region). */
   suspectCount: number
@@ -568,14 +562,11 @@ export function buildDisplayFrame(
       missing = out.missingDenominator
     }
   }
-  const values = uniqueRegionValues(rows)
+  const values = finiteValues(rows)
   const counts = base.classification ? classCounts(values, base.classification) : []
   // A playback frame between two years shows the nearer year's marks.
   const shownYear = frame ? (frame.t < 0.5 ? frame.y0 : frame.y1) : year
-  const qualityAt = (name: string) => {
-    const region = level === 'province' ? (DISTRICT_TO_PROVINCE[name as keyof typeof DISTRICT_TO_PROVINCE] ?? name) : name
-    return base.quality(region, shownYear)
-  }
+  const qualityAt = (region: string) => base.quality(region, shownYear)
   const suspect = new Set(rows.filter((r) => base.quality(r.region, shownYear)?.action === 'flag').map((r) => r.region.toLowerCase()))
   return {
     rows,

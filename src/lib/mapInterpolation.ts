@@ -1,16 +1,5 @@
 import type { MapData } from '@/types'
-
-export const PROVINCE_TO_DISTRICTS: Record<string, string[]> = {
-  'Western Province': ['Colombo', 'Gampaha', 'Kalutara'],
-  'Central Province': ['Kandy', 'Matale', 'Nuwara Eliya'],
-  'Southern Province': ['Galle', 'Matara', 'Hambantota'],
-  'Northern Province': ['Jaffna', 'Kilinochchi', 'Mannar', 'Vavuniya', 'Mullaitivu'],
-  'Eastern Province': ['Batticaloa', 'Ampara', 'Trincomalee'],
-  'North Western Province': ['Kurunegala', 'Puttalam'],
-  'North Central Province': ['Anuradhapura', 'Polonnaruwa'],
-  'Uva Province': ['Badulla', 'Moneragala'],
-  'Sabaragamuwa Province': ['Ratnapura', 'Kegalle'],
-}
+import { isProvinceName } from '@/lib/regionNames'
 
 function lerpValues(a: number, b: number, t: number): number {
   return a + (b - a) * t
@@ -35,6 +24,7 @@ function interpolateObserved(
   return undefined
 }
 
+/** Map rows from a series at linear time t between two data years: one row per series region at the dataset's level. A province key that is not one of the nine provinces has no polygon and is skipped. */
 export function buildMapDataInterpolated(
   seriesData: Record<string, Record<number, number>>,
   y0: number,
@@ -46,23 +36,21 @@ export function buildMapDataInterpolated(
     return []
   }
 
-  if (level === 'district') {
-    const rows: MapData[] = []
-    for (const name of Object.keys(seriesData)) {
-      const value = interpolateObserved(seriesData[name], y0, y1, t)
-      if (value !== undefined) rows.push({ name, district: name, value })
-    }
-    return rows
-  }
-
-  const expanded: MapData[] = []
-  for (const provinceName of Object.keys(seriesData)) {
-    const value = interpolateObserved(seriesData[provinceName], y0, y1, t)
+  const rows: MapData[] = []
+  for (const name of Object.keys(seriesData)) {
+    if (level === 'province' && !isProvinceName(name)) continue
+    const value = interpolateObserved(seriesData[name], y0, y1, t)
     if (value === undefined) continue
-    const districts = PROVINCE_TO_DISTRICTS[provinceName] ?? []
-    for (const d of districts) {
-      expanded.push({ name: d, district: d, value, originalName: provinceName })
-    }
+    rows.push(level === 'district' ? { name, district: name, value } : { name, value })
   }
-  return expanded
+  return rows
+}
+
+/** Map rows for one data year of a series; a year the source did not report is omitted, a real 0 stays. */
+export function buildMapDataAtYear(
+  seriesData: Record<string, Record<number, number>>,
+  year: number,
+  level: 'district' | 'province' | 'national' | null,
+): MapData[] {
+  return buildMapDataInterpolated(seriesData, year, year, 0, level)
 }

@@ -37,15 +37,6 @@ describe('buildRegionModel', () => {
     expect(model.total).toBeNull()
     expect(model.rows.every((r) => r.share === null)).toBe(true)
   })
-
-  it('collapses a province dataset painted onto districts back to one row per province', () => {
-    const data = ['Colombo', 'Gampaha', 'Kalutara'].map((d) => ({ name: d, district: d, value: 5, originalName: 'Western Province' }))
-      .concat([{ name: 'Kandy', district: 'Kandy', value: 9, originalName: 'Central Province' }])
-    const model = buildRegionModel({ data, level: 'province', year: 2011, additive: true })!
-
-    expect(model.rows.map((r) => r.name)).toEqual(['Central Province', 'Western Province'])
-    expect(model.expectedCount).toBe(9)
-  })
 })
 
 describe('change is measured from a chosen base year where the data allows it', () => {

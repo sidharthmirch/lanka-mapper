@@ -197,12 +197,11 @@ describe('normalizeSeries / normalizeMapRows', () => {
     expect(result.denominators['Western Province'][2024]).toEqual({ kind: 'households', value: 1703420, year: 2024, basis: 'census' })
   })
 
-  it('gives every district row of a province the province rate', () => {
-    const rows: MapData[] = ['Colombo', 'Gampaha', 'Kalutara'].map((d) => ({ name: d, district: d, value: 61040, originalName: 'Western' }))
+  it('divides each region row by its own denominator and lists rows without one', () => {
+    const rows: MapData[] = [{ name: 'Western Province', value: 61040 }, { name: 'Atlantis', value: 5 }]
     const { rows: out, noData } = normalizeMapRows(rows, 'province', 2025, 'per-capita', revenue)
-    expect(out.map((r) => r.value)).toEqual([10000, 10000, 10000])
-    expect(out.every((r) => r.rawValue === 61040)).toBe(true)
-    expect(noData).toEqual([])
+    expect(out.map((r) => [r.name, r.value, r.rawValue])).toEqual([['Western Province', 10000, 61040]])
+    expect(noData).toEqual(['Atlantis'])
   })
 })
 

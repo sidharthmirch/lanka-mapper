@@ -5,11 +5,11 @@ import L from 'leaflet'
 import type { Layer, LeafletMouseEvent, PathOptions, StyleFunction } from 'leaflet'
 import type { MutableRefObject } from 'react'
 import { centerOfMass } from '@turf/turf'
-import type { MapAdminLevel, MapData, MeasureSpec } from '@/types'
+import type { MapAdminLevel, MeasureSpec } from '@/types'
 import { applyGeoJsonStyle } from '@/lib/geoJsonStyleSync'
 import { formatRank, formatShare, formatValue } from '@/lib/formatDataValue'
 import { MAP_SELECTION, themeTokens } from '@/lib/themeTokens'
-import { DISTRICT_TO_PROVINCE } from '@/lib/regionNames'
+import { byDistrictOfProvince, DISTRICT_TO_PROVINCE } from '@/lib/regionNames'
 import type { RegionModel } from '@/lib/regionModel'
 import { classIndexFor, symbolRadius, type Classification } from '@/lib/classify'
 import { NEUTRAL_BASE, NO_DATA_STYLE, SYMBOL_STYLE } from '@/lib/mapPalette'
@@ -31,7 +31,6 @@ import { LIFT_LABEL_DELAY_MS, MAP_PANES } from '@/lib/mapPanes'
 import FilterCenterFocusIcon from '@mui/icons-material/FilterCenterFocus'
 
 interface SriLankaMapProps {
-  data: MapData[]
   datasetLevel: 'district' | 'province' | 'national' | null
   /** Boundary granularity to paint at — province / district / city (LG areas). */
   renderLevel: MapAdminLevel
@@ -58,7 +57,7 @@ interface SriLankaMapProps {
   display: DisplayMode
   /** The rate on screen, when normalised. */
   option: NormalizationOption | null
-  /** Displayed rows by lowercased map-row name (raw value + denominator kept). */
+  /** Displayed rows by lowercased region name at the dataset's level (raw value + denominator kept). */
   rowsByName: Map<string, DisplayedRow>
   /** Lowercased regions whose raw value has no denominator this year. */
   missingDenominator: Set<string>
@@ -78,7 +77,7 @@ interface SriLankaMapProps {
   comparisonRegions: string[]
   /** Shell layout (sidebar) — toggling must trigger Leaflet size invalidation. */
   sidebarOpen: boolean
-  /** Playback interpolates `data` per frame; tooltips round values so digits don't flicker (roundWhileActive, as in legend and rankings). */
+  /** Playback interpolates the rows per frame; tooltips round values so digits don't flicker (roundWhileActive, as in legend and rankings). */
   mapPlaybackActive?: boolean
   /** User-selected canvas placement; fit is applied only for layout events or Reset. */
   viewportPlacement: MapViewportPlacement
@@ -471,7 +470,6 @@ function MapEdgeReset({ geoJsonRef, lastHoveredRef, onClearTooltip }: MapEdgeRes
 }
 
 export default function SriLankaMap({
-  data,
   datasetLevel,
   renderLevel,
   selectedDistrict,
@@ -538,10 +536,7 @@ export default function SriLankaMap({
       ? `${formatValue(row.rawValue, rawMeasure, 'tooltip')} · ${denominatorText(row.denominator)}`
       : null
     let context: string | null = null
-    // The model names provinces as the source spelled them; fall back to that spelling.
-    const ranked = owner && model && !mapPlaybackActive
-      ? model.byName.get(owner.toLowerCase()) ?? (row.originalName ? model.byName.get(row.originalName.toLowerCase()) : undefined)
-      : undefined
+    const ranked = owner && model && !mapPlaybackActive ? model.byName.get(owner.toLowerCase()) : undefined
     if (ranked && model) {
       const noun = model.level === 'province' ? 'provinces' : 'districts'
       const share = ranked.share !== null ? ` · ${formatShare(ranked.share)} of total` : ''
@@ -606,9 +601,7 @@ export default function SriLankaMap({
     if (tooltipMoveFrameRef.current !== null) cancelAnimationFrame(tooltipMoveFrameRef.current)
   }, [])
 
-  /** The GeoJSON layer does not remount per playback frame (see `geoJsonKey`), so `onEachFeature` closes over stale values: hover handlers read data and scale through refs. */
-  const districtDataMapRef = useRef(new Map<string, number>())
-  const provinceDataMapRef = useRef(new Map<string, number>())
+  /** The GeoJSON layer does not remount per playback frame (see `geoJsonKey`), so `onEachFeature` closes over stale values: hover handlers read rows and scale through refs. */
   const hoverInkRef = useRef(hoverInk)
   hoverInkRef.current = hoverInk
   const describeHoverRef = useRef(describeHover)
@@ -678,72 +671,22 @@ export default function SriLankaMap({
     return { key: `${renderLevel}-${name}`, geojson: { type: 'FeatureCollection' as const, features } }
   }, [renderLevel, selectedProvince, selectedDistrict, provinceGeojson, districtGeojson])
 
-  const districtDataMap = useMemo(() => {
-    const map = new Map<string, number>()
-    data.forEach((row) => {
-      map.set(row.name.toLowerCase(), row.value)
-    })
-    return map
-  }, [data])
+  /** Rows by the painted feature's key. Province data on district (or city) polygons gives each district its province's row. */
+  const featureRows = useMemo(
+    () => (isProvinceData && renderLevel !== 'province' ? byDistrictOfProvince(rowsByName) : rowsByName),
+    [rowsByName, isProvinceData, renderLevel],
+  )
 
-  const provinceDataMap = useMemo(() => {
-    const map = new Map<string, number>()
-    if (!isProvinceData) return map
-    for (const row of data) {
-      const provinceLabel =
-        typeof row.originalName === 'string' && row.originalName
-          ? row.originalName
-          : DISTRICT_TO_PROVINCE[row.name]
-      if (provinceLabel) {
-        map.set(provinceLabel.toLowerCase(), row.value)
-      }
-      // Also key by the canonical (geojson) spelling when the source used another.
-      const region = rowsByName.get(row.name.toLowerCase())?.region
-      if (region) map.set(region.toLowerCase(), row.value)
-    }
-    return map
-  }, [data, isProvinceData, rowsByName])
-
-  /** Province (lowercased, canonical or source spelling) → one of its displayed rows. */
-  const provinceRowMap = useMemo(() => {
-    const map = new Map<string, DisplayedRow>()
-    if (!isProvinceData) return map
-    rowsByName.forEach((row) => {
-      if (row.originalName) map.set(row.originalName.toLowerCase(), row)
-      map.set(row.region.toLowerCase(), row)
-    })
-    return map
-  }, [rowsByName, isProvinceData])
+  /** The displayed row behind a feature (a city inherits its parent district's). Undefined = no data. */
+  const rowForProps = (props: RegionProperties | undefined): DisplayedRow | undefined => (
+    featureRows.get(((renderLevel === 'city' ? props?.district : props?.name) ?? '').toLowerCase())
+  )
 
   // Keep refs current for handlers attached once per layer mount.
-  useEffect(() => {
-    districtDataMapRef.current = districtDataMap
-  }, [districtDataMap])
-  useEffect(() => {
-    provinceDataMapRef.current = provinceDataMap
-  }, [provinceDataMap])
   useEffect(() => {
     describeHoverRef.current = describeHover
     rowForPropsRef.current = rowForProps
   })
-
-  /** A feature's value: province lookup, or parent-district lookup for cities. Undefined = no data. */
-  const valueForProps = (props: RegionProperties | undefined): number | undefined => {
-    if (renderLevel === 'province') {
-      return provinceDataMapRef.current.get((props?.name ?? '').toLowerCase())
-    }
-    if (renderLevel === 'city') {
-      return districtDataMapRef.current.get((props?.district ?? '').toLowerCase())
-    }
-    return districtDataMapRef.current.get((props?.name ?? '').toLowerCase())
-  }
-
-  /** The displayed row behind a feature (the province's row for provincial data, the parent district for cities). */
-  const rowForProps = (props: RegionProperties | undefined): DisplayedRow | undefined => {
-    if (renderLevel === 'province') return provinceRowMap.get((props?.name ?? '').toLowerCase())
-    if (renderLevel === 'city') return rowsByName.get((props?.district ?? '').toLowerCase())
-    return rowsByName.get((props?.name ?? '').toLowerCase())
-  }
 
   /** Circle anchors at the dataset's own level: 9 province centroids for provincial data. */
   const symbolSource = isProvinceData ? provinceGeojson : districtGeojson
@@ -762,14 +705,14 @@ export default function SriLankaMap({
     if (!showCircles) return []
     const points: SymbolPointDatum[] = []
     for (const { name, centroid } of centroids) {
-      const row = isProvinceData ? provinceRowMap.get(name.toLowerCase()) : rowsByName.get(name.toLowerCase())
+      const row = rowsByName.get(name.toLowerCase())
       if (!row) continue
       const value = isSymbols ? row.value : row.rawValue
       const radius = symbolRadius(value, rawMax, rMax)
       if (radius > 0) points.push({ regionName: name, value, radius, centroid })
     }
     return points.sort((a, b) => b.radius - a.radius)
-  }, [showCircles, centroids, isProvinceData, provinceRowMap, rowsByName, isSymbols, rawMax, rMax])
+  }, [showCircles, centroids, rowsByName, isSymbols, rawMax, rMax])
 
   const polygonStyle = useMemo(() => {
     // Leaflet's canvas renderer cannot read CSS vars, so styles come from the token table.
@@ -780,12 +723,7 @@ export default function SriLankaMap({
     const sepStroke = themeTokens(isDarkMode).boundary
     const compareInk = themeTokens(isDarkMode).ink
     const compared = new Set(comparisonRegions.map((r) => r.toLowerCase()))
-    const hasLayer = districtDataMap.size > 0
-    const valueFor = (props: RegionProperties): number | undefined => {
-      if (renderLevel === 'province') return provinceDataMap.get((props.name ?? '').toLowerCase())
-      if (renderLevel === 'city') return districtDataMap.get((props.district ?? '').toLowerCase())
-      return districtDataMap.get((props.name ?? '').toLowerCase())
-    }
+    const hasLayer = featureRows.size > 0
     const regionKeyFor = (props: RegionProperties): string => (
       (renderLevel === 'city' ? props.district ?? '' : props.name ?? '').toLowerCase()
     )
@@ -801,7 +739,7 @@ export default function SriLankaMap({
         return { fillColor: noData.fill, fillOpacity: 0.5, color: noDataStroke, weight: baseWeight }
       }
       const props = feature.properties ?? {}
-      const value = valueFor(props)
+      const value = featureRows.get(regionKeyFor(props))?.value
       const isSelected = isSelectedFor(props)
       const isCompared = !isSelected && compared.has(regionKeyFor(props))
       // Selection is drawn by its own layer; comparison is a dashed ink outline. Never a fill change, which could read as another class (R9.5).
@@ -853,7 +791,7 @@ export default function SriLankaMap({
         ...emphasis,
       }
     }
-  }, [classification, classColors, isSymbols, districtDataMap, provinceDataMap, renderLevel, isDarkMode, selectedDistrict, selectedProvince, showChoropleth, comparisonRegions])
+  }, [classification, classColors, isSymbols, featureRows, renderLevel, isDarkMode, selectedDistrict, selectedProvince, showChoropleth, comparisonRegions])
 
   const clearTooltip = () => {
     centroidHoverRef.current = null
@@ -902,20 +840,17 @@ export default function SriLankaMap({
 
         lastHoveredRef.current = target
         // Share the hover so rankings, table and plot echo it (D66).
-        const hoverName = renderLevel === 'province' || isProvinceData ? labels.province : labels.district
+        const hoverName = isProvinceData ? labels.province : labels.district
         setMapHover({ feature, region: hoverName })
         if (hoverName) hoverEnter(hoverName, 'map')
 
         if (!centroidHoverRef.current) {
-          const value = valueForProps(props)
           const row = rowForPropsRef.current(props)
           const { x, y } = clampPoint(event)
           // The province for provincial data.
-          const owner = renderLevel === 'province' || isProvinceData
-            ? (row?.region ?? labels.province)
-            : labels.district
+          const owner = isProvinceData ? (row?.region ?? labels.province) : labels.district
           const subtitle = renderLevel === 'city'
-            ? [labels.district, value !== undefined ? `${labels.district ?? 'District'} value` : null].filter(Boolean).join(' · ')
+            ? [labels.district, row !== undefined ? `${labels.district ?? 'District'} value` : null].filter(Boolean).join(' · ')
             : renderLevel === 'province' ? 'Province' : labels.province
           setHoverTooltip({
             centroid: false,
@@ -935,7 +870,7 @@ export default function SriLankaMap({
       },
       mouseout: (event: LeafletMouseEvent) => {
         const target = event.target as L.Path
-        const hoverName = renderLevel === 'province' || isProvinceData ? labels.province : labels.district
+        const hoverName = isProvinceData ? labels.province : labels.district
         setMapHover((current) => (current?.feature === feature ? null : current))
         if (hoverName) hoverLeave(hoverName, 'map')
         if (lastHoveredRef.current === target) {
@@ -958,7 +893,7 @@ export default function SriLankaMap({
     if (!layer) return
     const styleFn = polygonStyle as unknown as StyleFunction
     applyGeoJsonStyle(layer, styleFn)
-  }, [polygonStyle, data, selectedDistrict, selectedProvince, comparisonRegions])
+  }, [polygonStyle, selectedDistrict, selectedProvince, comparisonRegions])
 
   // Lifted: the region under the cursor or hovered in another view (D64). Provincial data lifts every district of the province.
   const hoveredElsewhere = useHoveredElsewhere('map')
@@ -1201,7 +1136,7 @@ export default function SriLankaMap({
           const style = isSymbols
             ? (isDarkMode ? SYMBOL_STYLE.dark : SYMBOL_STYLE.light)
             : (isDarkMode ? SYMBOL_STYLE.overlayDark : SYMBOL_STYLE.overlayLight)
-          const row = isProvinceData ? provinceRowMap.get(regionName.toLowerCase()) : rowsByName.get(regionName.toLowerCase())
+          const row = rowsByName.get(regionName.toLowerCase())
 
           return (
             <CircleMarker
@@ -1302,7 +1237,7 @@ export default function SriLankaMap({
             <span className="truncate text-m font-semibold">
               {hoverTooltip.centroid
                 ? hoverTooltip.districtName
-                : hoverTooltip.cityName ?? (isProvinceData || renderLevel === 'province' ? hoverTooltip.provinceName : hoverTooltip.districtName) ?? hoverTooltip.provinceName}
+                : hoverTooltip.cityName ?? (isProvinceData ? hoverTooltip.provinceName : hoverTooltip.districtName) ?? hoverTooltip.provinceName}
             </span>
             {hoverTooltip.subtitle && <span className="truncate text-s text-ink-3">{hoverTooltip.subtitle}</span>}
           </div>

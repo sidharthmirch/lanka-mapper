@@ -201,7 +201,7 @@ export const localProvider: CatalogProvider = {
       const value = localMetricValue(byYear, year, metric)
       if (value === null) return []
       return [{
-        // The province choropleth joins on originalName, which the geojson spells "<X> Province".
+        // Canonical "<X> Province" (resolved on load): the name every view joins on.
         name: province,
         province,
         value,

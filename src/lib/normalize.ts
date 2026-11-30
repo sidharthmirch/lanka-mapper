@@ -14,7 +14,7 @@ import type { DatasetManifestEntry, MapData, MeasureSpec } from '@/types'
 import denominators from '@/data/denominators.json'
 import { resolveMeasure } from './formatDataValue'
 import { flowNoun, profileDataset, type DatasetProfile, type Entity, type Universe } from './datasetProfile'
-import { DISTRICT_TO_PROVINCE, resolveDistrict, resolveProvince, type DistrictName } from './regions'
+import { resolveDistrict, resolveProvince } from './regions'
 
 export type RegionLevel = 'district' | 'province'
 
@@ -687,20 +687,16 @@ export interface NormalizedMapRow extends MapData {
   denominator: DenominatorInfo | null
 }
 
-/** The region a map row's value belongs to: its province for province-expanded rows. */
-export function mapRowRegion(row: Pick<MapData, 'name' | 'district' | 'originalName'>, level: RegionLevel): string | null {
+/** The canonical region a map row's value belongs to, at the dataset's level. */
+export function mapRowRegion(row: Pick<MapData, 'name' | 'district'>, level: RegionLevel): string | null {
   if (level === 'district') return resolveDistrict(row.district ?? row.name) ?? resolveDistrict(row.name)
-  const fromOriginal = row.originalName ? resolveProvince(row.originalName) : null
-  if (fromOriginal) return fromOriginal
-  const district = resolveDistrict(row.district ?? row.name)
-  return district ? DISTRICT_TO_PROVINCE[district as DistrictName] : resolveProvince(row.name)
+  return resolveProvince(row.name)
 }
 
 /**
- * Normalise the store's `data` rows for one year. Province datasets arrive as
- * one row per district carrying the province value (`originalName`); each is
- * divided by its province's denominator so districts share one value. Rows
- * without a denominator are dropped and listed in `noData`.
+ * Normalise the store's `data` rows for one year (one row per region at the
+ * dataset's level), each divided by its own region's denominator. Rows without
+ * a denominator are dropped and listed in `noData`.
  */
 export function normalizeMapRows(
   rows: readonly MapData[],

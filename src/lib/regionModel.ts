@@ -66,15 +66,11 @@ function baseObservation(values: Record<number, number> | undefined, baseYear: n
 export function buildRegionModel({ data, level, year, additive, seriesData = {}, baseYear = null }: BuildRegionModelInput): RegionModel | null {
   if (!data || data.length === 0 || (level !== 'district' && level !== 'province')) return null
 
-  // Province datasets arrive expanded onto districts; collapse back to one row per province.
-  const unique = new Map<string, { name: string; value: number }>()
-  for (const row of data) {
-    if (!Number.isFinite(row.value)) continue
-    const name = level === 'province' && typeof row.originalName === 'string' && row.originalName ? row.originalName : row.name
-    const key = name.toLowerCase()
-    if (!unique.has(key)) unique.set(key, { name, value: row.value })
-  }
-  const entries = Array.from(unique.values()).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name))
+  // Rows arrive one per region at the dataset's level.
+  const entries = data
+    .filter((row) => Number.isFinite(row.value))
+    .map((row) => ({ name: row.name, value: row.value }))
+    .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name))
   if (entries.length === 0) return null
 
   const seriesKeyByLower = new Map(Object.keys(seriesData).map((k) => [k.toLowerCase(), k]))

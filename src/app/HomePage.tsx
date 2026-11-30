@@ -714,7 +714,6 @@ export default function HomePage() {
                 {currentTab === 'map' && (
                   <>
                     <SriLankaMap
-                      data={displayed.rows}
                       datasetLevel={currentDatasetLevel}
                       renderLevel={renderLevel}
                       selectedDistrict={selectedDistrict}

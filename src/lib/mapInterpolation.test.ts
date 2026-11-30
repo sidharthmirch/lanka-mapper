@@ -14,33 +14,28 @@ describe('buildMapDataInterpolated', () => {
     ])
   })
 
-  // Province rows are painted onto district polygons; originalName is how
-  // coloring, tooltips and rankings find the province again.
-  it('expands each province onto its districts and skips unknown provinces', () => {
+  // Province datasets stay one row per province; only the map fans them out
+  // onto district polygons (byDistrictOfProvince).
+  it('gives one row per province and skips names that are not provinces', () => {
     const series = {
       'Western Province': { 2020: 100, 2021: 200 },
       'Not A Province': { 2020: 10, 2021: 20 },
     }
 
-    expect(buildMapDataInterpolated(series, 2020, 2021, 0.5, 'province')).toEqual(
-      ['Colombo', 'Gampaha', 'Kalutara'].map((district) => ({
-        name: district,
-        district,
-        value: 150,
-        originalName: 'Western Province',
-      })),
-    )
+    expect(buildMapDataInterpolated(series, 2020, 2021, 0.5, 'province')).toEqual([
+      { name: 'Western Province', value: 150 },
+    ])
   })
 
   // A real 0 is a value. Playback must keep it painted, or regions blink out
   // of the map whenever a segment starts or ends at zero.
   it.each([
-    ['district', 'Colombo', 1],
-    ['province', 'Western Province', 3],
-  ] as const)('keeps zero-valued %s rows during playback', (level, name, rowCount) => {
+    ['district', 'Colombo'],
+    ['province', 'Western Province'],
+  ] as const)('keeps zero-valued %s rows during playback', (level, name) => {
     const rows = buildMapDataInterpolated({ [name]: { 2020: 0, 2021: 0 } }, 2020, 2021, 0.5, level)
 
-    expect(rows.map((row) => row.value)).toEqual(Array(rowCount).fill(0))
+    expect(rows.map((row) => row.value)).toEqual([0])
   })
 
   // A year the source did not report is "no data", not 0: playback must not
