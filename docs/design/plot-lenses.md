@@ -269,6 +269,12 @@ dataset note, text equivalent) and the line lens; every other lens is a componen
 `src/components/tabs/lenses/` that receives the same `LensViewProps` (series, window years, measure, profile,
 picked series and their hues, selection, pins, hover, shared year, short labels).
 
+Every chart draws with d3: d3 computes the scales, paths, stacks and the nearest year under the pointer, and
+React renders the SVG, so the charts still render in the static export and take the theme's CSS variables.
+The shared pieces are in `src/components/charts/` (`chartScales.ts` for the maths, `chartKit.tsx` for the
+size hook and the value grid); `niceTicks`, `stackLayout`, `rankingScale` and `symbolRadius` use d3-array,
+d3-shape and d3-scale. Numbers still go through `formatValue`, never d3-format.
+
 | Lens | Component | Example |
 |---|---|---|
 | line | `TimeSeriesChart` | `/?dataset=population-by-district-census&tab=plots` |
