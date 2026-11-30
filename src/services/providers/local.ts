@@ -103,9 +103,17 @@ async function fetchLocalDataset(id: string, options: FetchOptions = {}): Promis
   const cached = getCached<LocalDataset>(cacheKey, forceRefresh)
   if (cached) return cached
 
+  // A file that cannot be fetched or read is an error the reader sees, never an empty dataset.
+  let data: LocalDataFile
   try {
-    const { data } = await axios.get<LocalDataFile>(localDataUrl(id))
-    if (!data || typeof data.valuesByLocation !== 'object') return null
+    data = (await axios.get<LocalDataFile>(localDataUrl(id))).data
+  } catch {
+    throw new Error('the data file could not be loaded')
+  }
+  if (!data || typeof data.valuesByLocation !== 'object') {
+    throw new Error('the data file is not in the expected format')
+  }
+  {
 
     const yearsSet = new Set<number>()
     const valuesByLocation: Record<string, Record<number, Record<string, number>>> = {}
@@ -144,8 +152,6 @@ async function fetchLocalDataset(id: string, options: FetchOptions = {}): Promis
     }
     setCache(cacheKey, dataset, CATALOG_TTL)
     return dataset
-  } catch {
-    return null
   }
 }
 

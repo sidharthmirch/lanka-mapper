@@ -471,6 +471,7 @@ export default function Sidebar({
       datasetId={active?.id ?? null}
       datasetName={active?.name ?? 'This dataset'}
       datasetNote={active?.description}
+      quality={displayed.qualityAt(selected)}
       manifest={manifest}
       currentTab={currentTab}
       comparison={comparison}

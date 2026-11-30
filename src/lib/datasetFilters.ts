@@ -34,7 +34,7 @@ const PUBLISHERS: ReadonlyArray<Publisher & { pattern: RegExp }> = [
   { id: 'sltda', label: 'Tourism Authority (SLTDA)', pattern: /sltda|tourism/i },
   { id: 'dmt', label: 'Motor Traffic (DMT)', pattern: /dmtlk|motor traffic/i },
 ]
-const LDFLK: Publisher = { id: 'ldflk', label: 'Ministries via LDFLK' }
+const LDFLK: Publisher = { id: 'ldflk', label: 'Ministries via Lanka Data Foundation' }
 const OTHER: Publisher = { id: 'other', label: 'Other publishers' }
 
 export const ALL_PUBLISHERS: readonly Publisher[] = [...PUBLISHERS.map(({ id, label }) => ({ id, label })), LDFLK, OTHER]

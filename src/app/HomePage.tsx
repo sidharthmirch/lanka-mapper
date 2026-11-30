@@ -51,6 +51,8 @@ import { compatibleWithTab, matchesFilters } from '@/lib/datasetFilters'
 import { datasetRecency } from '@/lib/datasetRecency'
 import { useShiftActivation } from '@/lib/shiftActivation'
 import { useActivateRegion } from '@/hooks/useActivateRegion'
+import { sourceLine } from '@/lib/sourceLabels'
+import SuspectMark from '@/components/ui/SuspectMark'
 
 /** Set once the first-load map hint is dismissed (or a region is picked). */
 const MAP_HINT_KEY = 'lanka-mapper:map-hint-dismissed'
@@ -70,8 +72,6 @@ const SourcesContent = dynamic(() => import('@/components/tabs/SourcesContent'))
 
 const SECONDARY_BUTTON = 'min-h-[32px] rounded border border-rule-strong bg-surface px-2.5 text-m font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule'
 
-const CATALOG_POLL_INTERVAL = 20 * 60 * 1000
-const ACTIVE_DATASET_POLL_INTERVAL = 6 * 60 * 1000
 
 function nearestDataYear(sortedYears: number[], y: number): number {
   if (sortedYears.length === 0) return y
@@ -122,7 +122,6 @@ export default function HomePage() {
     selectedMetric,
     availableMetrics,
     currentDatasetLevel,
-    currentDatasetSource,
     currentDatasetSecondarySource,
     currentTab,
     tableData,
@@ -130,7 +129,6 @@ export default function HomePage() {
     themeMode,
     datasetManifest,
     catalogLoading,
-    lastCatalogSync,
     catalogCounts,
     plotYearRange,
     gradientPresetId,
@@ -156,7 +154,6 @@ export default function HomePage() {
       selectedMetric: s.selectedMetric,
       availableMetrics: s.availableMetrics,
       currentDatasetLevel: s.currentDatasetLevel,
-      currentDatasetSource: s.currentDatasetSource,
       currentDatasetSecondarySource: s.currentDatasetSecondarySource,
       currentTab: s.currentTab,
       tableData: s.tableData,
@@ -164,7 +161,6 @@ export default function HomePage() {
       themeMode: s.themeMode,
       datasetManifest: s.datasetManifest,
       catalogLoading: s.catalogLoading,
-      lastCatalogSync: s.lastCatalogSync,
       catalogCounts: s.catalogCounts,
       plotYearRange: s.plotYearRange,
       gradientPresetId: s.gradientPresetId,
@@ -466,22 +462,6 @@ export default function HomePage() {
     applyRegionShadingGradientCssVars(swatchStops(getGradientScheme(gradientPresetId)))
   }, [gradientPresetId])
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      void initializeCatalog(true)
-    }, CATALOG_POLL_INTERVAL)
-    return () => clearInterval(interval)
-  }, [initializeCatalog])
-
-  useEffect(() => {
-    if (!currentDataset || mapPlaybackActive) return undefined
-    const interval = setInterval(() => {
-      // Background revalidation keeps the current render until the payload lands.
-      void loadDataset(currentDataset, currentYear, selectedMetric ?? undefined, { forceRefresh: true, silent: true })
-    }, ACTIVE_DATASET_POLL_INTERVAL)
-    return () => clearInterval(interval)
-  }, [currentDataset, currentYear, selectedMetric, loadDataset, mapPlaybackActive])
-
   const handleDatasetChange = useCallback((datasetId: string) => {
     stopPlayback()
     const dataset = datasetManifest.find((entry) => entry.id === datasetId)
@@ -595,6 +575,7 @@ export default function HomePage() {
     if (!sidebarOpen) toggleSidebar()
   }
 
+  const selectedQuality = selectedRegionName ? displayed.qualityAt(selectedRegionName) : null
   const selectionReadout = selectedRegionName ? (
     <div
       data-map-overlay-role="selection"
@@ -615,6 +596,7 @@ export default function HomePage() {
             </div>
             <div className="num text-m font-bold text-ink">
               {selectedRow ? formatValue(selectedRow.value, mapMeasure, 'tooltip', { domain: mapModel?.domain }) : `No data for ${tooltipYear}`}
+              {!selectedRow && selectedQuality?.action === 'withhold' && <SuspectMark text={selectedQuality.text} action="withhold" />}
             </div>
           </div>
           <button
@@ -640,6 +622,7 @@ export default function HomePage() {
               <div className="truncate text-m font-semibold text-ink">{selectedRegionName}</div>
               <div className="num mt-0.5 text-l font-bold text-ink">
                 {selectedRow ? formatValue(selectedRow.value, mapMeasure, 'tooltip', { domain: mapModel?.domain }) : `No data for ${tooltipYear}`}
+                {!selectedRow && selectedQuality?.action === 'withhold' && <SuspectMark text={selectedQuality.text} action="withhold" />}
               </div>
               {selectedRow && mapModel && (
                 <div className="num text-s text-ink-2">{formatRank(selectedRow.rank, mapModel.count)} · {tooltipYear}</div>
@@ -679,14 +662,12 @@ export default function HomePage() {
             <CommandSurface
               datasetName={activeDataset?.name ?? null}
               subtitle={subtitle}
-              source={currentDatasetSource}
+              source={activeDataset ? sourceLine(activeDataset) : null}
               year={activeDataset ? tooltipYear : null}
               regionName={selectedRegionName}
               onClearRegion={() => selectRegion(null)}
               catalogCounts={catalogCounts}
-              lastSync={lastCatalogSync}
               catalogLoading={catalogLoading}
-              onSync={() => void initializeCatalog(true)}
               isDark={isDarkMode}
               onSetDark={(dark) => setThemeMode(dark ? 'dark' : 'light')}
               currentTab={currentTab}

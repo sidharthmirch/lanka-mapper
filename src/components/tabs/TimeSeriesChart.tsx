@@ -38,7 +38,7 @@ import PlotStack from '@/components/tabs/lenses/PlotStack'
 import PlotIndexed from '@/components/tabs/lenses/PlotIndexed'
 import { lensYear, type LensViewProps } from '@/components/tabs/lenses/lensShared'
 import { orderSeriesByMagnitude } from '@/lib/seriesOrder'
-import { sourceShortLabel } from '@/lib/sourceLabels'
+import { sourceLine } from '@/lib/sourceLabels'
 import type { ValueQuality } from '@/lib/qualityRegister'
 import { hoverEnter, hoverLeave, useHoveredRegion } from '@/store/hover'
 import { useAppStore } from '@/store'
@@ -321,8 +321,7 @@ export default function TimeSeriesChart({
   const datasetName = dataset?.name ?? 'Dataset'
   const measureTitle = title ?? [datasetName, metric, unitCaption].filter(Boolean).join(', ')
   const provenance = [
-    dataset ? sourceShortLabel(dataset.source) : null,
-    secondarySource,
+    dataset ? sourceLine({ ...dataset, secondarySource: secondarySource ?? dataset.secondarySource }) : null,
     metric,
   ].filter(Boolean).join(' · ')
   const allValues = useMemo(() => Object.values(seriesData).flatMap((v) => Object.values(v)).filter(Number.isFinite), [seriesData])

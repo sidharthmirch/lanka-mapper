@@ -12,7 +12,7 @@ import { summarizeRanking } from '@/lib/viewSummary'
 import type { ValueQuality } from '@/lib/qualityRegister'
 import { hoverEnter, hoverLeave, useHoveredElsewhere } from '@/store/hover'
 import { useAnimatedScalar } from '@/hooks/useAnimatedScalar'
-import SuspectMark from '@/components/ui/SuspectMark'
+import SuspectMark, { WithheldLine } from '@/components/ui/SuspectMark'
 
 interface RankingsChartProps {
   model: RegionModel
@@ -91,7 +91,7 @@ function RankingRow({
         <span className={`min-w-0 flex-1 truncate text-ink ${selected ? 'font-bold' : 'font-semibold'}`} title={row.name}>
           {row.name}
         </span>
-        {quality?.action === 'flag' && <SuspectMark text={quality.text} size={12} />}
+        {quality?.action === 'flag' && <SuspectMark text={quality.text} size={12} focusable={false} />}
         <span className={`num shrink-0 ${selected ? 'font-bold text-ink' : 'text-ink-2'}`}>
           {formatValue(animated, measure, 'table', { domain })}
         </span>
@@ -275,6 +275,7 @@ export default function RankingsChart({
           <div className="space-y-0.5 px-1.5 pb-0.5 pt-1.5 text-s text-ink-3">
             {model.count > VISIBLE_ROWS && <p>Top {VISIBLE_ROWS} of {model.count} {levelNoun}; all are in Table.</p>}
             {coverage && <p>{coverage}</p>}
+            <WithheldLine level={model.level} qualityAt={qualityAt} />
             <p>{scaleCaption(scale, measure, model.domain, multiYear)}</p>
           </div>
         </Box>

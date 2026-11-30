@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { fetchDatasetSeries, normalizeDistrict, normalizeProvince } from '@/services/dataService'
+import { normalizePresentationText } from '@/lib/presentationText'
 import { resolveMeasure } from '@/lib/formatDataValue'
 import { useAppStore } from '@/store'
 import { datasetRecency } from '@/lib/datasetRecency'
@@ -33,6 +34,8 @@ export interface IndicatorSpec {
 interface IndicatorSnapshot {
   entry: DatasetManifestEntry
   label: string
+  /** Which of the dataset's series the value is, when it has several and the label does not already say. */
+  series: string | null
   measure: MeasureSpec
   year: number
   /** lowercased canonical region → value at `year` */
@@ -43,6 +46,8 @@ interface IndicatorSnapshot {
 export interface DistrictIndicator {
   datasetId: string
   label: string
+  /** The series the value belongs to ("Female", "Urban"), so a figure from a multi-series dataset is never unlabelled. */
+  series: string | null
   measure: MeasureSpec
   year: number
   value: number | null
@@ -54,6 +59,13 @@ export interface DistrictIndicator {
 }
 
 const snapshots = new Map<string, Promise<IndicatorSnapshot | null>>()
+
+/** One rule for every indicator: a dataset with several series names the one shown, unless the label already does. */
+export function seriesLabel(entry: Pick<DatasetManifestEntry, 'metrics'>, label: string, metric: string): string | null {
+  if (entry.metrics.length <= 1) return null
+  const name = normalizePresentationText(metric)
+  return label.toLowerCase().includes(name.toLowerCase()) ? null : name
+}
 
 const canonical = (level: DatasetManifestEntry['level'], name: string) =>
   (level === 'province' ? normalizeProvince(name) : normalizeDistrict(name)).toLowerCase()
@@ -78,7 +90,7 @@ function loadSnapshot({ entry, label, metric: metricName }: IndicatorSpec): Prom
         if (Number.isFinite(v) && !values.has(k)) values.set(k, v)
       }
       if (values.size < 2) return null
-      return { entry, label, measure: resolveMeasure(entry, metric, useAppStore.getState().measureOverrides[entry.id]), year, values, domain: Array.from(values.values()) }
+      return { entry, label, series: seriesLabel(entry, label, metric), measure: resolveMeasure(entry, metric, useAppStore.getState().measureOverrides[entry.id]), year, values, domain: Array.from(values.values()) }
     })
     .catch(() => {
       snapshots.delete(key)
@@ -101,6 +113,7 @@ export function readIndicator(snap: IndicatorSnapshot, region: string): District
   return {
     datasetId: snap.entry.id,
     label: snap.label,
+    series: snap.series,
     measure: snap.measure,
     year: snap.year,
     value,

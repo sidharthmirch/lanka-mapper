@@ -12,7 +12,7 @@ import { SourceDetailView, SourceList } from './SourceInventory'
 import { useAppStore } from '@/store'
 import type { AppTab, DatasetManifestEntry, MeasureSpec } from '@/types'
 import { PRESENTATION_TEXT_RULES } from '@/lib/presentationText'
-import { sourceFullLabel } from '@/lib/sourceLabels'
+import { sourceLine } from '@/lib/sourceLabels'
 import { measureUnitLabel } from '@/lib/formatDataValue'
 import { formatDataTime, formatObservationPeriod, parseDataTime } from '@/lib/freshness'
 
@@ -170,8 +170,7 @@ function ActiveDatasetSource({ dataset, measure, agencyName, onOpenTab }: {
   const unit = measureUnitLabel(measure, 'table')
   const sorted = [...dataset.years].sort((a, b) => a - b)
   const facts: Array<[string, string]> = [
-    ['Published by', dataset.secondarySource || agencyName || sourceFullLabel(dataset.source)],
-    ['Catalog', sourceFullLabel(dataset.source)],
+    ['Source', sourceLine(dataset, dataset.secondarySource || agencyName)],
     ['Coverage', yearCoverage(sorted)],
     ['Geography', dataset.level === 'national' ? 'National' : `By ${dataset.level}`],
     ['Measures', `${KIND_LABEL[measure.kind]}${unit ? `, ${unit}` : ''}${measure.additive ? '' : '; regions are not summed'}`],

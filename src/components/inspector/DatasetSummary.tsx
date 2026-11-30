@@ -5,7 +5,7 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { Box, Chip, FormControl, MenuItem, Select, Typography } from '@mui/material'
 import type { AppTab, DatasetManifestEntry, MeasureSpec } from '@/types'
-import { sourceFullLabel, sourceShortLabel } from '@/lib/sourceLabels'
+import { sourceCarrier, sourceLine } from '@/lib/sourceLabels'
 import { measureUnitLabel, MISSING_VALUE } from '@/lib/formatDataValue'
 import { formatDataTime, formatObservationPeriod, parseDataTime } from '@/lib/freshness'
 import { getParseDiagnostics } from '@/services/dataService'
@@ -117,11 +117,7 @@ export default function DatasetSummary({
   const latest = formatObservationPeriod(active?.latestObservation)
   const fetched = parseDataTime(active?.fetchedAt)
   const unit = measureUnitLabel(measure, 'table')
-  const agency = !active
-    ? ''
-    : active.secondarySource
-      ? `${active.secondarySource} via ${sourceShortLabel(active.source)}`
-      : sourceFullLabel(active.source)
+  const agency = active ? sourceLine(active) : ''
 
   return (
     <section aria-label="Dataset" className="space-y-2.5">
@@ -157,7 +153,7 @@ export default function DatasetSummary({
                 <Box sx={{ minWidth: 0, flex: 1 }}>
                   <Typography variant="body2" className="truncate font-semibold">{d.name}</Typography>
                   <Typography variant="caption" className="block truncate text-ink-3">
-                    {sourceShortLabel(d.source)} · {yearCoverage(d.years)}
+                    {sourceCarrier(d)} · {yearCoverage(d.years)}
                   </Typography>
                 </Box>
                 <Chip

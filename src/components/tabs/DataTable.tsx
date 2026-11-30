@@ -13,7 +13,7 @@ import type { AppTab, DatasetManifestEntry, MeasureSpec, TabularData } from '@/t
 import { changeColor, changeScaleMax, changeToneOf } from '@/lib/changeTone'
 import type { RegionModel, RegionRow } from '@/lib/regionModel'
 import type { ValueQuality } from '@/lib/qualityRegister'
-import SuspectMark from '@/components/ui/SuspectMark'
+import SuspectMark, { WithheldLine } from '@/components/ui/SuspectMark'
 import { summarizeRanking } from '@/lib/viewSummary'
 import { hoverEnter, hoverLeave, useHoveredElsewhere } from '@/store/hover'
 import {
@@ -289,7 +289,7 @@ export default function DataTable({
       const label = row.find((c) => typeof c === 'string')
       const quality = typeof label === 'string' && tableData ? qualityAt?.(label, tableData.columns[columnIndex]) ?? null : null
       const text = formatValue(n, RAW_MEASURE, 'table', { domain })
-      return quality ? <span className="inline-flex items-center gap-1"><SuspectMark text={quality.text} size={12} />{text}</span> : text
+      return quality ? <span className="inline-flex items-center gap-1"><SuspectMark text={quality.text} action={quality.action} size={12} />{text}</span> : text
     }
     return cell === null || cell === undefined || cell === '' ? <span className="text-ink-3">{MISSING_VALUE}</span> : String(cell)
   }
@@ -375,6 +375,8 @@ export default function DataTable({
         <YearBar label="Table" testId="table" year={year} years={years} disabled={loading} compact={isMobile} onChange={onYearChange}>
           <ChangeBaseSelect className={years.length >= 3 ? '' : 'ml-auto'} />
         </YearBar>
+        {/* A withheld region has no row; say so here, with the reason one hover or tap away. */}
+        {effectiveView === 'regions' && model && <WithheldLine level={model.level} qualityAt={qualityAt} className="mb-2" />}
 
         {effectiveView === 'regions' && model ? (
           regionRows.length === 0 ? (

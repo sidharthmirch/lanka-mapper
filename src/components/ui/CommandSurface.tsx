@@ -9,24 +9,22 @@ import CatalogHealthMenu from '@/components/ui/CatalogHealthMenu'
 import DatasetSearch from '@/components/ui/DatasetSearch'
 import DatasetFiltersControl from '@/components/ui/DatasetFiltersControl'
 import UpdateDisabledIcon from '@mui/icons-material/UpdateDisabled'
-import type { AppTab, DatasetManifestEntry, DatasetSource } from '@/types'
+import type { AppTab, DatasetManifestEntry } from '@/types'
 import type { DatasetRecency } from '@/lib/datasetRecency'
-import { sourceShortLabel } from '@/lib/sourceLabels'
 
 export interface CommandSurfaceProps {
   datasetName: string | null
   /** What the view shows, in its unit: "per 100,000 residents", "persons". */
   subtitle?: string | null
-  source: DatasetSource | null
+  /** The dataset's source, written by `sourceLine`. */
+  source: string | null
   /** The shared analysis year (map, plots reference line, table). */
   year: number | null
   /** The shared selected region, shown as a removable chip. */
   regionName: string | null
   onClearRegion: () => void
   catalogCounts: { total: number; ldflk: number; nuuuwan: number; local: number }
-  lastSync: number | null
   catalogLoading: boolean
-  onSync: () => void
   isDark: boolean
   onSetDark: (dark: boolean) => void
   currentTab: AppTab
@@ -49,9 +47,7 @@ export default function CommandSurface({
   regionName,
   onClearRegion,
   catalogCounts,
-  lastSync,
   catalogLoading,
-  onSync,
   isDark,
   onSetDark,
   currentTab,
@@ -61,7 +57,7 @@ export default function CommandSurface({
   recency = null,
 }: CommandSurfaceProps) {
   const stale = recency?.overdue && recency.latestYear !== null && recency.ageYears !== null ? recency : null
-  const sourceLabel = source ? sourceShortLabel(source) : null
+  const sourceLabel = source
 
   return (
     <header data-testid="command-surface" className="shrink-0">
@@ -103,7 +99,7 @@ export default function CommandSurface({
           </div>
 
           <div data-testid="command-meta" className="order-2 ml-auto flex shrink-0 items-center gap-1 md:order-4 md:ml-0">
-            <CatalogHealthMenu counts={catalogCounts} lastSync={lastSync} loading={catalogLoading} onSync={onSync} />
+            <CatalogHealthMenu counts={catalogCounts} loading={catalogLoading} />
             <Tooltip title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}>
               <IconButton
                 onClick={() => onSetDark(!isDark)}

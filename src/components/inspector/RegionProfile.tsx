@@ -6,6 +6,7 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
 import { Tooltip } from '@mui/material'
 import type { AppTab, DatasetManifestEntry, MeasureSpec } from '@/types'
 import type { RegionModel } from '@/lib/regionModel'
+import type { ValueQuality } from '@/lib/qualityRegister'
 import {
   formatRank,
   formatRelativeChange,
@@ -27,6 +28,8 @@ interface RegionProfileProps {
   datasetName: string
   /** The dataset's description; a boundary note there qualifies "change since". */
   datasetNote?: string
+  /** A reviewed finding on this region's value in the year shown: why it is withheld or suspect. */
+  quality?: ValueQuality | null
   manifest: DatasetManifestEntry[]
   currentTab: AppTab
   comparison: string[]
@@ -96,6 +99,7 @@ export default function RegionProfile({
   datasetId,
   datasetName,
   datasetNote,
+  quality = null,
   manifest,
   currentTab,
   comparison,
@@ -200,7 +204,9 @@ export default function RegionProfile({
           </>
         ) : (
           <p className="text-s text-ink-2">
-            {datasetName} has no value for {name} in <span className="num">{model?.year ?? 'this year'}</span>.
+            {quality?.action === 'withhold'
+              ? <><span className="font-semibold text-ink">No value shown for <span className="num">{model?.year ?? 'this year'}</span>.</span> {quality.text}.</>
+              : <>{datasetName} has no value for {name} in <span className="num">{model?.year ?? 'this year'}</span>.</>}
           </p>
         )}
 
@@ -280,7 +286,7 @@ export function IndicatorSection({ title, note, loading, loadingText, indicators
                     </span>
                   </span>
                   <span className="flex items-baseline justify-between gap-2 text-s text-ink-3">
-                    <span className={`num ${ind.overdue ? 'text-warn' : ''}`} title={ind.overdue ? 'Not updated in a while' : undefined}>{ind.year}{active ? ' · on screen' : ''}</span>
+                    <span className={`num ${ind.overdue ? 'text-warn' : ''}`} title={ind.overdue ? 'Not updated in a while' : undefined}>{ind.year}{ind.series ? ` · ${ind.series}` : ''}{active ? ' · on screen' : ''}</span>
                     <span className="num">{ind.rank !== null ? `#${ind.rank} of ${ind.count}` : 'not reported'}</span>
                   </span>
                 </button>

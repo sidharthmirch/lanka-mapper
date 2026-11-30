@@ -5,8 +5,8 @@ import type { ReactNode } from 'react'
 export type CatalogUpstreamProvider = 'ldflk' | 'lds' | 'both' | 'gov'
 
 const PROVIDERS = {
-  ldflk: { label: 'LDFLK', href: 'https://ldflk.github.io/datasets/', name: 'Lanka Data Foundation catalog' },
-  lds: { label: 'LDS', href: 'https://nuuuwan.github.io/lanka_data_search/', name: 'Lanka Data Search' },
+  ldflk: { label: 'Lanka Data Foundation', href: 'https://ldflk.github.io/datasets/', name: 'Lanka Data Foundation catalog' },
+  lds: { label: 'Lanka Data Search', href: 'https://nuuuwan.github.io/lanka_data_search/', name: 'Lanka Data Search' },
   gov: { label: 'data.gov.lk', href: 'https://data.gov.lk/', name: 'Sri Lanka national open-data portal data.gov.lk' },
 } as const
 
