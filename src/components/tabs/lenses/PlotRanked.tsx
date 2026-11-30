@@ -71,7 +71,7 @@ export default function PlotRanked({ seriesData, years, measure, profile, select
                     {mark === 'bar' ? (
                       <span
                         className={`absolute inset-y-0 rounded-[1px] ${isSelected ? 'border border-plate-edge bg-plate' : 'bg-rule-strong'}`}
-                        style={{ left: `${left}%`, width: `max(${width}%, 1px)` }}
+                        style={{ left: `${left}%`, width: width > 0 ? `max(${width}%, 1px)` : 0 }}
                       />
                     ) : (
                       <span

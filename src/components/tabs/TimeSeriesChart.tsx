@@ -280,16 +280,19 @@ export default function TimeSeriesChart({
   // at most five, moved apart to at least 14px in pixel space.
   const narrowCanvas = canvasSize.width > 0 && canvasSize.width < 520
   const labelChars = narrowCanvas ? 10 : 16
+  // On a phone the labels would take half the canvas; the legend chips below carry the same names and values.
+  const directLabels = canvasSize.width >= 360
   // Plot area inside the canvas: value labels on the left, years below, direct labels in the right margin.
   const plotArea = {
     left: 4 + Y_AXIS_W,
-    right: Math.max(4 + Y_AXIS_W + 1, canvasSize.width - (narrowCanvas ? 96 : 150)),
+    right: Math.max(4 + Y_AXIS_W + 1, canvasSize.width - (!directLabels ? 12 : narrowCanvas ? 96 : 150)),
     top: 18,
     bottom: Math.max(19, canvasSize.height - 4 - X_AXIS_H),
   }
   const xOf = scaleLinear().domain([minYear ?? 0, maxYear ?? 1]).range([plotArea.left + X_PAD, plotArea.right])
   const yOf = tickScale(yScale.ticks, plotArea.bottom, plotArea.top)
   const endLabels = (() => {
+    if (!directLabels) return []
     const raw = rendered.flatMap((name) => {
       for (let i = lineRows.length - 1; i >= 0; i--) {
         const v = lineRows[i][name]
@@ -629,7 +632,7 @@ export default function TimeSeriesChart({
                     <svg
                       width={canvasSize.width}
                       height={canvasSize.height}
-                      className="absolute left-0 top-0 block overflow-visible focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                      className="absolute left-0 top-0 block touch-pan-y overflow-visible focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                       style={{ cursor: 'pointer' }}
                       tabIndex={0}
                       role="application"
@@ -638,6 +641,7 @@ export default function TimeSeriesChart({
                       onPointerDown={handlePointerMove}
                       // A tap leaves its tooltip up until the plot loses focus; a mouse leaving clears it.
                       onPointerLeave={(event) => (event.pointerType === 'touch' ? setLineHover(null) : clearLineHover())}
+                      onPointerCancel={clearLineHover}
                       onClick={(event) => {
                         const at = locate(event)
                         if (at) onYearChange(at.year)
