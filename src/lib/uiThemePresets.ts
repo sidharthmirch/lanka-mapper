@@ -1,96 +1,69 @@
-/** Accent colors for MUI `primary` and CSS `--primary`. Warm-neutral hub palette. */
-export const DEFAULT_ACCENT_ID = 'terracotta'
-export const DEFAULT_GRADIENT_ID = 'terracotta'
-
-export const ACCENT_PRESETS = [
-  {
-    id: 'terracotta',
-    label: 'Terracotta',
-    main: '#b45830',
-    dark: '#8f4424',
-    light: '#c97a52',
-    /** Bold accent tuned for the dark terminal base (brighter than `main`). */
-    darkMain: '#e07d54',
-    /** Soft warm tint — for subtle selected/hover surfaces. */
-    soft: '#ead9cb',
-  },
-  {
-    id: 'green',
-    label: 'Sage',
-    main: '#3b665a',
-    dark: '#2c4d44',
-    light: '#6a9286',
-    darkMain: '#74b394',
-    soft: '#d8e3dd',
-  },
-  {
-    id: 'gold',
-    label: 'Amber',
-    main: '#8f6b3d',
-    dark: '#6f5230',
-    light: '#b08a5b',
-    darkMain: '#d6a14a',
-    soft: '#e8ddc9',
-  },
-  {
-    id: 'slate',
-    label: 'Slate',
-    main: '#5b5448',
-    dark: '#443e35',
-    light: '#8a8174',
-    darkMain: '#aab1a2',
-    soft: '#ddd6c9',
-  },
-] as const
-
-export type AccentPresetId = (typeof ACCENT_PRESETS)[number]['id']
-
 /**
- * Choropleth / region shading ramps (6 stops, low → high). Terminal convention:
- * low values sit deep/dim against the dark desk, high values glow — values read
- * as heat. Each ramp stays legible in the light variant (low = high contrast on
- * the cream surface).
+ * Region-shading schemes: ColorBrewer sequential schemes (Brewer, Harrower &
+ * Penn State), published stops per class count, light to dark. All are marked
+ * colour-blind safe by ColorBrewer, and none uses the shell's rail blue or
+ * plate yellow, so a data colour never borrows a UI meaning (D24–D26, D28,
+ * D31). `mapPalette.test.ts` checks every scheme at every class count in both
+ * themes. The rules and the schemes kept or removed are in
+ * docs/design/colour.md.
  */
-export const GRADIENT_PRESETS = [
-  {
-    id: 'terracotta',
-    label: 'Terracotta',
-    colors: ['#2c2016', '#6a3f23', '#9d5a30', '#c8783f', '#e0a35d', '#f4d196'],
-  },
-  {
-    id: 'green',
-    label: 'Sage',
-    colors: ['#16241c', '#244e3a', '#356b4e', '#4f9472', '#74b394', '#a9d8bf'],
-  },
-  {
-    id: 'gold',
-    label: 'Amber',
-    colors: ['#241c12', '#5a4420', '#8a6a2c', '#b5903b', '#d6b455', '#f0dc9e'],
-  },
-  {
-    id: 'slate',
-    label: 'Slate',
-    colors: ['#1c1f1b', '#3a3f37', '#5a6056', '#828a7c', '#aab1a2', '#d4dace'],
-  },
-  {
-    id: 'oxblood',
-    label: 'Oxblood',
-    colors: ['#2a1410', '#5c241a', '#8a3422', '#b85433', '#dd7e4f', '#f0b487'],
-  },
-] as const
-
-export type GradientPresetId = (typeof GRADIENT_PRESETS)[number]['id']
-
-/** Stops in each ramp; exposed as `--gradient-0` … `--gradient-5` on `document.documentElement`. */
-export const REGION_SHADING_GRADIENT_STOPS = 6
-
-export function getGradientColors(presetId: string): string[] {
-  const preset = GRADIENT_PRESETS.find((g) => g.id === presetId)
-  return preset ? [...preset.colors] : [...GRADIENT_PRESETS[0].colors]
+export interface SequentialScheme {
+  id: string
+  /** Plain name shown in the picker; `id` is the ColorBrewer scheme name. */
+  label: string
+  /** Published stops by class count (3–9), light to dark. */
+  classes: Record<number, readonly string[]>
 }
 
-/** Syncs the active region-shading ramp to CSS vars for slider, rankings bars, etc. */
-export function applyRegionShadingGradientCssVars(colors: string[]): void {
+export const GRADIENT_PRESETS: readonly SequentialScheme[] = [
+  {
+    id: 'RdPu',
+    label: 'Pink to purple',
+    classes: {
+      3: ['#fde0dd', '#fa9fb5', '#c51b8a'],
+      4: ['#feebe2', '#fbb4b9', '#f768a1', '#ae017e'],
+      5: ['#feebe2', '#fbb4b9', '#f768a1', '#c51b8a', '#7a0177'],
+      6: ['#feebe2', '#fcc5c0', '#fa9fb5', '#f768a1', '#c51b8a', '#7a0177'],
+      7: ['#feebe2', '#fcc5c0', '#fa9fb5', '#f768a1', '#dd3497', '#ae017e', '#7a0177'],
+      8: ['#fff7f3', '#fde0dd', '#fcc5c0', '#fa9fb5', '#f768a1', '#dd3497', '#ae017e', '#7a0177'],
+      9: ['#fff7f3', '#fde0dd', '#fcc5c0', '#fa9fb5', '#f768a1', '#dd3497', '#ae017e', '#7a0177', '#49006a'],
+    },
+  },
+  {
+    id: 'Greens',
+    label: 'Greens',
+    classes: {
+      3: ['#e5f5e0', '#a1d99b', '#31a354'],
+      4: ['#edf8e9', '#bae4b3', '#74c476', '#238b45'],
+      5: ['#edf8e9', '#bae4b3', '#74c476', '#31a354', '#006d2c'],
+      6: ['#edf8e9', '#c7e9c0', '#a1d99b', '#74c476', '#31a354', '#006d2c'],
+      7: ['#edf8e9', '#c7e9c0', '#a1d99b', '#74c476', '#41ab5d', '#238b45', '#005a32'],
+      8: ['#f7fcf5', '#e5f5e0', '#c7e9c0', '#a1d99b', '#74c476', '#41ab5d', '#238b45', '#005a32'],
+      9: ['#f7fcf5', '#e5f5e0', '#c7e9c0', '#a1d99b', '#74c476', '#41ab5d', '#238b45', '#006d2c', '#00441b'],
+    },
+  },
+]
+
+/** Default in both themes; both run the stops light to dark (darker = more). */
+export const DEFAULT_GRADIENT_ID = 'RdPu'
+
+export function isGradientPresetId(id: unknown): boolean {
+  return GRADIENT_PRESETS.some((g) => g.id === id)
+}
+
+export function getGradientScheme(presetId: string): SequentialScheme {
+  return GRADIENT_PRESETS.find((g) => g.id === presetId) ?? GRADIENT_PRESETS[0]
+}
+
+/** The six-class stops, light to dark, for swatches. */
+export function swatchStops(scheme: SequentialScheme): readonly string[] {
+  return scheme.classes[6]
+}
+
+const REGION_SHADING_GRADIENT_STOPS = 6
+
+/** Syncs the active scheme, low to high, to `--gradient-0` … `--gradient-5` for the ramp swatches. */
+export function applyRegionShadingGradientCssVars(colors: readonly string[]): void {
   if (typeof document === 'undefined') return
   const root = document.documentElement
   for (let i = 0; i < REGION_SHADING_GRADIENT_STOPS; i++) {
@@ -98,78 +71,6 @@ export function applyRegionShadingGradientCssVars(colors: string[]): void {
   }
 }
 
-/** Full horizontal ramp using active `--gradient-*` (map legend, sidebar preview). */
+/** Full horizontal ramp using the active `--gradient-*` (sidebar swatch). */
 export const REGION_SHADING_GRADIENT_CSS =
   'linear-gradient(90deg, var(--gradient-0), var(--gradient-1), var(--gradient-2), var(--gradient-3), var(--gradient-4), var(--gradient-5))'
-
-/**
- * Categorical series palettes for the Plots tab (color encodes a data series).
- * Two sets so lines + their picker swatches stay distinguishable on the dark
- * desk or the light paper. Shared by TimeSeriesChart and the series picker so a
- * series' swatch matches its line.
- */
-export const SERIES_COLORS_DARK = ['#e07d54', '#74b394', '#d6a14a', '#e07a5f', '#6ea3c2', '#c89ec0', '#9ac28f', '#eb9a78', '#b6c46a', '#d6b455'] as const
-export const SERIES_COLORS_LIGHT = ['#b45830', '#3b665a', '#8f6b3d', '#9a341f', '#4a6d8c', '#7d5a7a', '#6a9286', '#c2703f', '#5b7a3a', '#a8852f'] as const
-
-export function getSeriesColors(isDark: boolean): readonly string[] {
-  return isDark ? SERIES_COLORS_DARK : SERIES_COLORS_LIGHT
-}
-
-function clamp255(n: number): number {
-  return Math.max(0, Math.min(255, Math.round(n)))
-}
-
-function parseHex(hex: string): { r: number; g: number; b: number } | null {
-  const h = hex.replace('#', '')
-  if (h.length !== 6 || !/^[0-9a-fA-F]{6}$/.test(h)) return null
-  return {
-    r: parseInt(h.slice(0, 2), 16),
-    g: parseInt(h.slice(2, 4), 16),
-    b: parseInt(h.slice(4, 6), 16),
-  }
-}
-
-function rgbToHex(rgb: { r: number; g: number; b: number }): string {
-  return `#${[rgb.r, rgb.g, rgb.b].map((c) => clamp255(c).toString(16).padStart(2, '0')).join('')}`
-}
-
-function shadeHex(hex: string, factor: number): string {
-  const p = parseHex(hex)
-  if (!p) return hex
-  return rgbToHex({ r: p.r * factor, g: p.g * factor, b: p.b * factor })
-}
-
-function lightenTowardWhite(hex: string, t: number): string {
-  const p = parseHex(hex)
-  if (!p) return hex
-  const l = (c: number) => c + (255 - c) * t
-  return rgbToHex({ r: l(p.r), g: l(p.g), b: l(p.b) })
-}
-
-export function getAccentPreset(presetId: string) {
-  return ACCENT_PRESETS.find((a) => a.id === presetId) ?? ACCENT_PRESETS[0]
-}
-
-/** Bold UI accent vs soft grey-tinted accent (better on dark backgrounds). */
-export type AccentTone = 'main' | 'soft'
-
-export function getAccentUiPalette(
-  presetId: string,
-  tone: AccentTone,
-  isDark = false,
-): { main: string; dark: string; light: string } {
-  const p = getAccentPreset(presetId)
-  if (tone === 'main') {
-    // On the dark terminal base, the standard `main` shades read too low; use
-    // the per-preset `darkMain` so the accent stays legible against #0f1311.
-    if (isDark) {
-      return { main: p.darkMain, dark: p.main, light: p.light }
-    }
-    return { main: p.main, dark: p.dark, light: p.light }
-  }
-  return {
-    main: p.soft,
-    dark: shadeHex(p.soft, 0.78),
-    light: lightenTowardWhite(p.soft, 0.34),
-  }
-}

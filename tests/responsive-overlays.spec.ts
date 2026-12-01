@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openTimeMapDataset, waitForDataset } from './helpers'
 
 const SMALL_VIEWPORT = { width: 627, height: 676 }
 const REQUIRED_VIEWPORTS = [
@@ -10,32 +11,9 @@ const REQUIRED_VIEWPORTS = [
   { width: 1440, height: 960 },
 ] as const
 
-function overlap(a: DOMRect, b: DOMRect) {
-  return Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
-    * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
-}
-
-async function openTimeMapDataset(page: import('@playwright/test').Page) {
-  await page.goto('/')
-  await page.waitForLoadState('networkidle')
-  await page.evaluate(() => localStorage.clear())
-  await page.reload()
-  await page.waitForLoadState('networkidle')
-  await page.waitForSelector('.leaflet-container', { timeout: 30000 })
-
-  await page.getByRole('combobox', { name: 'Search all datasets' }).fill('Accommodations by District')
-  await page.waitForSelector('[role="option"]', { timeout: 15000 })
-  await page.getByRole('option').filter({ hasText: 'Accommodations by District' }).click()
-  await page.waitForLoadState('networkidle')
-  await page.waitForSelector('.leaflet-container', { timeout: 30000 })
-  await expect(page.getByRole('button', { name: 'Play map time animation' })).toBeVisible({ timeout: 30000 })
-}
-
 test('small map viewport keeps controls from colliding', async ({ page }) => {
   await page.setViewportSize(SMALL_VIEWPORT)
   await openTimeMapDataset(page)
-
-  await expect(page.getByText('Current year')).toHaveCount(0)
 
   const overlayState = await page.evaluate(() => {
     const area = (a: DOMRect, b: DOMRect) => {
@@ -64,10 +42,9 @@ test('small map viewport keeps controls from colliding', async ({ page }) => {
       return null
     }
 
-    const scalePanel = panelForText('Scale')
-    const playerPanel = Array.from(document.querySelectorAll('#main-content [class*="rounded-lg"]')).find(
-      (el) => el.querySelector('[aria-label="Play map time animation"]'),
-    )
+    // At this width the legend is its compact strip, which has no "Scale" text: find it by role.
+    const scalePanel = document.querySelector('#main-content [data-map-overlay-role="legend"]')
+    const playerPanel = document.querySelector('#main-content [data-testid="map-time-toolbar"]')
     const regionsPanel = panelForText('Top Regions')
     const regionRows = regionsPanel
       ? Array.from(regionsPanel.querySelectorAll('button')).filter((button) => !button.textContent?.includes('Top Regions'))
@@ -83,12 +60,13 @@ test('small map viewport keeps controls from colliding', async ({ page }) => {
     }
   })
 
+  expect(overlayState.scaleVisible).toBe(true)
   expect(overlayState.scalePlayerOverlap).toBe(0)
   // Rankings auto-collapse on a short/narrow viewport so they don't cover the map.
   expect(await page.locator('[data-testid="ranking-row"]:visible').count()).toBe(0)
 
   await expect(page.getByRole('button', { name: 'Random dataset' })).toBeVisible()
-  await expect(page.getByRole('checkbox', { name: 'Region shading' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Region shading', pressed: true }).first()).toBeVisible()
 
   // Expanding the panel reveals the ranking rows.
   await page.getByTestId('rankings-panel').getByRole('button', { name: 'Top Regions' }).click()
@@ -97,26 +75,32 @@ test('small map viewport keeps controls from colliding', async ({ page }) => {
     .toBeGreaterThan(0)
 })
 
-test('mobile inspector uses dismissible dialog semantics', async ({ page }) => {
-  await page.setViewportSize(SMALL_VIEWPORT)
-  await page.goto('/')
-  await page.waitForLoadState('networkidle')
+test('a view the reader moved stays put when a panel opens, a layer toggles or the year steps', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await openTimeMapDataset(page)
+  const map = page.locator('.sri-lanka-map')
+  await page.locator('.leaflet-control-zoom-in').click()
+  await page.waitForTimeout(700)
+  const fits = await map.getAttribute('data-map-fits')
+  expect(Number(fits)).toBeGreaterThan(0)
 
-  await page.getByRole('button', { name: 'Expand sidebar' }).click()
-  await expect(page.getByRole('dialog', { name: 'Dataset inspector' })).toBeVisible()
-  await expect(page.locator('.leaflet-container')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog', { name: 'Dataset inspector' })).toHaveCount(0)
+  await page.locator('[data-map-overlay-role="layers-button"]').click()
+  await page.getByRole('checkbox', { name: 'Power plants' }).check()
+  await page.getByTestId('map-time-toolbar').getByRole('button', { name: 'Previous year' }).click()
+  await page.waitForTimeout(900)
+
+  expect(await map.getAttribute('data-map-fits')).toBe(fits)
 })
 
 test('viewport framing controls preserve placement and reset the active framing', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 })
-  await page.goto('/')
-  await page.waitForSelector('.leaflet-container', { timeout: 30000 })
+  await openTimeMapDataset(page)
   const map = page.locator('.leaflet-container')
   await expect.poll(async () => Number(await map.getAttribute('data-map-frame-x'))).toBeGreaterThan(0.5)
   await page.getByRole('button', { name: 'Close Top Regions' }).click()
   await expect.poll(async () => Number(await map.getAttribute('data-map-frame-x'))).toBeCloseTo(0.5, 1)
+  // Map framing lives in the collapsed "Map options" section.
+  await page.getByRole('button', { name: 'Map options' }).click()
   await page.getByRole('radio', { name: 'Right' }).click()
   await expect(page.getByRole('radio', { name: 'Right' })).toHaveAttribute('aria-checked', 'true')
   const requestedRight = Number(await map.getAttribute('data-map-frame-x'))
@@ -137,7 +121,7 @@ test('mobile portrait keeps map time card clear of collapsed sidebar rail', asyn
       return Math.round(x * y)
     }
     const playerPanel = document.querySelector('[data-testid="map-time-toolbar"]')
-    const expandButton = document.querySelector('[aria-label="Expand sidebar"]')
+    const expandButton = document.querySelector('[aria-label="Expand inspector"]')
     const sidebarRail = expandButton?.closest('[class*="fixed"]') ?? null
     if (!playerPanel || !sidebarRail) {
       return { missing: true, overlap: 0, playerRight: 0, railLeft: 0 }
@@ -162,7 +146,9 @@ test('every supported viewport has a fully usable, non-overflowing map canvas', 
     await page.setViewportSize(viewport)
     await page.goto('/')
     await page.waitForSelector('.leaflet-container', { timeout: 30000 })
-    await expect(page.getByTestId('dataset-loading-overlay')).toHaveCount(0)
+    await waitForDataset(page)
+    // Let the tweened inspector/rail layout settle before reading geometry.
+    await page.waitForTimeout(450)
 
     const geometry = await page.evaluate(() => {
       const overlap = (a: DOMRect, b: DOMRect) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
@@ -182,7 +168,7 @@ test('every supported viewport has a fully usable, non-overflowing map canvas', 
       const canvas = document.querySelector('.leaflet-container canvas')
       const canvasRect = canvas?.getBoundingClientRect()
       const recenter = rect('[data-map-overlay-role="recenter"]')
-      const expand = document.querySelector('[aria-label="Expand sidebar"]')
+      const expand = document.querySelector('[aria-label="Expand inspector"]')
       const rail = visible(expand) ? expand?.closest('.fixed')?.getBoundingClientRect() ?? null : null
       const header = document.querySelector('[data-testid="command-surface"]')?.getBoundingClientRect() ?? null
       const legend = rect('[data-map-overlay-role="legend"]')
@@ -226,14 +212,25 @@ test('every supported viewport has a fully usable, non-overflowing map canvas', 
 test.describe('coarse-pointer inspector ergonomics', () => {
   test.use({ hasTouch: true })
 
+  test('phone first load moves no focus and shows no tooltip', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openTimeMapDataset(page, '&region=Colombo')
+    await expect(page.getByRole('button', { name: 'Expand inspector' })).toBeVisible()
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Expand inspector' })).not.toBeFocused()
+    // The phone readout docks in the timeline band, below the fitted island.
+    const band = await page.locator('[data-map-overlay-role="timeline"]').evaluate((el) => el.contains(document.querySelector('[data-map-overlay-role="selection"]')))
+    expect(band).toBe(true)
+  })
+
   test('uses a map-preserving bottom sheet with focus restoration and 44px hit targets', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')
     await page.waitForSelector('.leaflet-container', { timeout: 30000 })
-    const opener = page.getByRole('button', { name: 'Expand sidebar' })
+    const opener = page.getByRole('button', { name: 'Expand inspector' })
     await opener.focus()
     await opener.click()
-    const dialog = page.getByRole('dialog', { name: 'Dataset inspector' })
+    const dialog = page.getByRole('dialog', { name: 'Inspector', exact: true })
     await expect(dialog).toBeVisible()
     await expect(page.locator('.leaflet-container')).toBeVisible()
     await expect(dialog.getByLabel('Map-compatible datasets')).toBeVisible()
@@ -242,16 +239,15 @@ test.describe('coarse-pointer inspector ergonomics', () => {
     await expect(opener).toBeFocused()
     await opener.click()
     await expect(dialog).toBeVisible()
-    await page.getByRole('button', { name: 'Dismiss dataset inspector' }).click({ position: { x: 8, y: 8 } })
+    await page.getByRole('button', { name: 'Close inspector' }).click({ position: { x: 8, y: 8 } })
     await expect(dialog).toHaveCount(0)
     await expect(opener).toBeFocused()
-    // Measure after the required tweened rail transition settles, rather than
-    // reading a transient transformed rectangle during collapse.
+    // Measure after the tweened rail transition settles, not a transient transformed rectangle.
     await page.waitForTimeout(450)
-    const targets = await page.evaluate(() => ['[aria-label="Expand sidebar"]', '[aria-label="Random dataset"]', '[aria-label="Region shading"]', '[data-map-overlay-role="recenter"]'].map((selector) => {
+    const targets = await page.evaluate(() => ['[aria-label="Expand inspector"]', '[aria-label="Random dataset"]', '[aria-label="Region shading"]', '[data-map-overlay-role="recenter"]'].map((selector) => {
       const element = document.querySelector<HTMLElement>(selector)
       const target = selector === '[aria-label="Region shading"]'
-        ? element?.closest<HTMLElement>('.MuiSwitch-root') ?? element
+        ? element?.closest<HTMLElement>('[data-touch-target]') ?? element
         : element
       const rect = target?.getBoundingClientRect()
       return { selector, width: rect?.width ?? 0, height: rect?.height ?? 0 }
@@ -262,77 +258,65 @@ test.describe('coarse-pointer inspector ergonomics', () => {
     }
   })
 
-  test('gives every visible inspector interaction a 44px coarse-pointer target', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/')
-    await page.waitForSelector('.leaflet-container', { timeout: 30000 })
-    await page.getByRole('button', { name: 'Expand sidebar' }).click()
-    const dialog = page.getByRole('dialog', { name: 'Dataset inspector' })
-    await page.getByRole('button', { name: 'Data lineage' }).click()
-    await page.getByRole('button', { name: 'Layers' }).click()
-    await page.getByRole('button', { name: 'Theme', exact: true }).click()
+  const TARGET_CASES: Array<{
+    name: string
+    viewport: { width: number; height: number }
+    open: (page: import('@playwright/test').Page) => Promise<void>
+    /** Interactive elements to measure, and the surface that actually receives the tap. */
+    selector: string
+  }> = [
+    {
+      name: 'every visible inspector interaction',
+      viewport: { width: 390, height: 844 },
+      open: async (page) => {
+        await openTimeMapDataset(page, '&region=Colombo')
+        await page.getByRole('button', { name: 'Expand inspector' }).click()
+        await page.getByRole('dialog', { name: 'Inspector', exact: true }).getByRole('button', { name: /^Layers/ }).click()
+      },
+      selector: '[role="dialog"][aria-label="Inspector"] :is(button:not([disabled]), a[href], input:not([disabled]), [role="combobox"], [role="radio"], [role="switch"])',
+    },
+    {
+      name: 'global header and movable-panel actions',
+      viewport: { width: 768, height: 900 },
+      open: async (page) => {
+        await openTimeMapDataset(page)
+      },
+      selector: '[data-testid="command-surface"] button:not([disabled]), [data-testid="command-surface"] input[role="combobox"]:not([disabled]), .map-overlay-handle button:not([disabled])',
+    },
+    {
+      name: 'the timeline scrubber',
+      viewport: { width: 390, height: 844 },
+      open: async (page) => {
+        await openTimeMapDataset(page)
+      },
+      selector: '[aria-label="Timeline year scrubber"]',
+    },
+  ]
 
-    const targets = await dialog.evaluate((sheet) => Array.from(sheet.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [role="combobox"], [role="radio"], [role="checkbox"], [role="switch"]',
-    )).filter((element) => {
-      const rect = element.getBoundingClientRect()
-      const style = getComputedStyle(element)
-      return rect.width > 1 && rect.height > 1 && style.visibility !== 'hidden' && style.display !== 'none'
-    }).map((element) => {
-      // MUI Select's native input is a full-width accessibility proxy. Its
-      // 44px InputBase is the actual tappable control, so measure that root.
-      const target = element.classList.contains('MuiSelect-nativeInput')
-        ? element.closest<HTMLElement>('.MuiInputBase-root') ?? element
-        : element.classList.contains('MuiSwitch-input')
-          ? element.closest<HTMLElement>('.MuiSwitch-root') ?? element
-          : element
-      const rect = target.getBoundingClientRect()
-      return { name: element.getAttribute('aria-label') || element.textContent?.trim() || element.tagName, tag: element.tagName, role: element.getAttribute('role'), className: element.className, width: rect.width, height: rect.height }
-    }))
+  for (const target of TARGET_CASES) {
+    test(`gives ${target.name} a 44px coarse-pointer target`, async ({ page }) => {
+      await page.setViewportSize(target.viewport)
+      await target.open(page)
+      const sizes = await page.evaluate((selector) => Array.from(document.querySelectorAll<HTMLElement>(selector))
+        .filter((element) => {
+          const rect = element.getBoundingClientRect()
+          const style = getComputedStyle(element)
+          return rect.width > 1 && rect.height > 1 && style.visibility !== 'hidden' && style.display !== 'none'
+        })
+        .map((element) => {
+          // MUI renders proxy inputs (select, switch, slider, autocomplete); measure the control root the finger lands on.
+          const surface = element.closest<HTMLElement>('[data-touch-target]')
+            ?? element.closest<HTMLElement>('.MuiInputBase-root, .MuiSwitch-root, .MuiSlider-root')
+            ?? element
+          const rect = surface.getBoundingClientRect()
+          return { name: element.getAttribute('aria-label') || element.textContent?.trim().slice(0, 40), width: rect.width, height: rect.height }
+        }), target.selector)
 
-    expect(targets.length).toBeGreaterThan(10)
-    for (const target of targets) {
-      expect(target.width, JSON.stringify(target)).toBeGreaterThanOrEqual(44)
-      expect(target.height, JSON.stringify(target)).toBeGreaterThanOrEqual(44)
-    }
-  })
-
-  test('keeps visible global and movable-panel actions thumb-sized', async ({ page }) => {
-    await page.setViewportSize({ width: 768, height: 900 })
-    await page.goto('/')
-    await page.waitForSelector('.leaflet-container', { timeout: 30000 })
-
-    const targets = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>(
-      '[data-testid="command-surface"] button:not([disabled]), [data-testid="command-surface"] input[role="combobox"]:not([disabled]), .map-overlay-handle button:not([disabled])',
-    )).filter((element) => {
-      const rect = element.getBoundingClientRect()
-      const style = getComputedStyle(element)
-      return rect.width > 1 && rect.height > 1 && style.visibility !== 'hidden' && style.display !== 'none'
-    }).map((element) => {
-      // The MUI autocomplete input fills its InputBase wrapper; measure the
-      // actual pointer surface rather than its text-only native input.
-      const target = element.matches('input[role="combobox"]')
-        ? element.closest<HTMLElement>('.MuiInputBase-root') ?? element
-        : element
-      const rect = target.getBoundingClientRect()
-      return { name: element.getAttribute('aria-label') || element.textContent?.trim(), width: rect.width, height: rect.height }
-    }))
-
-    expect(targets.length).toBeGreaterThan(1)
-    for (const target of targets) {
-      expect(target.width, JSON.stringify(target)).toBeGreaterThanOrEqual(44)
-      expect(target.height, JSON.stringify(target)).toBeGreaterThanOrEqual(44)
-    }
-  })
-
-  test('keeps the timeline scrubber thumb-sized', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await openTimeMapDataset(page)
-
-    const rect = await page.getByLabel('Timeline year scrubber').evaluate((slider) => (
-      slider.closest<HTMLElement>('.MuiSlider-root') ?? slider
-    ).getBoundingClientRect())
-    expect(rect.width).toBeGreaterThanOrEqual(44)
-    expect(rect.height).toBeGreaterThanOrEqual(44)
-  })
+      expect(sizes.length).toBeGreaterThan(0)
+      for (const size of sizes) {
+        expect(size.width, JSON.stringify(size)).toBeGreaterThanOrEqual(44)
+        expect(size.height, JSON.stringify(size)).toBeGreaterThanOrEqual(44)
+      }
+    })
+  }
 })

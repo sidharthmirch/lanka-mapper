@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  CEB generation-mix refresh. GitHub runners can't reach the geo-restricted CEB
-  endpoint, so refresh on a Sri Lanka host. Install:
+  Optional macOS host for the CEB generation-mix refresh. The primary schedule
+  is .github/workflows/data-refresh.yml; use this only if GitHub's runners
+  can't reach CEB (see scripts/pipeline/README.md). If you run it, set the
+  repository variable SKIP_PIPELINE_JOBS=ceb so the two hosts don't both own
+  CEB. Runs scripts/ceb-refresh.sh -> scripts/pipeline/refresh.sh ceb. Install:
 
     cp scripts/com.lanka-mapper.ceb-refresh.plist ~/Library/LaunchAgents/
     # edit the two absolute paths below to this checkout, then:

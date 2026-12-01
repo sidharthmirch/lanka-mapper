@@ -1,0 +1,715 @@
+{
+  "source": "Global Energy Monitor wiki (gem.wiki). Page text: GFDL and Creative Commons Attribution-NonCommercial-ShareAlike (gem.wiki/Global_Energy_Monitor:Copyrights); GEM tracker data: CC BY 4.0",
+  "checkedAt": "2026-11-25",
+  "links": {
+    "Lakvijaya Power Plant": {
+      "url": "https://www.gem.wiki/Lakvijaya_Power_Plant",
+      "title": "Lakvijaya Power Plant",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki \"Sri Lanka\" power station; GEM API location L100000103520 (3x300 MW CEB coal, Norocholai 8.0172,79.7225)"
+    },
+    "CEB Kelanitissa Power Station": {
+      "url": "https://www.gem.wiki/Kelanitissa_power_station",
+      "title": "Kelanitissa power station",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Kelanitissa; GEM Ownership API asset page (api.globalenergymonitor.org/assets/L100000408416_G100000411733) wiki_url; CEB gas turbines 6x20 MW at 6.9528,79.8791. GEM keeps the CEB combined-cycle unit on a separate page, https://www.gem.wiki/Kelanitissa_Combined_Cycle_power_plant (165 MW)"
+    },
+    "Kerawalapitiya Sobadhanavi LNG Combined Cycle power station": {
+      "url": "https://www.gem.wiki/Kerawalapitiya_LNG_power_station",
+      "title": "Kerawalapitiya LNG power station",
+      "confidence": "high",
+      "evidence": "GEM Ownership API asset page (api.globalenergymonitor.org/assets/L100000406856_G100000413488) wiki_url; 350 MW, owner Lakdhanavi, 7.0126,79.8765; PUCSL licence name \"Sobadhanavi 350MW RLNG/ Diesel Operable Combined Cycle Power Plant\""
+    },
+    "Kerawalapitiya Power plant": {
+      "url": "https://www.gem.wiki/Yugadanavi_power_station",
+      "title": "Yugadanavi power station",
+      "confidence": "high",
+      "evidence": "GEM Ownership API asset page (api.globalenergymonitor.org/assets/L100000406858_G100000407328) wiki_url; 300 MW West Coast Power at Kerawalapitiya 7.0109,79.8744 (other name: West Coast Combined Cycle power plant)"
+    },
+    "Sojitz Kelanitissa Power Station": {
+      "url": "https://www.gem.wiki/Sojitz_Kelanitissa_power_station",
+      "title": "Sojitz Kelanitissa power station",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Kelanitissa; GEM API asset L100000407660_G100000409995 (163 MW)"
+    },
+    "Sapugaskanda Power Station": {
+      "url": "https://www.gem.wiki/Sapugaskanda_power_station",
+      "title": "Sapugaskanda power station",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki \"Sri Lanka\" power station; GEM Ownership API asset page (api.globalenergymonitor.org/assets/L100000408415_G100000411724) wiki_url; CEB 2x80 MW diesel, 6.9613,79.9613"
+    },
+    "Ace Embilipitiya Power Station": {
+      "url": "https://www.gem.wiki/Ace_Embilipitiya_power_station",
+      "title": "Ace Embilipitiya power station",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Embilipitiya power station Sri Lanka; GEM Ownership API asset page (api.globalenergymonitor.org/assets/L100000408419_G100000411737) wiki_url; 105 MW at 6.2850,80.8493"
+    },
+    "Barge Mounted Power Station": {
+      "url": "https://www.gem.wiki/Colombo_Port_Power_Station",
+      "title": "Colombo Port Power Station",
+      "confidence": "high",
+      "evidence": "exa search \"gem.wiki Colombo Port Power Station barge mounted\": page says \"also known as Barge Mounted Power Station\", 62.4 MW CEB, 6.9538,79.8559; GEM Ownership API asset page (api.globalenergymonitor.org/assets/L100000408418_G100000411736) wiki_url"
+    },
+    "Aitken Spence Power Station": {
+      "url": "https://www.gem.wiki/Kerawalapitiya_WtE_power_station",
+      "title": "Kerawalapitiya WtE power station",
+      "confidence": "high",
+      "evidence": "GEM Ownership API asset page (api.globalenergymonitor.org/assets/L100001047873_G100001054667) wiki_url; 10 MW waste-to-energy, owner Western Power Company (parent Aitken Spence PLC), 7.0159,79.8706 (same point as ours)"
+    },
+    "Kalawaaragama Power Plant": {
+      "url": "https://www.gem.wiki/Dendro_Biomass_power_station",
+      "title": "Dendro Biomass power station",
+      "confidence": "high",
+      "evidence": "GEM Ownership API asset page (api.globalenergymonitor.org/assets/L100001047871_G100001054665) wiki_url; 10 MW, owner Vidul Biomass, 6.8214,81.2948 (same point as ours); other names Monaragala Biomass Steam Plant, Dehiattakandiya BPP"
+    },
+    "Dehiattakandiya DPP": {
+      "url": "https://www.gem.wiki/Dendro_Biomass_power_station",
+      "title": "Dendro Biomass power station",
+      "confidence": "medium",
+      "evidence": "GEM Ownership API asset page (api.globalenergymonitor.org/assets/L100001047871_G100001054665): GEM lists \"Dehiattakandiya BPP\" as an other name of this plant, but its point (6.8214,81.2948, Monaragala) and 10 MW do not match our approximate Dehiattakandiya location or 3 MW, so GEM may have merged two plants"
+    },
+    "Victoria Power Station": {
+      "url": "https://www.gem.wiki/Sri_Lanka_Victoria_hydroelectric_plant",
+      "title": "Sri Lanka Victoria hydroelectric plant",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Sri Lanka hydroelectric plant; listed in gem.wiki Category:Hydroelectric_power_plants_in_Sri_Lanka (19 pages); 210 MW (3x70) CEB, 7.2001,80.8062. The alias https://www.gem.wiki/Victoria_hydroelectric_plant_(Sri_Lanka) also appears in search results; the category page uses this title"
+    },
+    "Kotmale Power Station": {
+      "url": "https://www.gem.wiki/Kotmale_hydroelectric_plant",
+      "title": "Kotmale hydroelectric plant",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Kotmale hydroelectric plant; Mahaweli Complex page"
+    },
+    "Upper Kotmale Power Station": {
+      "url": "https://www.gem.wiki/Upper_Kotmale_hydroelectric_plant",
+      "title": "Upper Kotmale hydroelectric plant",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Kotmale hydroelectric plant"
+    },
+    "Randenigala Hydropower Plant": {
+      "url": "https://www.gem.wiki/Randenigala_hydroelectric_plant",
+      "title": "Randenigala hydroelectric plant",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Randenigala OR Kukule OR Ukuwela OR Laxapana hydroelectric"
+    },
+    "Rantembe Power Station": {
+      "url": "https://www.gem.wiki/Rantembe_hydroelectric_plant",
+      "title": "Rantembe hydroelectric plant",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Sri Lanka hydroelectric plant; listed in gem.wiki Category:Hydroelectric_power_plants_in_Sri_Lanka (19 pages); 2x25 MW, Kandy District"
+    },
+    "New Laxapana Power Station": {
+      "url": "https://www.gem.wiki/New_Laxapana_hydroelectric_plant",
+      "title": "New Laxapana hydroelectric plant",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Sri Lanka hydroelectric plant; listed in gem.wiki Category:Hydroelectric_power_plants_in_Sri_Lanka (19 pages)"
+    },
+    "Old Laxapana Power Station": {
+      "url": "https://www.gem.wiki/Old_Laxapana_hydroelectric_plant",
+      "title": "Old Laxapana hydroelectric plant",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Randenigala OR Kukule OR Ukuwela OR Laxapana hydroelectric"
+    },
+    "Wimalasurendra Power Station": {
+      "url": "https://www.gem.wiki/Wimalasurendra_hydroelectric_plant",
+      "title": "Wimalasurendra hydroelectric plant",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Randenigala OR Kukule OR Ukuwela OR Laxapana hydroelectric"
+    },
+    "Canyon Hydroelectric Power Station": {
+      "url": "https://www.gem.wiki/Canyon_hydroelectric_plant",
+      "title": "Canyon hydroelectric plant",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Sri Lanka hydroelectric plant; listed in gem.wiki Category:Hydroelectric_power_plants_in_Sri_Lanka (19 pages)"
+    },
+    "Samanala Power Station": {
+      "url": "https://www.gem.wiki/Polpitiya_hydroelectric_plant",
+      "title": "Polpitiya hydroelectric plant",
+      "confidence": "high",
+      "evidence": "exa search \"gem.wiki Polpitiya hydroelectric plant Samanala\": 75 MW (2x37.5) CEB, Laxapana Complex, 6.978,80.4566, the same point as ours; CEB calls it \"Samanala power station at Polpitiya\""
+    },
+    "Kukule Ganga Hydroelectric Power Plant": {
+      "url": "https://www.gem.wiki/Kukule_Ganga_hydroelectric_plant",
+      "title": "Kukule Ganga hydroelectric plant",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Randenigala OR Kukule OR Ukuwela OR Laxapana hydroelectric"
+    },
+    "Ukuwela Power Station": {
+      "url": "https://www.gem.wiki/Ukuwela_hydroelectric_plant",
+      "title": "Ukuwela hydroelectric plant",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Randenigala OR Kukule OR Ukuwela OR Laxapana hydroelectric; Mahaweli Complex table: 40 MW, 1976"
+    },
+    "Bowathenna Power Station": {
+      "url": "https://www.gem.wiki/Bowatenna_hydroelectric_plant",
+      "title": "Bowatenna hydroelectric plant",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Sri Lanka hydroelectric plant; listed in gem.wiki Category:Hydroelectric_power_plants_in_Sri_Lanka (19 pages); Matale District"
+    },
+    "Broadland Power Station": {
+      "url": "https://www.gem.wiki/Broadlands_hydroelectric_plant",
+      "title": "Broadlands hydroelectric plant",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Sri Lanka hydroelectric plant; listed in gem.wiki Category:Hydroelectric_power_plants_in_Sri_Lanka (19 pages); Laxapana Complex"
+    },
+    "Samanalaweva Hydroelectrical plant": {
+      "url": "https://www.gem.wiki/Samanalawewa_hydroelectric_plant",
+      "title": "Samanalawewa hydroelectric plant",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki \"Sri Lanka\" power station; 120 MW (2x60) CEB on the Walawe River, GEM point 6.6808,80.7993 (ours is about 11 km south)"
+    },
+    "Thambapavwani Wind Farm": {
+      "url": "https://www.gem.wiki/Mannar_wind_farm",
+      "title": "Mannar wind farm",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Sri Lanka wind farm: \"Other names: Thambapavani wind farm\", operating, Mannar Island"
+    },
+    "Powergen": {
+      "url": "https://www.gem.wiki/Powergen_Lank_wind_farm",
+      "title": "Powergen Lank wind farm",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Sri Lanka wind farm; exa: 10 MW WindForce, 2012, 7.9813,79.7759 (same point as ours)"
+    },
+    "Uppudaluwa Wind Farm": {
+      "url": "https://www.gem.wiki/Uppudaluwa_Wind_Power_Plant",
+      "title": "Uppudaluwa Wind Power Plant",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Uppudaluwa OR \"Daily Life\" OR \"Beta Power\" wind farm; exa shows the page carries the Powergen Lank wind farm record (10 MW WindForce, 7.9813,79.7759). Uppudaluwa is also known as the PowerGen Lanka wind farm"
+    },
+    "Daily Life Renewable Energy": {
+      "url": "https://www.gem.wiki/Powergen_Lank_wind_farm",
+      "title": "Powergen Lank wind farm",
+      "confidence": "medium",
+      "evidence": "exa search \"gem.wiki Powergen Lank wind farm\": GEM lists \"Daily Life Renewable Energy (Pvt) Ltd\" as an other name, at the same point as ours (7.9813,79.7759); possibly the same plant listed twice in our data"
+    },
+    "Nirmalapura": {
+      "url": "https://www.gem.wiki/Nirmalpura_wind_farm",
+      "title": "Nirmalpura wind farm",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Sri Lanka wind farm; operating, Puttalam"
+    },
+    "Seguwantivu": {
+      "url": "https://www.gem.wiki/Seguwantivu_wind_farm",
+      "title": "Seguwantivu wind farm",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Sri Lanka wind farm; operating, Puttalam"
+    },
+    "Vidatamunai": {
+      "url": "https://www.gem.wiki/Vidatamunai_wind_farm",
+      "title": "Vidatamunai wind farm",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki \"Sri Lanka\" power station; operating, Puttalam"
+    },
+    "Beta Power": {
+      "url": "https://www.gem.wiki/Vallimunai_wind_farm",
+      "title": "Vallimunai wind farm",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Uppudaluwa OR \"Daily Life\" OR \"Beta Power\" wind farm: \"Other names: Beta Power\", operating, Kilinochchi"
+    },
+    "Kalpitiya": {
+      "url": "https://www.gem.wiki/Pawan_Danavi_wind_farm",
+      "title": "Pawan Danavi wind farm",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki Sri Lanka wind farm: \"Other names: Kalpitiya wind farm\"; 10 MW, LVL Energy Fund, 8.0409,79.7196 (our point is approximate, 9.8 MW)"
+    },
+    "Mannar 1 (2019/002/C- 60) WPP": {
+      "url": "https://www.gem.wiki/Hiruras_wind_farm",
+      "title": "Hiruras wind farm",
+      "confidence": "medium",
+      "evidence": "exa search \"gem.wiki Hiruras wind farm\": 15 MW WindForce, Mannar, 2023, approximate point 8.8647,79.9343. Built in phases of 10 MW and 5 MW (Daily FT), matching our 10 MW and 5 MW Mannar entries"
+    },
+    "Mannar 2 (2019/002/C-60) WPP": {
+      "url": "https://www.gem.wiki/Hiruras_wind_farm",
+      "title": "Hiruras wind farm",
+      "confidence": "medium",
+      "evidence": "exa search \"gem.wiki Hiruras wind farm\": 15 MW WindForce, Mannar, 2023 (phases of 10 MW and 5 MW); our 5 MW entry is likely phase 2"
+    },
+    "Rividhanavi": {
+      "url": "https://www.gem.wiki/Rividhanavi_solar_farm",
+      "title": "Rividhanavi solar farm",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Siyambalanduwa solar: \"Other names: Siyambalanduwa solar farm, Monargala\"; 100 MW, WindForce 30%, under construction (planned 2027)"
+    },
+    "Vavunathivu Solar PP": {
+      "url": "https://www.gem.wiki/Vavunathivu_solar_project",
+      "title": "Vavunathivu solar project",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Vavunathivu; exa: 10 MW operating, 7.7100,81.6400 (same point as ours)"
+    },
+    "Solar Universe": {
+      "url": "https://www.gem.wiki/Vavunathivu_solar_project",
+      "title": "Vavunathivu solar project",
+      "confidence": "medium",
+      "evidence": "PUCSL licence: Solar Universe (Pvt) Ltd = \"Vavunathivu Solar PV Power Project\" 10 MW, which is this GEM page. Our Solar Universe point is about 15 km from GEM's, and our Vavunathivu Solar PP may be the same plant"
+    },
+    "Vydexa": {
+      "url": "https://www.gem.wiki/Nedunkulam_Solar_Thermal_Power_Plant",
+      "title": "Nedunkulam Solar Thermal Power Plant",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Vavuniya solar project; PUCSL licence: Vydexa (Lanka) Power Corporation = \"Nedunkulam Solar Thermal Power Plant\" 10 MW; GEM point 8.77,80.53 vs ours 8.7654,80.5359"
+    },
+    "Solar One": {
+      "url": "https://www.gem.wiki/Magul_Pokuna_solar_project",
+      "title": "Magul Pokuna solar project",
+      "confidence": "high",
+      "evidence": "exa search \"gem.wiki Solar One Ceylon Power Pudukadumalai\": \"Other names: Solar One Ceylon Power (Pudukadumalai) solar project\"; operating since 2017, 13.4 MWac, 7.9758,81.2361 (about 3 km from ours); PUCSL licence: Solar One Ceylon (Pvt) Ltd = \"Solar One Ceylon Power (Pudukadumalai)\""
+    },
+    "Kebitigollewa Solar Power": {
+      "url": "https://www.gem.wiki/Kebithigollewa_solar_project",
+      "title": "Kebithigollewa solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki Kebithigollewa OR Kebitigollewa solar: operating, Anuradhapura district; capacity and coordinates not checked"
+    },
+    "Sunny Clime": {
+      "url": "https://www.gem.wiki/Vavuniya_2_solar_project",
+      "title": "Vavuniya 2 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Vavuniya 2 solar project\"; PUCSL licence: Sunny Clime Lanka (Pvt) Ltd = \"Vavuniya 2 SBSP II Solar PV Power Project\" 1 MW"
+    },
+    "Trincomalee 4 SBSII (90) SPP": {
+      "url": "https://www.gem.wiki/Trincomalee_4,5,6,7_solar_project",
+      "title": "Trincomalee 4,5,6,7 solar project",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Trincomalee solar project: one GEM page covers Trincomalee 4, 5, 6 and 7"
+    },
+    "Trincomalee 5 SBSII (90) SPP": {
+      "url": "https://www.gem.wiki/Trincomalee_4,5,6,7_solar_project",
+      "title": "Trincomalee 4,5,6,7 solar project",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Trincomalee solar project: one GEM page covers Trincomalee 4, 5, 6 and 7"
+    },
+    "Trincomalee 6 SBSII (90) SPP": {
+      "url": "https://www.gem.wiki/Trincomalee_4,5,6,7_solar_project",
+      "title": "Trincomalee 4,5,6,7 solar project",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Trincomalee solar project: one GEM page covers Trincomalee 4, 5, 6 and 7"
+    },
+    "Trincomalee 7 SBSII (90) SPP": {
+      "url": "https://www.gem.wiki/Trincomalee_4,5,6,7_solar_project",
+      "title": "Trincomalee 4,5,6,7 solar project",
+      "confidence": "high",
+      "evidence": "Search site:gem.wiki Trincomalee solar project: one GEM page covers Trincomalee 4, 5, 6 and 7"
+    },
+    "Vavuniya 1 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Vavuniya_1_solar_project",
+      "title": "Vavuniya 1 solar project",
+      "confidence": "medium",
+      "evidence": "exa search \"gem.wiki Vavuniya solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Vavuniya 2 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Vavuniya_2_solar_project",
+      "title": "Vavuniya 2 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Vavuniya 2 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Vavuniya 3 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Vavuniya_3_solar_project",
+      "title": "Vavuniya 3 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki Vavuniya solar project. GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Vavuniya 4 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Vavuniya_4_solar_project",
+      "title": "Vavuniya 4 solar project",
+      "confidence": "medium",
+      "evidence": "exa search \"gem.wiki Vavuniya solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Vavuniya 5 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Vavuniya_5_solar_project",
+      "title": "Vavuniya 5 solar project",
+      "confidence": "medium",
+      "evidence": "exa search \"gem.wiki Vavuniya solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Kilinochchi 1 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Kilinochchi_1_solar_project",
+      "title": "Kilinochchi 1 solar project",
+      "confidence": "medium",
+      "evidence": "exa search \"gem.wiki Kilinochchi solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Kilinochchi 2 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Kilinochchi_2_solar_project",
+      "title": "Kilinochchi 2 solar project",
+      "confidence": "medium",
+      "evidence": "exa search \"gem.wiki Kilinochchi solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Kilinochchi 3 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Kilinochchi_3_solar_project",
+      "title": "Kilinochchi 3 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki Kilinochchi solar project. GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Valachchenai 1 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Valachchenai_(New)_1_solar_project",
+      "title": "Valachchenai (New) 1 solar project",
+      "confidence": "medium",
+      "evidence": "exa search \"gem.wiki Valachchenai solar project\"; PUCSL name \"Valachchenai (New) 1 SBSP II\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Valachchenai 2 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Valachchenai_(New)_2_solar_project",
+      "title": "Valachchenai (New) 2 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki Valachchenai solar project; PUCSL name \"Valachchenai (New) 2 SBSP II\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Valachchenai 3 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Valachchenai_(New)_3_solar_project",
+      "title": "Valachchenai (New) 3 solar project",
+      "confidence": "medium",
+      "evidence": "exa search \"gem.wiki Valachchenai solar project\"; PUCSL name \"Valachchenai (New) 3 SBSP II\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Galle 1 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Galle_1_solar_project",
+      "title": "Galle 1 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Galle 1 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Galle 2 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Galle_2_solar_project",
+      "title": "Galle 2 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Galle 1 solar project\" OR \"Galle 2 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Galle 3 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Galle_3_solar_project",
+      "title": "Galle 3 solar project",
+      "confidence": "medium",
+      "evidence": "exa search \"gem.wiki Galle solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Matara 2 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Matara_2_solar_project",
+      "title": "Matara 2 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Matara 1 solar project\" OR \"Matara 2 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Matara 3 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Matara_3_solar_project",
+      "title": "Matara 3 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki Matara Sri Lanka power. GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Embilipitiya 1 SBSPII SPP -": {
+      "url": "https://www.gem.wiki/Embilipitiya_1_solar_project",
+      "title": "Embilipitiya 1 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki Embilipitiya power station Sri Lanka (GEM point 6.2835,80.8758). GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Embilipitiya 2 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Embilipitiya_2_solar_project",
+      "title": "Embilipitiya 2 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Embilipitiya 2 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Embilipitiya 3 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Embilipitiya_3_solar_project",
+      "title": "Embilipitiya 3 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Embilipitiya 3 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Monaragala 1 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Monaragala_1_solar_project",
+      "title": "Monaragala 1 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki Monaragala solar project. GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Monaragala 2 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Monaragala_2_solar_project",
+      "title": "Monaragala 2 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Monaragala 2 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Monaragala 3 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Monaragala_3_solar_project",
+      "title": "Monaragala 3 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Monaragala 3 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Polonnaruwa 1 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Polonnaruwa_1_solar_project",
+      "title": "Polonnaruwa 1 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki Polonnaruwa solar. GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Panadura 1 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Panadura_1_solar_project",
+      "title": "Panadura 1 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki Panadura solar project. GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Habarana 3 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Habarana_3_solar_project",
+      "title": "Habarana 3 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki Habarana solar project. GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Maho 2 SBSPII SPP -": {
+      "url": "https://www.gem.wiki/Maho_2_solar_project",
+      "title": "Maho 2 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Maho 2 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Maho 3 SBSPII SPP -": {
+      "url": "https://www.gem.wiki/Maho_3_solar_project",
+      "title": "Maho 3 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"solar project\" \"Sri Lanka\" Maho. GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Maho 4 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Maho_4_solar_project",
+      "title": "Maho 4 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Maho 4 solar project\" (PUCSL lists Maho 4 as an SBSP II licence). GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Maho 5 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Maho_5_solar_project",
+      "title": "Maho 5 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Maho 5 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Maho 6 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Maho_6_solar_project",
+      "title": "Maho 6 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Maho 6 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Maho 7 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Maho_7_solar_project",
+      "title": "Maho 7 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Maho 7 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Anuradhapura 1 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Anuradhapura_1_solar_project",
+      "title": "Anuradhapura 1 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Anuradhapura 1 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Anuradhapura 4 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Anuradhapura_4_solar_project",
+      "title": "Anuradhapura 4 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Anuradhapura 4 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Pallekele 2 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Pallekele_2_solar_project",
+      "title": "Pallekele 2 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Pallekele 2 solar project\" (Nuwara Eliya, Central). GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Pallekele 3 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Pallekele_3_solar_project",
+      "title": "Pallekele 3 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Pallekele 3 solar project\" (Nuwara Eliya, Central). GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Pannala 2 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Pannala_2_solar_project",
+      "title": "Pannala 2 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Pannala 2 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Pannala 4 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Pannala_4_solar_project",
+      "title": "Pannala 4 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Pannala 4 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Pannala 5 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Pannala_5_solar_project",
+      "title": "Pannala 5 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Pannala 5 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Beliatta 2 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Beliatta_2_solar_project",
+      "title": "Beliatta 2 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Beliatta 2 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Beliatta 3 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Beliatta_3_solar_project",
+      "title": "Beliatta 3 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Beliatta 3 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Horana 1 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Horana_1_solar_project",
+      "title": "Horana 1 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Horana 1 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Horana 3 SBSPII SPP": {
+      "url": "https://www.gem.wiki/Horana_3_solar_project",
+      "title": "Horana 3 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Horana 3 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    },
+    "Mathugama 3 SBSII(90) SPP": {
+      "url": "https://www.gem.wiki/Mathugama_3_solar_project",
+      "title": "Mathugama 3 solar project",
+      "confidence": "medium",
+      "evidence": "Search site:gem.wiki \"Mathugama 3 solar project\". GEM 1 MW SBSP page titles are PUCSL licence plant names without the SBSP II / SBS II (90) suffix. Matched on place and number, which is unique in our data. Coordinates not cross-checked"
+    }
+  },
+  "unmatched": [
+    "Delta",
+    "Sanquhar",
+    "Stellenberg",
+    "Thebuwana",
+    "Agra Oya",
+    "Giddawa",
+    "Gomale Oya",
+    "Karapalagama",
+    "Moragaha Oya",
+    "Ranwala Oya",
+    "Upper Huluganga",
+    "Upper Magalganga",
+    "Resus Solar - Ampara",
+    "Resus Solar - Mahiyanganaya",
+    "Resus Solar - Siyambalanduwa (Plant 1)",
+    "Resus Solar - Siyambalanduwa (Plant 2)",
+    "Assupiniella",
+    "Bambarapana",
+    "Belihuloya",
+    "Campion",
+    "Kadawala",
+    "Lower Neluwa",
+    "Theberton",
+    "Maho Solar",
+    "Mathugama Solar",
+    "Pallekele Solar",
+    "Manelwala",
+    "Padiyapelella",
+    "Rathganga",
+    "Beliatta Ground Solar",
+    "Boralesgamuwa Rooftop Solar",
+    "FGR Maradankadawala Greenhouse Solar",
+    "FGR Thirappane Greenhouse Solar",
+    "Kohuwala Rooftop Solar",
+    "Kolonna Rooftop Solar",
+    "Maho Ground Solar",
+    "Mawathagama ECO Rooftop Solar",
+    "Mawathagama Foundation Rooftop Solar",
+    "Melsiripura Rooftop Solar",
+    "Narammala Rooftop Solar",
+    "Palapathwala Rooftop Solar",
+    "Pannala Ground Solar",
+    "RSD Maradankadawala Greenhouse Solar",
+    "RSD Thirappane Greenhouse Solar",
+    "Uhumeeya Rooftop Solar",
+    "Bambarabatuoya",
+    "Batathota",
+    "Ethamala Ella",
+    "Ganthuna",
+    "Lower Kotmale Oya",
+    "Madugeta",
+    "Rideepana",
+    "Udawela",
+    "Wembiyagoda",
+    "DCL Rooftop Solar PP",
+    "Emerald Rooftop Solar PP I II III",
+    "Horana Solar PP",
+    "Horana Solar PP Phase II",
+    "Monaragala Solar PP",
+    "TCL Rooftop Solar PP",
+    "Vavunathivu Solar PP Phase II",
+    "Denawaka Ganga",
+    "Erathna",
+    "Kiriwaneliya",
+    "Dolahena Estate Ground Mounted Solar PV",
+    "Dambulu Oya",
+    "Halathura Ganga",
+    "Kokawita",
+    "Sithagala",
+    "Sky Solar",
+    "Sooryashakthi (Phase II)",
+    "Suryadhanavi",
+    "Udawalawa Hydro Power Station",
+    "Ace Power Matara",
+    "BOGO Power Mini Hydro-Plant",
+    "Asia Power Sapugaskanda Power Station",
+    "Padiyapalalla MHP",
+    "Moragahakanda Hydro Power Plant",
+    "Escas Ankanda Mini Hydro-Power Plant",
+    "Escas Owala Mini Hydro-Power Plant",
+    "Mathugama Solar Power Projects 1&2",
+    "Northern Power Station",
+    "Rajjammana Mini Hydro-Power Plant",
+    "Uthuru Janani Power Station",
+    "Vidul Matara 3 MW Solar Plant",
+    "Vidul Madampe 6 MW Solar Plant",
+    "Vidul 2 MW Solar Power Plant",
+    "Horana 2 MW Solar Power Plant",
+    "Kurundu Oya Hydro Power Plant",
+    "Ambewela Aitken Spence Wind Farm",
+    "Nala Dhanavi wind farm",
+    "Colombo Waste to Energy Waste (Municipal) PP",
+    "Polonnaruwa Solar PV Power Plant",
+    "Denewak Ganga",
+    "Loggal Oya MHP",
+    "Carolina -II (Watawala)",
+    "Lamasthota",
+    "Lower Atabage Oya II MHP",
+    "Samanalawewa MHP",
+    "Rakwana Ganga",
+    "Demodara II MHP",
+    "Badalgama",
+    "Urubokka MHP",
+    "Kitulgala MHP",
+    "Beliatta 1 SBSPII SPP",
+    "Pallekelle 1 SBSPII SPP",
+    "Mathugama 1 SPP",
+    "Anuradhapura 2 SPP",
+    "Anuradhapura 3 SPP",
+    "Ampara 1 SBSPII SPP -",
+    "Ampara 2",
+    "Mahiyanganaya 1",
+    "Mahiyanganaya 2",
+    "Mahiyanganaya 3",
+    "Mathugama 1 SBSII(90) SPP",
+    "Horana 2 SBSPII SPP",
+    "Mathugama 2 SBSII(90) SPP",
+    "Matara 1 SBSII(90) SPP",
+    "Maho 1 SBSPII SPP",
+    "Maho 1 SBSII(90) SPP",
+    "Pannala 1 SPP - Sungen Lanka (Pvt) Ltd",
+    "Beliatta 1 SBSII(90) SPP",
+    "Anuradhapura 2 SBSII(90) SPP",
+    "Pannala 1 SBSII(90) SPP",
+    "Anuradhapura 3 SBSII(90) SPP",
+    "Pallekele 4 SBSII(90) SPP",
+    "Pallekele 5 SBSII(90) SPP",
+    "Pallekele 1 SBSII(90) SPP",
+    "Mahiyanganaya 2 SBSII(90) SPP",
+    "Mahiyanganaya 3 SBSII(90) SPP",
+    "Mahiyanganaya 4 SBSII(90) SPP",
+    "Mahiyanganaya 5 SBSII(90) SPP",
+    "Mahiyanganaya 6 SBSII(90) SPP",
+    "Mahiyanganaya 7 SBSII(90) SPP",
+    "Upper Rathganga II MHP",
+    "Mahiyanganaya 1 SBSPII SPP",
+    "Mahiyanganaya 2 SBSPII SPP",
+    "Mahiyanganaya 3 SBSPII SPP",
+    "Vavunathivu 6 SBS II (90) SPP",
+    "Ampara 1 SBSII(90) SPP",
+    "Vavunathivu 7 SBS II (90) SPP",
+    "Gonnoruwa",
+    "Watawala B Estate",
+    "Thirappane",
+    "Badulu Oya",
+    "Erumbukkudal",
+    "Kurundu Oya Ella MHP",
+    "Ross Estate MHP",
+    "Mawanana",
+    "Kirkoswald",
+    "Loluwagoda DPP",
+    "Kehelgamuoya",
+    "Naya Ganga MHP",
+    "Mulgama",
+    "Owala MHP",
+    "Dunsinane MHP",
+    "Batatota",
+    "Upper Waltrim MHP",
+    "Glassaugh MHP",
+    "Horana 2 (2019/001/C-150) SPP",
+    "Werapitiya"
+  ]
+}

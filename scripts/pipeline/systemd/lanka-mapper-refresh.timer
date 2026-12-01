@@ -1,0 +1,12 @@
+# Every 3 hours at :23 (UTC on most VPS images), like the GitHub schedule.
+# Persistent=true catches up after downtime.
+[Unit]
+Description=Run the lanka-mapper data refresh every 3 hours
+
+[Timer]
+OnCalendar=*-*-* 00/3:23:00
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

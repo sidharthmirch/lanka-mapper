@@ -1,6 +1,19 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import type { MeasureSpec } from '@/types'
+import { formatShare, formatValue } from '@/lib/formatDataValue'
+import {
+  assessFreshness,
+  CEB_MAX_AGE_MS,
+  findPipelineJob,
+  formatAge,
+  formatDataTime,
+  jobFreshness,
+} from '@/lib/freshness'
+import { usePipelineStatus } from '@/hooks/usePipelineStatus'
+import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined'
+import { FloatingPanelControls } from '@/components/map/FloatingPanel'
 
 const PUBLIC_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 
@@ -22,24 +35,28 @@ interface CebData {
   sources: CebSource[]
 }
 
-function formatAsOf(asOf: string): string {
-  // "2026-06-20 23:45:00" (Sri Lanka local) → "20 Jun 23:45"
-  const [date, time] = asOf.split(' ')
-  if (!date || !time) return asOf
-  const [, m, d] = date.split('-')
-  const months = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-  return `${Number(d)} ${months[Number(m)] ?? m} ${time.slice(0, 5)}`
-}
+const MEGAWATTS: MeasureSpec = { kind: 'quantity', unit: 'MW', scale: 1, additive: true, sourceDecimals: 1 }
 
 /**
- * Live(ish) Sri Lanka generation mix from the CEB Generation Summary, baked into
- * a static JSON by a scheduled job (a static site can't fetch CEB directly — no
- * CORS). National aggregate, so it floats as a compact map panel rather than a
- * geographic layer.
+ * National generation mix from the CEB Generation Summary. CEB publishes a
+ * daily curve; a scheduled job bakes its last 15-minute reading into static
+ * JSON. That is a published reading, not a live feed, so the panel names the
+ * reading time and warns once the latest day is more than 36 hours old
+ * (computed here, not trusted from the job's own status).
  */
-export default function CebLivePanel() {
+/** `docked`: drawn inside the map's layers panel, without its own card. */
+export default function CebLivePanel({ docked = false }: { docked?: boolean }) {
+  const card = docked ? 'w-full' : 'pointer-events-auto w-[min(272px,calc(100vw-1.5rem))] rounded border bg-surface p-2.5 shadow-float'
   const [data, setData] = useState<CebData | null>(null)
   const [failed, setFailed] = useState(false)
+  const { status: pipeline } = usePipelineStatus()
+  // Floating on the map, the heading row ends with the panel's move and close buttons.
+  const heading = (
+    <div className="-mr-1 -mt-1 flex items-center gap-1">
+      <h3 className="min-w-0 flex-1 font-semi text-m font-bold text-ink">Generation mix</h3>
+      <FloatingPanelControls />
+    </div>
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -56,57 +73,92 @@ export default function CebLivePanel() {
     }
   }, [])
 
-  if (failed || !data) return null
+  if (failed) {
+    return (
+      <div className={`${card} border-rule text-s text-ink-2`}>
+        {!docked && heading}
+        <p className="text-m font-semibold text-ink">Generation mix unavailable</p>
+        <p className="mt-1">The CEB snapshot could not be loaded. Close this panel and try again later.</p>
+      </div>
+    )
+  }
+  if (!data) {
+    return (
+      <div role="status" className={`${card} border-rule text-s text-ink-2`}>
+        {!docked && heading}
+        <p>Loading the latest CEB reading…</p>
+      </div>
+    )
+  }
 
+  const job = findPipelineJob(pipeline, 'ceb-generation')
+  const freshness = job
+    ? jobFreshness(job)
+    : assessFreshness({ asOf: data.asOf, maxAgeMs: CEB_MAX_AGE_MS })
+  const reading = freshness.asOf ?? null
+  const readingText = reading ? `${formatDataTime(reading)} SLT` : data.asOf
+  const outOfDate = freshness.state === 'stale' || freshness.state === 'failed'
   const top = data.sources.filter((s) => s.mw > 0).slice(0, 6)
+  const domain = data.sources.map((s) => s.mw)
 
   return (
     <div
-      className="pointer-events-auto w-[min(264px,calc(100vw-1.5rem))] rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2.5 shadow-[var(--shadow-lg)]"
-      style={{ fontFamily: 'var(--font-mono), ui-monospace, monospace' }}
+      data-freshness={freshness.state}
+      className={`${card} ${outOfDate ? 'border-warn' : 'border-rule'}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5">
-          <span className="live-dot" />
-          <span className="term-label" style={{ color: 'var(--good)' }}>CEB live</span>
+      {!docked && heading}
+      <p className="num text-s text-ink-2">{readingText}</p>
+      <p className={`mt-0.5 flex items-start gap-1 text-s ${outOfDate ? 'text-warn' : 'text-ink-2'}`}>
+        {outOfDate && <WarningAmberOutlinedIcon aria-hidden sx={{ fontSize: 14, mt: '1px' }} />}
+        {freshness.state === 'failed'
+          ? `Refresh failed${job?.message ? `: ${job.message}` : ''}. Showing the last published day.`
+          : freshness.state === 'stale' && freshness.ageMs !== null
+            ? `Out of date: this reading is ${formatAge(freshness.ageMs)} old.`
+            : 'Last reading of the latest day CEB published.'}
+      </p>
+
+      <div className="mt-2 flex items-baseline gap-1.5">
+        <span className="num text-l font-bold text-ink">
+          {formatValue(data.totalMW, MEGAWATTS, 'table')}
         </span>
-        <span className="text-[9px] tracking-[0.04em] text-[var(--ink-3)]">{formatAsOf(data.asOf)}</span>
+        <span className="unit">MW</span>
+        <span className="num ml-auto text-s font-semibold text-ink-2">
+          {formatShare(data.cleanPct / 100)} renewable
+        </span>
       </div>
 
-      <div className="mt-1.5 flex items-baseline gap-1.5">
-        <span className="tabular-nums text-[19px] font-bold leading-none text-[var(--ink)]">
-          {data.totalMW.toLocaleString()}
-        </span>
-        <span className="text-[10px] text-[var(--ink-3)]">MW</span>
-        <span className="ml-auto tabular-nums text-[11px] font-semibold" style={{ color: 'var(--good)' }}>
-          {data.cleanPct}% renewable
-        </span>
-      </div>
-
-      {/* Stacked mix bar */}
-      <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded-[3px] border border-[var(--border)]">
+      <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded border border-rule" aria-hidden>
         {data.sources
           .filter((s) => s.pct > 0)
           .map((s) => (
-            <span key={s.name} title={`${s.label} ${s.pct}%`} style={{ width: `${s.pct}%`, background: s.color }} />
+            <span key={s.name} title={`${s.label} ${formatShare(s.pct / 100)}`} style={{ width: `${s.pct}%`, background: s.color }} />
           ))}
       </div>
 
-      {/* Source list */}
-      <ul className="mt-2 space-y-0.5">
-        {top.map((s) => (
-          <li key={s.name} className="flex items-center gap-2 text-[11px]">
-            <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ background: s.color }} />
-            <span className="min-w-0 flex-1 truncate text-[var(--ink-2)]">{s.label}</span>
-            <span className="tabular-nums text-[var(--ink-3)]">{s.mw.toLocaleString()}</span>
-            <span className="w-9 shrink-0 text-right tabular-nums font-semibold text-[var(--ink)]">{s.pct}%</span>
-          </li>
-        ))}
-      </ul>
+      <table className="mt-2 w-full text-s">
+        <caption className="sr-only">Generation by source in megawatts and share of total</caption>
+        <thead className="sr-only">
+          <tr><th scope="col">Source</th><th scope="col">MW</th><th scope="col">Share</th></tr>
+        </thead>
+        <tbody>
+          {top.map((s) => (
+            <tr key={s.name}>
+              <td className="py-0.5">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded" style={{ background: s.color }} />
+                  <span className="truncate text-ink-2">{s.label}</span>
+                </span>
+              </td>
+              <td className="num py-0.5 text-right text-ink-3">{formatValue(s.mw, MEGAWATTS, 'table', { domain })}</td>
+              <td className="num w-14 py-0.5 text-right font-semibold text-ink">{formatShare(s.pct / 100)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
-      <div className="mt-2 border-t border-[var(--border)] pt-1.5 text-[8.5px] leading-tight text-[var(--ink-3)]">
-        Source: CEB Generation Summary · snapshot, refreshed periodically
-      </div>
+      <p className="mt-2 border-t border-rule pt-1.5 text-s text-ink-3">
+        CEB Generation Summary, national total. Times are Sri Lanka time.
+      </p>
     </div>
   )
 }

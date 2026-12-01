@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type PointerEvent } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type PointerEvent } from 'react'
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator'
 import CloseIcon from '@mui/icons-material/Close'
 import RestartAltIcon from '@mui/icons-material/RestartAlt'
@@ -17,12 +17,14 @@ interface FloatingPanelProps {
   children: ReactNode
 }
 
-/**
- * Wraps a map overlay card so it can be dragged to reposition and closed.
- * Drag is driven by a grip handle (pointer-captured, so it never fights the
- * Leaflet pan beneath); position is a transform offset kept in component state
- * for the session. A small control strip (grip + ✕) sits above the card.
- */
+const PanelControls = createContext<ReactNode>(null)
+
+/** The panel's move and close buttons, placed by the card at the end of its heading row. Renders nothing outside a FloatingPanel. */
+export function FloatingPanelControls() {
+  return <>{useContext(PanelControls)}</>
+}
+
+/** Makes a map overlay card draggable and closable. A pointer-captured grip handle keeps drag from fighting Leaflet's pan; the offset lasts the session. The card puts the controls in its heading row (`FloatingPanelControls`), so its heading is its first line. */
 export default function FloatingPanel({ className, onClose, label, overlayRole, children }: FloatingPanelProps) {
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const panelRef = useRef<HTMLDivElement | null>(null)
@@ -32,7 +34,8 @@ export default function FloatingPanel({ className, onClose, label, overlayRole, 
 
   const clampOffset = useCallback((next: { x: number; y: number }, current: { x: number; y: number }) => {
     const panel = panelRef.current
-    const container = panel?.parentElement
+    // Clamp to the map canvas, not the parent: a panel docked in an overlay column can still be dragged anywhere on the map.
+    const container = panel?.closest<HTMLElement>('#main-content') ?? panel?.parentElement
     if (!panel || !container) return next
 
     const panelRect = panel.getBoundingClientRect()
@@ -67,7 +70,8 @@ export default function FloatingPanel({ className, onClose, label, overlayRole, 
 
   useEffect(() => {
     const panel = panelRef.current
-    const container = panel?.parentElement
+    // Clamp to the map canvas, not the parent: a panel docked in an overlay column can still be dragged anywhere on the map.
+    const container = panel?.closest<HTMLElement>('#main-content') ?? panel?.parentElement
     if (!panel || !container) return
 
     const keepPanelReachable = () => {
@@ -120,47 +124,56 @@ export default function FloatingPanel({ className, onClose, label, overlayRole, 
     moveBy(delta[0], delta[1])
   }
 
+  const moved = offset.x !== 0 || offset.y !== 0
+  const controls = (
+    <div className="map-overlay-handle flex shrink-0 items-center">
+      <button
+        type="button"
+        aria-label={`Move ${label}`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onKeyDown={onDragKeyDown}
+        title="Drag to move. Arrow keys move; Shift + arrow moves farther."
+        className="flex h-7 w-7 cursor-grab touch-none items-center justify-center rounded text-ink-2 hover:bg-fill hover:text-ink active:cursor-grabbing active:bg-rule"
+      >
+        <DragIndicatorIcon sx={{ fontSize: 16 }} />
+      </button>
+      {/* Only a moved panel has a place to go back to. */}
+      {moved && (
+        <button
+          type="button"
+          aria-label={`Put ${label} back`}
+          title={`Put ${label} back`}
+          onClick={() => setOffset({ x: 0, y: 0 })}
+          className="flex h-7 w-7 items-center justify-center rounded text-ink-2 hover:bg-fill hover:text-ink active:bg-rule"
+        >
+          <RestartAltIcon sx={{ fontSize: 15 }} />
+        </button>
+      )}
+      {onClose && (
+        <button
+          type="button"
+          aria-label={`Close ${label}`}
+          title={`Close ${label}`}
+          onClick={onClose}
+          className="flex h-7 w-7 items-center justify-center rounded text-ink-2 hover:bg-fill hover:text-ink active:bg-rule"
+        >
+          <CloseIcon sx={{ fontSize: 16 }} />
+        </button>
+      )}
+    </div>
+  )
+
   return (
     <div
       ref={panelRef}
       data-map-overlay-role={overlayRole}
       className={className}
-      style={offset.x || offset.y ? { transform: `translate(${offset.x}px, ${offset.y}px)` } : undefined}
+      style={moved ? { transform: `translate(${offset.x}px, ${offset.y}px)` } : undefined}
     >
-      <div className="map-overlay-handle mb-0.5 flex items-center justify-between gap-1 rounded-t-md bg-[var(--surface)]/88 px-0.5 backdrop-blur-sm">
-        <button
-          type="button"
-          aria-label={`Drag ${label}`}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          onKeyDown={onDragKeyDown}
-          title="Drag to move. Arrow keys move; Shift + arrow moves farther."
-          className="flex h-7 cursor-grab touch-none items-center rounded-md px-1 text-[var(--ink-3)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--ink-2)] active:cursor-grabbing"
-        >
-          <DragIndicatorIcon sx={{ fontSize: 16 }} />
-        </button>
-        <button
-          type="button"
-          aria-label={`Reset ${label} position`}
-          onClick={() => setOffset({ x: 0, y: 0 })}
-          className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-3)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
-        >
-          <RestartAltIcon sx={{ fontSize: 15 }} />
-        </button>
-        {onClose && (
-          <button
-            type="button"
-            aria-label={`Close ${label}`}
-            onClick={onClose}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-3)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
-          >
-            <CloseIcon sx={{ fontSize: 16 }} />
-          </button>
-        )}
-      </div>
-      {children}
+      <PanelControls.Provider value={controls}>{children}</PanelControls.Provider>
     </div>
   )
 }

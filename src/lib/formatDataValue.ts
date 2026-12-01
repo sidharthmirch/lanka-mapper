@@ -1,9 +1,22 @@
 /**
- * Tooltip / UI formatting: locale-aware numbers, optional unit suffix,
- * and context-specific density (compact map vs comfortable sidebar/charts).
+ * One number system for every view: every figure resolves through `formatValue`
+ * with a `MeasureSpec` (what it measures) and a `FormatContext` (where it is
+ * shown). Precision comes from the measure kind, the source's published decimals
+ * and the series on screen, so one value never renders several ways.
+ *
+ * The data layer infers the MeasureSpec when it builds the catalog
+ * (`inferMeasure`, src/lib/measure.ts) and views look it up (`resolveMeasure`);
+ * the unit-string parser below is only the fallback `measureFromUnit` uses
+ * for entries without one.
  */
 
-/** Lowercase tokens treated as "no real unit" — do not append to numbers. */
+import { range } from 'd3-array'
+import type { DatasetManifestEntry, MeasureKind, MeasureOverrides, MeasureSpec } from '@/types'
+
+/** Shown for a missing or uncomputable value. */
+export const MISSING_VALUE = '–'
+
+/** Lowercase tokens that mean "no real unit"; never appended to numbers. */
 const NON_DISPLAY_UNITS = new Set([
   '',
   'value',
@@ -26,49 +39,12 @@ const NON_DISPLAY_UNITS = new Set([
   'numbers',
 ])
 
-/** Where the string is shown — affects K/M compression rules. */
-export type FormatMetricDensity = 'compact' | 'comfortable'
-
-/** Optional prefs (from app settings); omit for defaults. */
-export type FormatMetricOptions = {
-  /** When false, no digit grouping (e.g. thousands separator). Default true. */
-  useGrouping?: boolean
-  /**
-   * Max significant digits for the numeric part; `0` or omit = existing auto behavior.
-   * Applied before unit suffix; integers stay integer when exact.
-   */
-  maxSignificantDigits?: number
-}
-
 /** Stable locale so map/sidebar numbers match across browsers and CI. */
 const VALUE_LOCALE = 'en-US'
 const NBSP = '\u00a0'
 
-function applySignificantDigits(value: number, maxSig: number): number {
-  if (maxSig <= 0 || !Number.isFinite(value) || value === 0) return value
-  return Number.parseFloat(value.toPrecision(maxSig))
-}
-
-function formatWithGrouping(
-  value: number,
-  useGrouping: boolean,
-  fractionDigits?: { max: number; min?: number },
-): string {
-  if (!Number.isFinite(value)) return '—'
-  const opts: Intl.NumberFormatOptions = {
-    useGrouping,
-    ...(fractionDigits
-      ? { maximumFractionDigits: fractionDigits.max, minimumFractionDigits: fractionDigits.min ?? 0 }
-      : {}),
-  }
-  return value.toLocaleString(VALUE_LOCALE, opts)
-}
-
-/**
- * Returns true when `unit` should be shown beside numeric values (tooltips, sidebar, charts).
- * Placeholders like "value", "None", or empty strings are rejected.
- */
-export function isDisplayableUnit(unit: string | null | undefined): boolean {
+/** Whether `unit` should be shown beside values; placeholders like "value", "None" or empty are rejected. */
+function isDisplayableUnit(unit: string | null | undefined): boolean {
   if (unit == null) return false
   const t = unit.trim()
   if (t.length === 0) return false
@@ -79,21 +55,17 @@ export function isDisplayableUnit(unit: string | null | undefined): boolean {
 const NON_ADDITIVE_RE = /%|percent|\bper\b|\brate\b|\bratio\b|\bindex\b|\baverage\b|\bmean\b|\bpp\b|°/i
 
 /**
- * Whether summing this unit across regions is meaningful. Counts (rooms, persons,
- * vehicles) and currency are additive; percentages, rates, ratios, indices, and
- * per-capita figures are NOT — for those, a "total" is nonsense (e.g. summing
- * district percentages to 340%). Callers should lead with an average instead.
+ * Whether summing this unit across regions is meaningful. Counts and currency
+ * are; percentages, rates, ratios, indices and per-capita figures are not
+ * (district percentages would sum to 340%), so callers lead with an average.
  * Unitless values default to additive.
  */
-export function isAdditiveUnit(unit: string | null | undefined): boolean {
+function isAdditiveUnit(unit: string | null | undefined): boolean {
   if (!isDisplayableUnit(unit)) return true
   return !NON_ADDITIVE_RE.test(unit!.trim())
 }
 
-/**
- * Prefer explicit units, but safely handle sources that omit a scale while
- * leaving an unmistakable rate/index clue in the measure title.
- */
+/** Prefer explicit units, but handle sources that omit a scale yet carry a rate/index clue in the title. */
 export function isAdditiveMeasure(unit: string | null | undefined, measureLabel?: string): boolean {
   if (!isAdditiveUnit(unit)) return false
   return !/\b(rate|ratio|index|share|percentage|percent|per capita|average|mean)\b|%/i.test(measureLabel ?? '')
@@ -101,19 +73,13 @@ export function isAdditiveMeasure(unit: string | null | undefined, measureLabel?
 
 type UnitScaleKind = 'percent' | 'thousand' | 'million' | 'billion' | 'generic'
 
-/**
- * Single-pass magnitude-suffix detection. We match once per kind instead of
- * running 5+ overlapping regexes for "million"-flavored strings. `\bmn\.?\b`
- * already catches "Mn", "Mn.", "Rs. Mn", "Rs.Mn", "LKR Mn", "5 Mn" etc.
- * because `\b` is a word boundary, so there is no need for the extra
- * start-anchored / prefix variants that lived here before.
- */
+/** Single-pass magnitude-suffix detection, one match per kind. `\bmn\.?\b` already covers "Mn", "Rs. Mn", "LKR Mn", "5 Mn". */
 const BILLION_RE = /\b(?:bn|billions?)\.?\b/i
 const MILLION_RE = /\b(?:mn|millions?)\.?\b/i
 const THOUSAND_RE = /(?:['’`]\s*0{3}|\bthousand(?:s)?\.?\b)/i
 const SCALE_TOKEN_RE = /(?:\b(?:bn|billions?|mn|millions?|thousand(?:s)?)\.?\b|['’`]\s*0{3})/gi
 
-export function getUnitScaleKind(unit: string): UnitScaleKind {
+function getUnitScaleKind(unit: string): UnitScaleKind {
   const t = unit.trim()
   const lower = t.toLowerCase()
 
@@ -124,158 +90,10 @@ export function getUnitScaleKind(unit: string): UnitScaleKind {
   return 'generic'
 }
 
-/** Upstream `scale` strings that carry no real unit and should display bare. */
-const PLACEHOLDER_UNIT_RE =
-  /^(?:unit|units|number|numbers|none|null|value|values|n\.?\s*a\.?|tbd|unknown|unspecified|-|—|--)$/i
-
-/** Messy upstream scale strings → our canonical display vocabulary (non-magnitude units). */
-const KNOWN_UNIT_MAP: Record<string, string> = {
-  'metric tonne': 'tonnes',
-  'metric tonnes': 'tonnes',
-  tonne: 'tonnes',
-  tonnes: 'tonnes',
-  ton: 'tonnes',
-  kilometres: 'km',
-  kilometers: 'km',
-  km: 'km',
-  'giga watt hours': 'GWh',
-  gwh: 'GWh',
-  'mega watt': 'MW',
-  megawatt: 'MW',
-  mw: 'MW',
-  kwh: 'kWh',
-  teus: 'TEUs',
-  'ton kilometres': 'ton-km',
-  'ton kilometers': 'ton-km',
-  'sq. km.': 'sq km',
-  'sq km': 'sq km',
-  'sq.km.': 'sq km',
-  'index value': 'index',
-  'index points': 'index',
-  'index point': 'index',
-}
-
-/**
- * Canonicalize the inconsistent upstream `scale` strings (e.g. nuuuwan/CBSL:
- * "Million", "Millions", "Mn.", "Rs. million", "' 000", "Thousands", "Unit",
- * "Number", "Percentage") into the small, consistent vocabulary the formatter
- * understands. Placeholders collapse to '' (rendered with no unit); magnitudes
- * fold into "Mn"/"Bn"/"'000" (currency-aware → "Rs. Mn"); recognized measures
- * map to short forms ("Metric Tonne" → "tonnes"). Unknown-but-real units pass
- * through whitespace-normalized so we never invent or drop information.
- */
-export function normalizeUnitLabel(raw: string | null | undefined): string {
-  if (raw == null) return ''
-  const t = raw.trim().replace(/\s+/g, ' ')
-  if (t === '' || PLACEHOLDER_UNIT_RE.test(t)) return ''
-  const lower = t.toLowerCase()
-  if (t === '%' || lower === 'percent' || lower === 'percentage') return '%'
-  const currency = /(?:\b(?:us|usd)\b|us\$)/i.test(t) ? 'US$' : /\b(?:rs|lkr)\b/i.test(t) ? 'Rs.' : ''
-  if (/\b(?:bn|billion)\b\.?/i.test(t)) return currency ? `${currency} Bn` : 'Bn'
-  if (/\b(?:mn|millions?)\b\.?/i.test(t)) return currency ? `${currency} Mn` : 'Mn'
-  if (/['’`]\s*0{3}|\bthousands?\b/i.test(t)) return "'000"
-  return KNOWN_UNIT_MAP[lower] ?? t
-}
-
-function isEffectivelyInteger(value: number): boolean {
-  return Math.abs(value - Math.round(value)) < 1e-9
-}
-
-function compactFractionDigits(value: number): number {
-  const abs = Math.abs(value)
-  if (abs >= 100) return 0
-  return 1
-}
-
-function formatCompactNumber(value: number, useGrouping = true, maxSig = 0): string {
-  if (!Number.isFinite(value)) return '—'
-  let v = value
-  if (maxSig > 0) {
-    v = applySignificantDigits(value, maxSig)
-  }
-
-  const abs = Math.abs(v)
-  const compactScales: Array<{ threshold: number; suffix: string }> = [
-    { threshold: 1_000_000_000_000, suffix: 'T' },
-    { threshold: 1_000_000_000, suffix: 'B' },
-    { threshold: 1_000_000, suffix: 'M' },
-    { threshold: 1_000, suffix: 'K' },
-  ]
-
-  const scale = compactScales.find((entry) => abs >= entry.threshold)
-  if (!scale) return formatPreferredNumeric(v, useGrouping, maxSig)
-
-  const scaled = v / scale.threshold
-  const formatted = formatWithGrouping(scaled, useGrouping, { max: compactFractionDigits(scaled) })
-  return `${formatted}${scale.suffix}`
-}
-
-/** Integers when whole; otherwise a modest number of fraction digits. */
-function formatPreferredNumeric(
-  value: number,
-  useGrouping = true,
-  maxSig = 0,
-): string {
-  if (!Number.isFinite(value)) return '—'
-  let v = value
-  if (maxSig > 0) {
-    v = applySignificantDigits(value, maxSig)
-  }
-  if (isEffectivelyInteger(v)) {
-    return formatWithGrouping(Math.round(v), useGrouping)
-  }
-  return formatWithGrouping(v, useGrouping, { max: maxSig > 0 ? Math.min(8, maxSig) : 4, min: 0 })
-}
-
-function formatPercentValue(value: number, useGrouping = true, maxSig = 0): string {
-  if (!Number.isFinite(value)) return '—'
-  let v = value
-  if (maxSig > 0) {
-    v = applySignificantDigits(value, maxSig)
-  }
-  if (isEffectivelyInteger(v)) {
-    return `${formatWithGrouping(Math.round(v), useGrouping)}%`
-  }
-  return `${formatWithGrouping(v, useGrouping, { max: 2 })}%`
-}
-
-/**
- * Generic magnitudes: compact uses K/M; comfortable prefers grouped integers / decimals.
- */
-function formatGenericMagnitude(
-  value: number,
-  density: FormatMetricDensity,
-  useGrouping = true,
-  maxSig = 0,
-): string {
-  if (!Number.isFinite(value)) return '—'
-
-  if (density === 'comfortable') {
-    return formatPreferredNumeric(value, useGrouping, maxSig)
-  }
-
-  let v = value
-  if (maxSig > 0) {
-    v = applySignificantDigits(value, maxSig)
-  }
-
-  return formatCompactNumber(v, useGrouping, maxSig)
-}
-
-function unitInputMultiplier(scale: UnitScaleKind): number {
-  if (scale === 'billion') return 1_000_000_000
-  if (scale === 'million') return 1_000_000
-  if (scale === 'thousand') return 1_000
-  return 1
-}
-
-/** Currency tokens we render as a leading symbol (Rs 5.8B), never a trailing label. */
+/** Currency tokens rendered as a leading symbol (Rs 5.8B), never a trailing label. */
 const CURRENCY_TOKEN_RE = /\b(?:rs|lkr|usd|eur|gbp)\b\.?|US\$|[$£€]/i
 
-/**
- * Split a unit into its currency symbol (if any) and the remaining label.
- * "Rs. Mn" → { Rs, "Mn" }, "Rs./month" → { Rs, "/month" }, "rooms" → { null, "rooms" }.
- */
+/** Split a unit into currency symbol and remaining label: "Rs./month" → { Rs, "/month" }, "rooms" → { null, "rooms" }. */
 function detectCurrency(unit: string): { symbol: string | null; rest: string } {
   const match = unit.match(CURRENCY_TOKEN_RE)
   if (!match) return { symbol: null, rest: unit }
@@ -291,7 +109,7 @@ function detectCurrency(unit: string): { symbol: string | null; rest: string } {
   return { symbol, rest }
 }
 
-/** Strip magnitude tokens (Mn, '000 …) and tidy parens — used once a scale is folded into K/M/B. */
+/** Strip magnitude tokens and tidy parens once a scale is folded into K/M/B. */
 function stripScaleTokens(label: string): string {
   return label
     .replace(SCALE_TOKEN_RE, '')
@@ -301,65 +119,382 @@ function stripScaleTokens(label: string): string {
     .trim()
 }
 
-/** Compose symbol prefix + number + trailing label with consistent spacing. */
-function assembleUnit(symbol: string | null, num: string, suffix: string): string {
-  let head = num
-  if (symbol) {
-    const glue = /^[$£€]$/.test(symbol) ? '' : NBSP
-    head = `${symbol}${glue}${num}`
+/* MeasureSpec number system */
+
+/**
+ * Where a number is shown; each context has one rendering rule:
+ * - `headline`: one focal value. Full precision, grouped; `formatValueParts` styles the unit apart.
+ * - `inline`:   inside a sentence or chip. Compact, 3 significant digits, unit attached ("2.31M persons").
+ * - `tooltip`:  hover readout. Full precision with the unit.
+ * - `axis`:     chart tick. Compact, decimals from the tick step, no unit.
+ * - `legend`:   colour-scale stop. Compact, 2 significant digits, no unit.
+ * - `table`:    cell in a column. Full precision, grouped, same decimals every row, no unit.
+ * - `delta`:    signed change; percent measures change in percentage points.
+ */
+export type FormatContext = 'headline' | 'inline' | 'tooltip' | 'axis' | 'legend' | 'table' | 'delta'
+
+export interface FormatOptions {
+  /** Every value of the series on screen; precision is resolved once so a column, legend or axis shares decimals. */
+  domain?: readonly number[]
+  /** App-derived value (mean, median, difference) rather than a published one. */
+  derived?: boolean
+  /** Force the unit on or off (default: on for headline/inline/tooltip). */
+  withUnit?: boolean
+  /** Tick spacing for `axis`, so 0.5M / 1M / 1.5M share a decimal. */
+  step?: number
+  /** Thousands separators. Default true. */
+  useGrouping?: boolean
+}
+
+const MINUS = '−'
+const COMPACT_STEPS: ReadonlyArray<readonly [number, string]> = [
+  [1e12, 'T'],
+  [1e9, 'B'],
+  [1e6, 'M'],
+  [1e3, 'K'],
+]
+const SCALE_WORD: Record<MeasureSpec['scale'], string> = { 1: '', 1e3: "'000", 1e6: 'Mn', 1e9: 'Bn' }
+
+/** Nouns that name whole, countable things: these never show fractional digits. */
+const COUNT_UNIT_RE =
+  /\b(?:persons?|people|population|individuals?|households?|families|rooms?|beds?|vehicles?|incidents?|cases?|crimes?|accidents?|casualt(?:y|ies)|injur(?:y|ies)|deaths?|births?|students?|pupils?|teachers?|schools?|hospitals?|establishments?|employees?|workers?|tourists?|arrivals?|visitors?|passengers?|members?|voters?|seats?|patients?|doctors?|nurses?|animals?|trees?|buildings?|houses?|dwellings?|firms?|companies|enterprises?|offences?|complaints?|licen[cs]es?|registrations?|applications?|count)\b/i
+const QUANTITY_UNIT_RE =
+  /\b(?:tonnes?|tons?|kg|kilograms?|km|kilomet(?:re|er)s?|ha|hectares?|acres?|sq\.?\s?km|litres?|liters?|mw|gwh|kwh|mwh|teus?|ton-km|cubic)\b/i
+const INDEX_RE = /\bindex\b|\bpoints?\b/i
+
+function fixedDecimalsOf(value: number, cap: number): number {
+  if (!Number.isFinite(value)) return 0
+  for (let d = 0; d <= cap; d++) {
+    const scaled = value * 10 ** d
+    if (Math.abs(scaled - Math.round(scaled)) < 1e-6 * Math.max(1, Math.abs(scaled))) return d
   }
-  if (!suffix) return head
-  // Per-period qualifiers (/month, /capita) attach with no space; real labels get one.
-  return suffix.startsWith('/') ? `${head}${suffix}` : `${head}${NBSP}${suffix}`
+  return cap
+}
+
+/** Max fraction digits actually present in a series, ignoring float noise. */
+export function inferSourceDecimals(values: readonly number[], cap = 3): number {
+  let d = 0
+  for (const v of values) {
+    if (!Number.isFinite(v)) continue
+    d = Math.max(d, fixedDecimalsOf(v, cap))
+    if (d === cap) break
+  }
+  return d
+}
+
+/** Derive a MeasureSpec from a legacy unit string and the title (often the only "rate"/"index" clue), when the manifest has no `measure`/`metricMeasures`. */
+export function measureFromUnit(rawUnit: string | null | undefined, label?: string | null): MeasureSpec {
+  const unit = (rawUnit ?? '').trim()
+  const displayable = isDisplayableUnit(unit)
+  const scaleKind = displayable ? getUnitScaleKind(unit) : 'generic'
+  const additive = isAdditiveMeasure(displayable ? unit : '', label ?? undefined)
+
+  if (scaleKind === 'percent' || (!displayable && /\b(?:percent(?:age)?|share)\b|%/i.test(label ?? ''))) {
+    return { kind: 'percent', unit: '%', scale: 1, additive: false, annualRollup: 'mean' }
+  }
+
+  const scale: MeasureSpec['scale'] = scaleKind === 'billion'
+    ? 1e9
+    : scaleKind === 'million'
+      ? 1e6
+      : scaleKind === 'thousand'
+        ? 1e3
+        : 1
+  const { symbol, rest } = displayable ? detectCurrency(unit) : { symbol: null, rest: '' }
+  const bareUnit = stripScaleTokens(rest)
+
+  if (symbol === 'Rs' || symbol === 'US$') {
+    return {
+      kind: 'currency',
+      unit: bareUnit,
+      currency: symbol,
+      scale,
+      additive: additive && !bareUnit.startsWith('/'),
+      annualRollup: 'sum',
+    }
+  }
+
+  const unitText = symbol ? `${symbol}${bareUnit ? ` ${bareUnit}` : ''}` : bareUnit
+  if (!additive) {
+    const kind: MeasureKind = INDEX_RE.test(`${unit} ${label ?? ''}`) && !/\bper\b/i.test(unit) ? 'index' : 'rate'
+    return { kind, unit: unitText, scale, additive: false, annualRollup: 'mean' }
+  }
+  if (COUNT_UNIT_RE.test(unitText) || (!unitText && COUNT_UNIT_RE.test(label ?? '') && !QUANTITY_UNIT_RE.test(label ?? ''))) {
+    return { kind: 'count', unit: unitText, scale, additive: true, annualRollup: 'sum' }
+  }
+  return { kind: 'quantity', unit: unitText, scale, additive: true, annualRollup: 'sum' }
 }
 
 /**
- * Format a numeric metric for display with optional unit.
- *
- * @param density - `compact` for map tooltips (comma-grouped millions, no stacked K/M);
- *   `comfortable` for sidebar and charts (integers when whole, else decimals).
+ * The spec a dataset + metric is formatted with: a lookup of the manifest's
+ * `metricMeasures` / `measure`, which every catalog builder sets. `learned` is
+ * the dataset's entry in the store's `measureOverrides` (precision read from
+ * loaded tables); it only widens `measure`. Hand-built entries without a spec
+ * (tests, scripts) fall back to `measureFromUnit` on the legacy unit.
  */
-export function formatMetricValue(
-  value: number,
-  unit: string | null,
-  density: FormatMetricDensity = 'comfortable',
-  options?: FormatMetricOptions,
-): string {
-  if (!Number.isFinite(value)) return '—'
+export function resolveMeasure(
+  entry: Pick<DatasetManifestEntry, 'name' | 'unit' | 'metricUnits' | 'measure' | 'metricMeasures' | 'defaultMetric'> | null | undefined,
+  metric?: string | null,
+  learned?: MeasureOverrides[string],
+): MeasureSpec {
+  if (!entry) return measureFromUnit(undefined, metric)
+  if (metric && entry.metricMeasures?.[metric]) return entry.metricMeasures[metric]
+  const metricUnit = metric ? entry.metricUnits?.[metric] : undefined
+  if (metricUnit !== undefined) return measureFromUnit(metricUnit, `${metric} ${entry.name}`)
+  if (entry.measure) return withLearnedPrecision(entry.measure, learned)
+  const label = metric && metric !== 'Value' ? `${metric} ${entry.name}` : entry.name
+  return measureFromUnit(entry.unit, label)
+}
 
-  const useGrouping = options?.useGrouping !== false
-  const maxSig = options?.maxSignificantDigits && options.maxSignificantDigits > 0
-    ? Math.min(12, Math.max(1, Math.floor(options.maxSignificantDigits)))
-    : 0
+function withLearnedPrecision(measure: MeasureSpec, learned: MeasureOverrides[string] | undefined): MeasureSpec {
+  if (!learned) return measure
+  if (measure.sourceDecimals !== undefined && measure.sourceDecimals >= learned.sourceDecimals) return measure
+  return { ...measure, sourceDecimals: learned.sourceDecimals }
+}
 
-  if (!isDisplayableUnit(unit)) {
-    return formatGenericMagnitude(value, density, useGrouping, maxSig)
+function isCompactContext(context: FormatContext): boolean {
+  return context === 'axis' || context === 'legend' || context === 'inline'
+}
+
+function attachesUnitByDefault(context: FormatContext): boolean {
+  return context === 'headline' || context === 'inline' || context === 'tooltip'
+}
+
+/**
+ * Fraction digits for full-precision contexts. Counts never show decimals (a
+ * mean of persons is rounded explicitly). Otherwise the source's published
+ * decimals (inferred from the series if the manifest is silent), widened only
+ * when the smallest value would read as 0.
+ */
+function resolveDecimals(
+  measure: MeasureSpec,
+  options: Pick<FormatOptions, 'domain' | 'derived'> & { value?: number } = {},
+): number {
+  if (measure.kind === 'count' && measure.scale === 1) return 0
+  const sample = options.domain && options.domain.length > 0
+    ? options.domain
+    : options.value !== undefined
+      ? [options.value]
+      : []
+  let decimals = measure.sourceDecimals !== undefined
+    ? Math.min(6, Math.max(0, measure.sourceDecimals))
+    : sample.length > 0
+      ? inferSourceDecimals(sample, 2)
+      : measure.kind === 'percent'
+        ? 1
+        : 0
+  let minAbs = Infinity
+  for (const v of sample) {
+    const a = Math.abs(v)
+    if (Number.isFinite(a) && a > 0 && a < minAbs) minAbs = a
+  }
+  if (Number.isFinite(minAbs) && Math.round(minAbs * 10 ** decimals) === 0) {
+    decimals = Math.min(6, Math.ceil(-Math.log10(minAbs) - 1e-9))
+  }
+  return decimals
+}
+
+function groupNumber(value: number, decimals: number, useGrouping: boolean, minDecimals = decimals): string {
+  const text = Math.abs(value).toLocaleString(VALUE_LOCALE, {
+    useGrouping,
+    minimumFractionDigits: Math.min(minDecimals, decimals),
+    maximumFractionDigits: decimals,
+  })
+  // Never render "-0": a negative that rounds away is zero.
+  const isZero = Number(text.replace(/,/g, '')) === 0
+  return value < 0 && !isZero ? `${MINUS}${text}` : text
+}
+
+function compactStepFor(abs: number): readonly [number, string] | null {
+  return COMPACT_STEPS.find(([threshold]) => abs >= threshold) ?? null
+}
+
+/** Compact notation on base units: 91,950 → "92K", 2,309,810 → "2.3M". */
+function formatCompact(base: number, measure: MeasureSpec, context: FormatContext, options: FormatOptions): string {
+  const useGrouping = options.useGrouping !== false
+  if (base === 0) return '0'
+  const abs = Math.abs(base)
+
+  if (context === 'axis') {
+    // One suffix for the whole axis (0.5M, 1M, 1.5M), decimals from the step.
+    let domainMax = abs
+    for (const v of options.domain ?? []) domainMax = Math.max(domainMax, Math.abs(v * measure.scale))
+    const step = compactStepFor(domainMax)
+    const divisor = step?.[0] ?? 1
+    const stepScaled = options.step ? Math.abs(options.step * measure.scale) / divisor : 0
+    const decimals = stepScaled > 0 && stepScaled < 1
+      ? Math.min(3, Math.ceil(-Math.log10(stepScaled) - 1e-9))
+      : 0
+    return `${groupNumber(base / divisor, decimals, useGrouping, 0)}${step?.[1] ?? ''}`
   }
 
-  const u = unit!.trim()
-  const scale = getUnitScaleKind(u)
+  const step = compactStepFor(abs)
+  if (!step) {
+    // Below a thousand: the measure's own precision.
+    const decimals = Math.min(2, resolveDecimals(measure, { domain: options.domain, value: base / measure.scale }))
+    return groupNumber(base, decimals, useGrouping)
+  }
+  const scaled = base / step[0]
+  const s = Math.abs(scaled)
+  // Legend: two significant digits (92K, 1.2M). Inline: three (2.31M, 92K).
+  const decimals = context === 'legend'
+    ? (s >= 10 ? 0 : 1)
+    : (s >= 100 ? 0 : s >= 10 ? 1 : 2)
+  // 999,700 rounds to 1,000K: once rounding reaches the next unit, use it (1M).
+  const next = Math.round(s) >= 1000 ? compactStepFor(abs * 1000) : null
+  if (next && next[0] > step[0]) return `${groupNumber(base / next[0], context === 'legend' ? 1 : 2, useGrouping, 0)}${next[1]}`
+  return `${groupNumber(scaled, decimals, useGrouping, 0)}${step[1]}`
+}
 
-  if (scale === 'percent') {
-    return formatPercentValue(value, useGrouping, maxSig)
+/** Unit for a caption (column header, axis title, legend). Compact contexts render base units, so the scale word is dropped; full-precision ones name it. */
+export function measureUnitLabel(measure: MeasureSpec, context: FormatContext = 'table'): string {
+  const scaleWord = isCompactContext(context) ? '' : SCALE_WORD[measure.scale]
+  if (measure.kind === 'percent') return '%'
+  if (measure.kind === 'currency') {
+    const head = [measure.currency ?? '', scaleWord].filter(Boolean).join(' ')
+    if (!measure.unit) return head
+    return measure.unit.startsWith('/') ? `${head}${measure.unit}` : `${head} ${measure.unit}`.trim()
+  }
+  if (!scaleWord) return measure.unit
+  return measure.unit ? `${measure.unit} (${scaleWord})` : scaleWord
+}
+
+export interface FormattedValueParts {
+  /** Leading currency symbol, when the unit is attached. */
+  prefix: string
+  /** The number itself, including any K/M/B suffix and sign. */
+  number: string
+  /** Trailing unit ('%', 'persons', 'Mn', 'pp'), when attached. */
+  unit: string
+  /** Assembled display string. */
+  text: string
+}
+
+function assembleParts(prefix: string, number: string, unit: string): string {
+  const head = prefix ? `${prefix}${NBSP}${number}` : number
+  if (!unit) return head
+  if (unit === '%' || unit.startsWith('/')) return `${head}${unit}`
+  return `${head}${NBSP}${unit}`
+}
+
+/** Format into parts so a headline can style the unit apart. `value` is in stored units (before `scale`). */
+export function formatValueParts(
+  value: number | null | undefined,
+  measure: MeasureSpec,
+  context: FormatContext,
+  options: FormatOptions = {},
+): FormattedValueParts {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return { prefix: '', number: MISSING_VALUE, unit: '', text: MISSING_VALUE }
+  }
+  const useGrouping = options.useGrouping !== false
+  const withUnit = options.withUnit ?? attachesUnitByDefault(context)
+
+  if (context === 'delta') {
+    const isPercent = measure.kind === 'percent'
+    const decimals = isPercent
+      ? Math.max(1, resolveDecimals(measure, { domain: options.domain, value }))
+      : resolveDecimals(measure, { domain: options.domain, value, derived: true })
+    const body = groupNumber(value, decimals, useGrouping)
+    const zero = /^0(?:\.0+)?$/.test(body)
+    const signed = zero ? body : value > 0 ? `+${body}` : body
+    const unit = isPercent ? 'pp' : withUnit ? measureUnitLabel(measure, 'table') : ''
+    return { prefix: '', number: signed, unit, text: unit ? `${signed}${NBSP}${unit}` : signed }
   }
 
-  const { symbol, rest } = detectCurrency(u)
-
-  // Magnitude-bearing units (Mn., Bn., '000 …): on dense map tooltips, normalize
-  // to the base value and fold the scale into K/M/B (5800 "Rs. Mn" → "Rs 5.8B").
-  // Everywhere else (tables, sidebar, charts) preserve the authored scale word
-  // faithfully (80 "Rs. Mn" → "Rs 80 Mn"). A currency symbol always leads as a
-  // prefix in BOTH densities so money reads consistently across the app.
-  if (scale === 'thousand' || scale === 'million' || scale === 'billion') {
-    if (density === 'compact') {
-      const base = value * unitInputMultiplier(scale)
-      const num = formatCompactNumber(base, useGrouping, maxSig || 3)
-      return assembleUnit(symbol, num, stripScaleTokens(rest))
+  let number: string
+  let unit = ''
+  let prefix = ''
+  if (isCompactContext(context)) {
+    number = formatCompact(value * measure.scale, measure, context, options)
+    if (withUnit) {
+      if (measure.kind === 'currency') {
+        prefix = measure.currency ?? ''
+        unit = measure.unit
+      } else {
+        unit = measure.kind === 'percent' ? '%' : measure.unit
+      }
     }
-    const num = formatPreferredNumeric(value, useGrouping, maxSig)
-    return assembleUnit(symbol, num, rest)
+  } else {
+    const decimals = resolveDecimals(measure, { domain: options.domain, value, derived: options.derived })
+    number = groupNumber(value, decimals, useGrouping)
+    if (withUnit) {
+      if (measure.kind === 'currency') {
+        prefix = measure.currency ?? ''
+        const scaleWord = SCALE_WORD[measure.scale]
+        unit = measure.unit.startsWith('/')
+          ? `${scaleWord}${measure.unit}`
+          : [scaleWord, measure.unit].filter(Boolean).join(' ')
+      } else {
+        unit = measureUnitLabel(measure, context)
+      }
+    }
   }
+  return { prefix, number, unit, text: assembleParts(prefix, number, unit) }
+}
 
-  const num = formatGenericMagnitude(value, density, useGrouping, maxSig)
-  return assembleUnit(symbol, num, rest)
+/** The one formatter every view uses. `value` is in stored units. */
+export function formatValue(
+  value: number | null | undefined,
+  measure: MeasureSpec,
+  context: FormatContext,
+  options: FormatOptions = {},
+): string {
+  return formatValueParts(value, measure, context, options).text
+}
+
+/** A share of a whole (0–1) as a percent: 0.114 → "11.4%". */
+export function formatShare(fraction: number | null | undefined, decimals = 1): string {
+  if (fraction === null || fraction === undefined || !Number.isFinite(fraction)) return MISSING_VALUE
+  const pct = fraction * 100
+  const d = Math.abs(pct) > 0 && Math.abs(pct) < 0.1 ? 2 : decimals
+  return `${groupNumber(pct, d, true)}%`
+}
+
+/** Relative change as a signed percent: 0.02197 → "+2.20%". Two decimals below 100%, as DCS publishes its own Change %, so computed and published changes render alike. */
+export function formatRelativeChange(ratio: number | null | undefined): string {
+  if (ratio === null || ratio === undefined || !Number.isFinite(ratio)) return MISSING_VALUE
+  const pct = ratio * 100
+  const body = groupNumber(pct, Math.abs(pct) >= 100 ? 0 : 2, true)
+  return `${pct > 0 && !/^0(?:\.0+)?$/.test(body) ? '+' : ''}${body}%`
+}
+
+/** "#3 of 25": position in a ranking, where #1 is the highest value. */
+export function formatRank(rank: number, total: number): string {
+  return `#${rank} of ${total}`
+}
+
+/** A plain count of things the app itself lists (datasets, rows): "1,234". */
+export function formatCount(n: number): string {
+  return groupNumber(n, 0, true)
+}
+
+/** A 1-2-5 step at or just under the raw one. It rounds down sooner than d3's `tickStep` (1.5, 3, 7 against 1.41, 3.16, 7.07), which keeps axes at six or seven ticks, not four. */
+function niceStep(raw: number): number {
+  const exp = Math.floor(Math.log10(raw))
+  const f = raw / 10 ** exp
+  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * 10 ** exp
+}
+
+/**
+ * Round-number axis ticks covering [min, max]: (0, 2.31M) → 0, 0.5M … 2.5M.
+ * Pass `includeZero` for additive measures so heights stay honest. `count`
+ * is the number of ticks wanted; the ends extend to the step.
+ */
+export function niceTicks(min: number, max: number, count = 5, includeZero = false): { ticks: number[]; step: number } {
+  let lo = Number.isFinite(min) ? min : 0
+  let hi = Number.isFinite(max) ? max : 1
+  if (includeZero) {
+    lo = Math.min(0, lo)
+    hi = Math.max(0, hi)
+  }
+  if (lo === hi) {
+    const pad = lo === 0 ? 1 : Math.abs(lo) * 0.1
+    lo -= pad
+    hi += pad
+  }
+  const step = niceStep((hi - lo) / Math.max(1, count - 1))
+  const start = Math.floor(lo / step) * step
+  const end = Math.ceil(hi / step) * step
+  return { ticks: range(start, end + step / 2, step).map((v) => Number(v.toPrecision(12))), step }
 }

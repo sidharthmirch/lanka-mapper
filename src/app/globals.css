@@ -3,24 +3,8 @@
 @tailwind utilities;
 @import 'leaflet/dist/leaflet.css';
 
-/*
- * LANKA terminal design system — warm-dark, data-first.
- *
- * Dark is the default register: a Bloomberg-style data desk, sharing its base
- * with the MHPP dashboards on artifacts.mirch.me (#0f1311 green-black, terracotta
- * accent, sage / coral / amber semantics). A warm light variant ships under
- * `body.light-mode` for parity with the artifacts hub.
- *
- * Hierarchy reads through value contrast + hairline rules, never heavy shadows.
- * Saturated color is reserved for data encodings and live state. Every numeric
- * readout is mono + tabular so columns of figures line up like a terminal.
- *
- * Legacy alias names (--background, --surface, --on-surface, --outline,
- * --primary…) are remapped so existing components inherit the look without
- * per-file churn. New semantic tokens sit alongside them.
- */
+/* Colour tokens come from src/lib/themeTokens.ts (inlined by the root layout). */
 :root {
-  /* Semantic ownership for every surface above the Leaflet canvas. */
   /* Leaflet panes run through the 600s; app-owned map UI starts above them. */
   --layer-map-control: 700;
   --layer-map-overlay: 710;
@@ -29,74 +13,12 @@
   --layer-inspector: 810;
   --layer-toast: 820;
   --layer-popover: 830;
-  /* Surfaces — page sits below panels; panels read by value step, not shadow */
-  --bg: #0f1311;
-  --surface: #161b18;
-  --surface-2: #1d231f;
-  --surface-3: #262d27;
 
-  /* Ink — warm off-white ramp, AA-disciplined against --surface */
-  --ink: #ece6db;
-  --ink-2: #abb1a2;
-  --ink-3: #99a18d;
+  --radius: 3px;
 
-  /* Hairlines */
-  --border: #2a322b;
-  --border-2: #3a423a;
-
-  /* Accents — terracotta primary; sage / coral / amber carry state */
-  --accent: #e07d54;
-  --accent-dark: #c2632f;
-  --accent-light: #ec9a78;
-  --accent-soft: #2a1d14;
-  --accent-2: #74b394;
-  --accent-2-soft: #17241c;
-  --good: #74b394;
-  --bad: #e07a5f;
-  --amber: #d6a14a;
-  --info: #6ea3c2;
-  --gold: #b08a5b;
-  --alert: #e07a5f;
-
-  /* Radii — tight working controls; pills opt in explicitly */
-  --radius: 7px;
-  --radius-sm: 5px;
-  --radius-pill: 999px;
-
-  /* Type */
-  --font-serif: ui-serif, Georgia, 'Times New Roman', serif;
-  --text-caption: 0.6875rem;
-  --text-meta: 0.75rem;
-  --text-ui: 0.875rem;
-  --text-body: 1rem;
-  --text-heading: 1.125rem;
-
-  /* ---- Legacy aliases (remapped to dark base) ---- */
-  --background: var(--bg);
-  --foreground: var(--ink);
-  --primary: var(--accent);
-  --primary-dark: var(--accent-dark);
-  --primary-light: var(--accent-light);
-  --secondary: var(--accent-2);
-  --surface-variant: var(--surface-2);
-  --on-surface: var(--ink);
-  --on-surface-variant: var(--ink-2);
-  --outline: var(--border);
-
-  /* Region-shading ramp (data encoding; overwritten by active preset).
-     Terminal convention: low = dim/deep, high = luminous/hot. */
-  --gradient-0: #2c2016;
-  --gradient-1: #6a3f23;
-  --gradient-2: #9d5a30;
-  --gradient-3: #c8783f;
-  --gradient-4: #e0a35d;
-  --gradient-5: #f4d196;
-
-  /* Shadows — faint and warm; borders do the structural work */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.34);
-  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.40);
-  --shadow-lg: 0 12px 30px rgba(0, 0, 0, 0.48);
-  --shadow-xl: 0 20px 48px rgba(0, 0, 0, 0.55);
+  --text-s: 0.75rem;
+  --text-m: 0.875rem;
+  --text-l: 1rem;
 }
 
 @media (pointer: coarse) {
@@ -115,8 +37,6 @@
     min-height: 44px !important;
   }
 
-  /* Global actions and movable map panels are compact on desktop, but stay
-     thumb-sized whenever the device reports a coarse pointer. */
   [data-testid='command-surface'] button,
   [data-testid='command-surface'] .MuiInputBase-root,
   .map-overlay-handle button {
@@ -129,15 +49,19 @@
     min-height: 44px !important;
   }
 
-  /* The mobile inspector is a task sheet: every exposed action gets a
-     consistent thumb-sized target without changing desktop density. */
   [data-testid='dataset-inspector'][role='dialog'] button,
   [data-testid='dataset-inspector'][role='dialog'] a[href],
   [data-testid='dataset-inspector'][role='dialog'] [role='combobox'],
   [data-testid='dataset-inspector'][role='dialog'] [role='radio'],
   [data-testid='dataset-inspector'][role='dialog'] [role='checkbox'],
-  [data-testid='dataset-inspector'][role='dialog'] [role='switch'],
-  [data-testid='dataset-inspector'][role='dialog'] .MuiSwitch-root {
+  [data-testid='dataset-inspector'][role='dialog'] [role='switch'] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Switches keep their drawn size (stretching the root squashes the track);
+     the label around them is the 44px target. */
+  [data-touch-target] {
     min-width: 44px;
     min-height: 44px;
   }
@@ -146,18 +70,32 @@
     display: inline-flex;
     align-items: center;
   }
+}
 
-  /* The collapsed rail is not a dialog, so its persistent shading switch
-     needs its own thumb-sized surface. */
-  [data-testid='dataset-inspector']:not([role='dialog']) .MuiSwitch-root {
-    width: 44px;
-    height: 44px;
-    transform: none !important;
+/* Every control shows it can be used. Tailwind's preflight covers `button` and
+   `[role=button]`; this adds the rest, and disabled controls say they are off. */
+@layer base {
+  select,
+  summary,
+  label[for],
+  label:has(input[type='checkbox'], input[type='radio']),
+  input[type='checkbox'],
+  input[type='radio'],
+  [role='tab'],
+  [role='radio'],
+  [role='switch'],
+  [role='checkbox'],
+  [role='option'] {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
   }
 }
 
-/* Tailwind cannot reliably emit arbitrary z-index values backed by CSS vars in
-   every build mode; role selectors make map ownership explicit and durable. */
+/* Tailwind does not reliably emit arbitrary z-index values backed by CSS vars in every build mode, so overlay stacking is set by role. */
 [data-map-overlay-role='recenter'] { z-index: var(--layer-map-control) !important; }
 [data-map-overlay-role='rankings'],
 [data-map-overlay-role='legend'],
@@ -165,61 +103,12 @@
 [data-map-overlay-role='live-panel'],
 [data-map-overlay-role='timeline'] { z-index: var(--layer-map-overlay) !important; }
 
-/*
- * Warm light variant — same warm-neutral family, inverted. Only the base
- * tokens are overridden; the legacy aliases reference them via var() and must
- * be repeated here because var() substitution happens where a custom property
- * is *declared*. Toggled by the `light-mode` body class (sidebar Theme → Dark
- * mode off). Dark stays the boot default.
- */
-body.light-mode {
-  --bg: #f4f0e8;
-  --surface: #fdfbf6;
-  --surface-2: #efe9dd;
-  --surface-3: #e7e0d2;
-  --ink: #22201c;
-  --ink-2: #5e574b;
-  --ink-3: #6f6757;
-  --border: #ddd4c4;
-  --border-2: #cfc5b2;
-  --accent: #b45830;
-  --accent-dark: #8f4424;
-  --accent-light: #c97a52;
-  --accent-soft: #f1e3d8;
-  --accent-2: #3b665a;
-  --accent-2-soft: #dde6e0;
-  --good: #2f6b54;
-  --bad: #9a341f;
-  --amber: #8a6320;
-  --info: #356784;
-  --gold: #8f6b3d;
-  --alert: #9a341f;
-
-  --background: var(--bg);
-  --foreground: var(--ink);
-  --primary: var(--accent);
-  --primary-dark: var(--accent-dark);
-  --primary-light: var(--accent-light);
-  --secondary: var(--accent-2);
-  --surface-variant: var(--surface-2);
-  --on-surface: var(--ink);
-  --on-surface-variant: var(--ink-2);
-  --outline: var(--border);
-
-  --shadow-sm: 0 1px 2px rgba(34, 32, 28, 0.05);
-  --shadow-md: 0 2px 6px rgba(34, 32, 28, 0.07);
-  --shadow-lg: 0 8px 20px rgba(34, 32, 28, 0.08);
-  --shadow-xl: 0 14px 32px rgba(34, 32, 28, 0.10);
-}
-
-body.light-mode .leaflet-container {
-  background: var(--surface-3);
-}
-
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule-strong) transparent;
 }
 
 html,
@@ -230,23 +119,21 @@ body {
 
 body {
   color: var(--ink);
-  background: var(--bg);
-  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  letter-spacing: 0;
+  background: var(--ground);
+  font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+  font-size: var(--text-m);
+  line-height: 1.4;
+  font-variant-numeric: lining-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-kerning: normal;
-  font-optical-sizing: auto;
   position: relative;
 }
 
 .app-shell {
   --command-rail-top: 7.25rem;
-  background:
-    radial-gradient(120% 80% at 50% -10%, color-mix(in oklab, var(--accent) 6%, transparent) 0%, transparent 55%),
-    var(--bg);
-  /* Keep content clear of the notch / home indicator / rounded corners
-     (viewport-fit=cover exposes these insets; 0 on non-notched devices). */
+  background: var(--ground);
+  /* viewport-fit=cover exposes the notch and home-indicator insets. */
   padding:
     env(safe-area-inset-top)
     env(safe-area-inset-right)
@@ -254,175 +141,326 @@ body {
     env(safe-area-inset-left);
 }
 
-/* ---- Terminal primitives ---- */
-
-/* Uppercase mono micro-labels (panel headers, field captions). The terminal
-   idiom, not a marketing eyebrow: short, structural, every one earns its row. */
-.term-label {
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
+/* Section and field labels: sentence case, semibold, the semi-condensed width. */
+.label {
+  font-family: var(--font-semi), var(--font-ui), sans-serif;
+  font-size: var(--text-s);
   font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  line-height: 1rem;
+  color: var(--ink-2);
+}
+
+/* A rendered figure: tabular lining digits so columns align, never wrapped. */
+.num {
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+/* A unit beside a figure, once per context. */
+.unit {
+  font-size: var(--text-s);
+  font-weight: 400;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+/* Number plates mark position and sequence (rank, year, class counts). */
+.plate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-cond), var(--font-ui), sans-serif;
+  font-weight: 700;
+  font-size: var(--text-m);
+  line-height: 1;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.plate-ink {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ground);
+}
+
+/* At night the ink plate recedes so the yellow plate stays the brightest. */
+[data-theme='dark'] .plate-ink {
+  background: var(--fill);
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
+
+.plate-current {
+  background: var(--plate);
+  border-color: var(--plate-edge);
+  color: var(--plate-ink);
+}
+
+/* Table header: an ink-reversed band, lettering on a dark plate. At night it
+   recedes to the well, as ink plates do, so the yellow plate stays brightest. */
+.table-head {
+  --head-ink: var(--ground);
+  --head-ink-2: var(--rule);
+  background: var(--ink);
+  color: var(--head-ink);
+}
+
+[data-theme='dark'] .table-head {
+  --head-ink: var(--ink);
+  --head-ink-2: var(--ink-2);
+  background: var(--fill);
+}
+
+.table-head .label,
+.table-head .unit {
+  color: var(--head-ink-2);
+}
+
+.table-head .is-sorted,
+.table-head button:hover {
+  color: var(--head-ink);
+}
+
+.table-head :focus-visible {
+  outline-color: var(--head-ink);
+}
+
+/* A count of zero (a legend class empty this year): a dashed, quiet plate. */
+.plate-empty {
+  border-style: dashed;
+  border-color: var(--rule-strong);
   color: var(--ink-3);
 }
 
-/* Every figure on the desk: mono + tabular so columns of numbers align. */
-.tnum {
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1, 'cv01' 1;
+/* A selected option (lens chips, segments) sits on a white plate: surface,
+   ink edge, bold. Yellow stays for the current tab, year and region. */
+.option-on {
+  background: var(--surface);
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 700;
 }
 
-.mono {
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-variant-numeric: tabular-nums;
+/* An engaged toggle (loop, pin) is ink-reversed; at night it keeps an ink
+   edge on the well instead, so the yellow plate stays the brightest. */
+.toggle-on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ground);
 }
 
-/* Live status dot — sage, with a soft breathing ring. */
-.live-dot {
-  position: relative;
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: var(--good);
+[data-theme='dark'] .toggle-on {
+  background: var(--fill);
+  border-color: var(--ink);
+  color: var(--ink);
 }
 
-.live-dot::after {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in oklab, var(--good) 60%, transparent);
-  animation: livePulse 2.4s ease-out infinite;
+::selection {
+  background: color-mix(in oklab, var(--plate) 55%, transparent);
+  color: var(--ink);
 }
 
-@keyframes livePulse {
-  0% {
-    transform: scale(0.6);
-    opacity: 0.9;
-  }
-  100% {
-    transform: scale(1.5);
-    opacity: 0;
-  }
+input,
+textarea {
+  caret-color: var(--link);
 }
 
-/* ---- Leaflet ---- */
+a {
+  color: var(--link);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+/* Leaflet */
 .leaflet-container {
-  background: var(--bg);
-  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-}
-
-/* Deliberately vector-first: the map is an island workspace, not a window on
-   a global basemap. This removes network tile flashes while keeping data and
-   boundaries visually dominant. */
-.leaflet-container.sri-lanka-map {
-  background:
-    radial-gradient(circle at 48% 48%, rgba(109, 184, 215, 0.18), transparent 52%),
-    linear-gradient(145deg, #1d4f67, #0b2638);
-}
-
-body.light-mode .leaflet-container.sri-lanka-map {
-  background:
-    radial-gradient(circle at 48% 48%, rgba(255, 255, 255, 0.36), transparent 52%),
-    linear-gradient(145deg, #b8dce8, #82bdcf);
+  background: var(--sea);
+  font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
 }
 
 .leaflet-popup-content-wrapper {
   border-radius: var(--radius);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow);
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--rule);
   background: var(--surface);
 }
 
 .leaflet-popup-content {
   margin: 0;
-  padding: 12px 14px;
-  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  font-size: 13.5px;
-  line-height: 1.5;
+  padding: 10px 12px;
+  font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+  font-size: var(--text-m);
+  line-height: 1.45;
   color: var(--ink);
 }
 
 .leaflet-popup-tip {
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
 }
 
 .custom-leaflet-tooltip {
   background: var(--surface) !important;
-  border: 1px solid var(--border-2) !important;
+  border: 1px solid var(--ink) !important;
   border-radius: var(--radius) !important;
-  box-shadow: var(--shadow-md) !important;
+  box-shadow: var(--shadow) !important;
   padding: 0 !important;
   max-width: min(320px, calc(100vw - 32px)) !important;
   overflow: hidden !important;
   color: var(--ink) !important;
-  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif !important;
-  transition: opacity 0.18s ease, transform 0.18s ease !important;
+  font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif !important;
+  /* Opacity only: Leaflet places tooltips by transform, so easing it would slide one in from its last spot and spoil the measured placement (MapDataLayers, placeTooltip). */
+  transition: opacity 0.15s ease !important;
 }
 
 .custom-leaflet-tooltip::before {
-  border-top-color: var(--border-2) !important;
+  border-top-color: var(--ink) !important;
 }
 
 .leaflet-tooltip-left.custom-leaflet-tooltip::before {
-  border-left-color: var(--border-2) !important;
+  border-left-color: var(--ink) !important;
 }
 
 .leaflet-tooltip-right.custom-leaflet-tooltip::before {
-  border-right-color: var(--border-2) !important;
+  border-right-color: var(--ink) !important;
 }
 
 .leaflet-tooltip-bottom.custom-leaflet-tooltip::before {
-  border-bottom-color: var(--border-2) !important;
+  border-bottom-color: var(--ink) !important;
+}
+
+/* Reference labels (rivers, basins): never take the pointer, carry a halo in the surface colour. */
+.map-label {
+  pointer-events: none;
+  background: none;
+  border: 0;
+}
+
+.map-label > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+  font-style: italic;
+  line-height: 1;
+  text-shadow: 0 0 2px var(--surface), 0 0 2px var(--surface), 0 0 3px var(--surface), 0 0 4px var(--surface);
+}
+
+/* Water features: italic in the river colour (the cartographic convention). */
+.map-label-river > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--river-label);
+}
+
+/* Areas: spaced capitals, quieter, so they read as regions rather than lines. */
+.map-label-basin > span {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--basin-label);
+  opacity: 0.9;
+}
+
+.plant-popup .leaflet-popup-content {
+  padding: 0;
+}
+
+/* A popup opens on the side of its point that no panel covers (MapDataLayers, placePopup); its pointer turns to face the point. */
+.map-popup-bottom .leaflet-popup-tip-container {
+  top: -20px;
+  transform: rotate(180deg);
+}
+
+.map-popup-right .leaflet-popup-tip-container {
+  transform: rotate(90deg);
+}
+
+.map-popup-left .leaflet-popup-tip-container {
+  transform: rotate(-90deg);
+}
+
+.leaflet-bar {
+  border: 1px solid var(--rule-strong) !important;
+  border-radius: var(--radius) !important;
+  box-shadow: var(--shadow) !important;
 }
 
 .leaflet-bar a,
 .leaflet-bar a:hover {
   background: var(--surface);
   color: var(--ink);
-  border-color: var(--border);
+  border-color: var(--rule);
 }
 
-/*
- * Hover smoothing ONLY on stroke. Transitioning fill / fill-opacity / opacity
- * makes the choropleth fade in from 0 every time Leaflet repaints a path on
- * zoom/pan — read as the gradient "glitching in and out". Stroke is safe.
- */
+.leaflet-bar a:hover {
+  background: var(--fill);
+}
+
+.leaflet-bar a:first-child {
+  border-top-left-radius: var(--radius);
+  border-top-right-radius: var(--radius);
+}
+
+.leaflet-bar a:last-child {
+  border-bottom-left-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
+}
+
+/* Stroke only: a fill transition fades the choropleth in from 0 whenever Leaflet repaints a path on zoom or pan. */
 path.leaflet-interactive {
-  transition: stroke 0.18s ease, stroke-width 0.18s ease;
+  transition: stroke 0.15s ease, stroke-width 0.15s ease;
 }
 
-/* ---- Controls ---- */
+/* Controls */
 a,
 button,
 [role='button'],
 .MuiButtonBase-root {
   transition:
-    background-color 180ms ease,
-    border-color 180ms ease,
-    color 180ms ease,
-    box-shadow 180ms ease,
-    transform 140ms ease;
-}
-
-button:active,
-.MuiButtonBase-root:active {
-  transform: translateY(0.5px);
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
+.rail :focus-visible {
+  outline-color: var(--rail-ink);
+}
+
+/* MUI's ButtonBase sets `outline: 0` in a later sheet at the same specificity, which dropped the ring above. The extra class restores it. */
+.MuiButtonBase-root.Mui-focusVisible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.rail .MuiButtonBase-root.Mui-focusVisible {
+  outline-color: var(--rail-ink);
+}
+
+/* Switch roots clip their overflow and menu rows sit flush in a scroller, so
+   their ring is drawn inside the edge. */
+.MuiSwitch-switchBase.Mui-focusVisible,
+.MuiMenuItem-root.Mui-focusVisible {
+  outline-offset: -2px;
+}
+
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -430,41 +468,10 @@ button:active,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border-2);
-  border-radius: var(--radius-pill);
-  border: 2px solid var(--surface);
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-3);
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes slideInUp {
-  from {
-    transform: translateY(12px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-.animate-fadeIn {
-  animation: fadeIn 0.3s ease-out;
-}
-
-.animate-slideInUp {
-  animation: slideInUp 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  background: var(--rule-strong);
+  border-radius: var(--radius);
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -475,10 +482,6 @@ button:active,
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-
-  .live-dot::after {
-    animation: none;
   }
 }
 
@@ -495,27 +498,19 @@ button:active,
     border-width: 0;
   }
 
-  .data-canvas {
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--border) 55%, transparent);
-  }
-
-  .command-surface .MuiTab-root.Mui-selected {
-    color: var(--accent) !important;
-  }
-
   .skip-link {
     position: absolute;
     left: 0.75rem;
     top: -120%;
     z-index: 1200;
     border-radius: var(--radius);
-    border: 1px solid var(--border);
+    border: 1px solid var(--ink);
     background: var(--surface);
     color: var(--ink);
-    padding: 0.55rem 0.8rem;
-    font-size: 0.75rem;
-    font-weight: 650;
-    box-shadow: var(--shadow-md);
+    padding: 0.5rem 0.75rem;
+    font-size: var(--text-s);
+    font-weight: 600;
+    box-shadow: var(--shadow);
   }
 
   .skip-link:focus-visible {
@@ -524,20 +519,6 @@ button:active,
 
   .text-balance {
     text-wrap: balance;
-  }
-
-  .font-serif-identity {
-    /* Terminal signature: mono identity title. */
-    font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-    letter-spacing: 0.02em;
-  }
-
-  .text-primary {
-    color: var(--accent);
-  }
-
-  .bg-primary {
-    background-color: var(--accent);
   }
 }
 
@@ -556,5 +537,66 @@ button:active,
 
   .leaflet-control-zoom {
     display: none;
+  }
+}
+
+/* The hovered region lifts as one flat sheet: fill, edge and the clipped rivers, basins and grid rise 4px
+   and cast the float shadow (DESIGN.md Elevation). No scale or tilt, so its shape and its neighbours stay true.
+   Its footprint below is painted sea (the bed pane). It is the only raised thing on the map. */
+.leaflet-region-lift-pane {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.leaflet-region-lift-pane[data-lifted] {
+  transform: translateY(-4px);
+  filter:
+    drop-shadow(0 1px 2px rgba(34, 32, 28, 0.14))
+    drop-shadow(0 4px 12px rgba(34, 32, 28, 0.1));
+}
+
+[data-theme='dark'] .leaflet-region-lift-pane[data-lifted] {
+  filter:
+    drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45))
+    drop-shadow(0 4px 14px rgba(0, 0, 0, 0.35));
+}
+
+/* Reference lines copied into the lift, cut to the lifted outline. */
+.region-lift-clipped {
+  clip-path: url(#region-lift-clip);
+}
+
+/* With three or more context layers on, a short dwell softens the rest of the map so the lifted region reads first. Every layer
+   below the lift softens alike; the lifted region carries sharp copies of its own lines, names and plants. */
+.sri-lanka-map .leaflet-overlay-pane,
+.sri-lanka-map .leaflet-reference-lines-pane,
+.sri-lanka-map .leaflet-reference-labels-pane,
+.sri-lanka-map .leaflet-plants-pane,
+.sri-lanka-map .leaflet-region-symbols-pane,
+.sri-lanka-map .leaflet-marker-pane {
+  transition: filter 220ms ease-out;
+}
+
+/* Touch has no hover to end, so the soften waits for a pointer that can leave; reduced motion never softens. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .sri-lanka-map.map-dwell .leaflet-overlay-pane,
+  .sri-lanka-map.map-dwell .leaflet-reference-lines-pane,
+  .sri-lanka-map.map-dwell .leaflet-reference-labels-pane,
+  .sri-lanka-map.map-dwell .leaflet-plants-pane,
+  .sri-lanka-map.map-dwell .leaflet-region-symbols-pane,
+  .sri-lanka-map.map-dwell .leaflet-marker-pane {
+    filter: blur(0.5px) saturate(0.9);
+    transition: filter 480ms ease-in-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leaflet-region-lift-pane,
+  .sri-lanka-map .leaflet-overlay-pane,
+  .sri-lanka-map .leaflet-reference-lines-pane,
+  .sri-lanka-map .leaflet-reference-labels-pane,
+  .sri-lanka-map .leaflet-plants-pane,
+  .sri-lanka-map .leaflet-region-symbols-pane,
+  .sri-lanka-map .leaflet-marker-pane {
+    transition: none;
   }
 }

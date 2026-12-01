@@ -1,10 +1,7 @@
 /**
- * Order plot series largest → smallest so the chart legend, the series picker,
- * and the default selection all read in magnitude order (top line = biggest),
- * instead of an arbitrary alphabetical order.
- *
- * "Largest" = the value at the most recent year the data covers, falling back to
- * each series' own latest available value when it has gaps.
+ * Order plot series largest → smallest so legend, picker and default selection
+ * read in magnitude order. "Largest" = the value at the most recent year the data
+ * covers, else the series' own latest value when it has gaps.
  */
 export function orderSeriesByMagnitude(
   seriesData: Record<string, Record<number, number>>,
@@ -33,9 +30,45 @@ export function orderSeriesByMagnitude(
     return -Infinity
   }
 
-  // Stable: ties fall back to name so order is deterministic across renders.
+  // Ties fall back to name so order is deterministic.
   return [...names].sort((a, b) => {
     const diff = magnitudeOf(b) - magnitudeOf(a)
     return diff !== 0 ? diff : a.localeCompare(b)
   })
+}
+
+/** How many of the largest series the Plots tab opens on. */
+export const DEFAULT_PLOT_SERIES = 4
+
+/**
+ * The Plots tab's opening selection. With a selected or pinned region, exactly
+ * those (the reader's choice is never flattened by larger lines they did not
+ * ask for); otherwise the largest series by the values drawn (the rate when
+ * the view shows a rate, so the most populous districts do not win by size
+ * alone).
+ */
+export function defaultPlotSeries(
+  seriesData: Record<string, Record<number, number>>,
+  focus: ReadonlyArray<string | null | undefined> = [],
+  count: number = DEFAULT_PLOT_SERIES,
+): string[] {
+  const names = Object.keys(seriesData)
+  const chosen: string[] = []
+  for (const name of focus) {
+    if (!name) continue
+    const lowered = name.toLowerCase()
+    const key = names.find((n) => n.toLowerCase() === lowered)
+    if (key && !chosen.includes(key)) chosen.push(key)
+  }
+  if (chosen.length > 0) return chosen
+  return orderSeriesByMagnitude(seriesData, names).slice(0, count)
+}
+
+/** The largest series not yet drawn, for the picker's "Add highest" action; null when every series is drawn. */
+export function nextLargestSeries(
+  seriesData: Record<string, Record<number, number>>,
+  drawn: readonly string[],
+): string | null {
+  const on = new Set(drawn)
+  return orderSeriesByMagnitude(seriesData, Object.keys(seriesData)).find((n) => !on.has(n)) ?? null
 }

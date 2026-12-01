@@ -1,0 +1,1183 @@
+{
+  "version": 1,
+  "decisions": {
+    "census-2024-adult-education::G.C.E. (A/L) or over": {
+      "display": "choropleth",
+      "note": "Share of adults aged 25 and over",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "239743c1"
+    },
+    "census-2024-adult-education::G.C.E. (O/L) or equivalent": {
+      "display": "choropleth",
+      "note": "Share of adults aged 25 and over",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "3c741811"
+    },
+    "census-2024-adult-education::No schooling": {
+      "display": "choropleth",
+      "note": "Share of adults aged 25 and over",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "f1a44273"
+    },
+    "census-2024-adult-education::Passed grade 1–5": {
+      "display": "choropleth",
+      "note": "Share of adults aged 25 and over",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "ad3ad53e"
+    },
+    "census-2024-adult-education::Passed grade 6–10": {
+      "display": "choropleth",
+      "note": "Share of adults aged 25 and over",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "7fc8758b"
+    },
+    "census-2024-adult-education::Population aged 25 and over": {
+      "display": "normalized-choropleth",
+      "normalization": "pct-population",
+      "note": "The base of this dataset's shares",
+      "reason": "Adults aged 25 and over as a share of all residents show how old each district's population is.",
+      "signature": "1c2dbdf0"
+    },
+    "census-2024-age-at-marriage::Men": {
+      "display": "choropleth",
+      "reason": "Already an average age, so districts compare directly.",
+      "signature": "b3fff539"
+    },
+    "census-2024-age-at-marriage::Women": {
+      "display": "choropleth",
+      "reason": "Already an average age, so districts compare directly.",
+      "signature": "46e94553"
+    },
+    "census-2024-cooking-fuel::Firewood": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "93639e4f"
+    },
+    "census-2024-cooking-fuel::Gas": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "cf67c79b"
+    },
+    "census-2024-drinking-water::Households": {
+      "display": "normalized-choropleth",
+      "normalization": "per-km2",
+      "reason": "Households per km² of land show where homes are concentrated; this count is the base of the dataset's shares.",
+      "signature": "afc1c752"
+    },
+    "census-2024-drinking-water::Outside the premises": {
+      "display": "choropleth",
+      "note": "Share of each district's households",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "57a014c6"
+    },
+    "census-2024-drinking-water::Within the housing unit": {
+      "display": "choropleth",
+      "note": "Share of each district's households",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "691831bd"
+    },
+    "census-2024-drinking-water::Within the premises": {
+      "display": "choropleth",
+      "note": "Share of each district's households",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "a51d5c6c"
+    },
+    "census-2024-ethnicity::Burgher": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "59d3b8dd"
+    },
+    "census-2024-ethnicity::Indian Tamil": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "4a434716"
+    },
+    "census-2024-ethnicity::Malay": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "1a3d09a6"
+    },
+    "census-2024-ethnicity::Other": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "f46e9168"
+    },
+    "census-2024-ethnicity::Sinhalese": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "f4290074"
+    },
+    "census-2024-ethnicity::Sri Lankan Moor": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "457c9aea"
+    },
+    "census-2024-ethnicity::Sri Lankan Tamil": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "adf13342"
+    },
+    "census-2024-household-heads::Female-headed": {
+      "display": "choropleth",
+      "note": "Share of each district's heads of household",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "c8e9739f"
+    },
+    "census-2024-household-heads::G.C.E. (A/L) and over": {
+      "display": "choropleth",
+      "note": "Share of each district's heads of household",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "049fed0e"
+    },
+    "census-2024-household-heads::G.C.E. (O/L) or equivalent": {
+      "display": "choropleth",
+      "note": "Share of each district's heads of household",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "61cc6eaa"
+    },
+    "census-2024-household-heads::Head aged 65 and over": {
+      "display": "choropleth",
+      "note": "Share of each district's heads of household",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "43fffed6"
+    },
+    "census-2024-household-heads::Never attended school": {
+      "display": "choropleth",
+      "note": "Share of each district's heads of household",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "7a2dfa9e"
+    },
+    "census-2024-household-heads::Passed grade 1–5": {
+      "display": "choropleth",
+      "note": "Share of each district's heads of household",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "bba0206b"
+    },
+    "census-2024-household-heads::Passed grade 6–10": {
+      "display": "choropleth",
+      "note": "Share of each district's heads of household",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "aa3d7e14"
+    },
+    "census-2024-household-type::Composite": {
+      "display": "choropleth",
+      "note": "Share of each district's households",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "6a921fd1"
+    },
+    "census-2024-household-type::Extended": {
+      "display": "choropleth",
+      "note": "Share of each district's households",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "4a02ed85"
+    },
+    "census-2024-household-type::Households": {
+      "display": "normalized-choropleth",
+      "normalization": "per-km2",
+      "reason": "Households per km² of land show where homes are concentrated; this count is the base of the dataset's shares.",
+      "signature": "21ca3864"
+    },
+    "census-2024-household-type::Nuclear": {
+      "display": "choropleth",
+      "note": "Share of each district's households",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "5a1d81e0"
+    },
+    "census-2024-household-type::One person": {
+      "display": "choropleth",
+      "note": "Share of each district's households",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "fec20d89"
+    },
+    "census-2024-housing-tenure::Encroached": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "77491bc2"
+    },
+    "census-2024-housing-tenure::Other": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "64275e2c"
+    },
+    "census-2024-housing-tenure::Owned by a household member": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "0182201c"
+    },
+    "census-2024-housing-tenure::Rent-free": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "d094028e"
+    },
+    "census-2024-housing-tenure::Rented from government": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "1796cce7"
+    },
+    "census-2024-housing-tenure::Rented privately": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "b993a9e0"
+    },
+    "census-2024-housing-units::Closed or vacant %": {
+      "display": "choropleth",
+      "reason": "Already the share of housing units standing closed or vacant, so districts compare directly.",
+      "signature": "130d6a1d"
+    },
+    "census-2024-housing-units::Closed or vacant units": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100-households",
+      "reason": "Closed or vacant housing units per 100 households show how much housing stands empty next to the homes in use.",
+      "signature": "93e54fc9"
+    },
+    "census-2024-housing-units::Occupied units": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100-households",
+      "reason": "Occupied housing units per 100 households; below 100 means some households share a unit.",
+      "signature": "516dab81"
+    },
+    "census-2024-labour-force::Labour force": {
+      "display": "normalized-choropleth",
+      "normalization": "pct-population",
+      "note": "Share of all residents, not of working-age people",
+      "reason": "The labour force as a share of all residents, so big districts do not stand out just for their size.",
+      "signature": "8965daba"
+    },
+    "census-2024-labour-force::Unemployed": {
+      "display": "normalized-choropleth",
+      "normalization": "pct-population",
+      "note": "Share of all residents; the Unemployment rate is of the labour force",
+      "reason": "Unemployed people as a share of all residents; the Unemployment rate metric is the usual measure.",
+      "signature": "67da3b5e"
+    },
+    "census-2024-labour-force::Unemployment rate": {
+      "display": "choropleth",
+      "reason": "Already a percentage of the labour force, so districts compare directly.",
+      "signature": "24f873e1"
+    },
+    "census-2024-literacy::At least one language": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "cbc9aa7b"
+    },
+    "census-2024-literacy::Computer literacy": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "14c68613"
+    },
+    "census-2024-literacy::Digital literacy": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "c0ebd75a"
+    },
+    "census-2024-literacy::English": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "6f400515"
+    },
+    "census-2024-literacy::Sinhala": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "c5a7db6b"
+    },
+    "census-2024-literacy::Tamil": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "b57f8ea8"
+    },
+    "census-2024-living-abroad::Accompanying family": {
+      "display": "choropleth",
+      "note": "Share of the district's residents living abroad",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "8ce0bdcd"
+    },
+    "census-2024-living-abroad::For education": {
+      "display": "choropleth",
+      "note": "Share of the district's residents living abroad",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "8f32a17b"
+    },
+    "census-2024-living-abroad::For employment": {
+      "display": "choropleth",
+      "note": "Share of the district's residents living abroad",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "f500cac1"
+    },
+    "census-2024-living-abroad::Living abroad": {
+      "display": "normalized-choropleth",
+      "normalization": "pct-population",
+      "reason": "Residents temporarily living abroad, as a share of the district's residents.",
+      "signature": "9c75c7a8"
+    },
+    "census-2024-living-abroad::Men": {
+      "display": "normalized-choropleth",
+      "normalization": "pct-population",
+      "note": "Share of all residents, not of men",
+      "reason": "Men temporarily living abroad, as a share of the district's residents.",
+      "signature": "a4dbd34a"
+    },
+    "census-2024-living-abroad::Other reason": {
+      "display": "choropleth",
+      "note": "Share of the district's residents living abroad",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "1a414ba8"
+    },
+    "census-2024-living-abroad::Women": {
+      "display": "normalized-choropleth",
+      "normalization": "pct-population",
+      "note": "Share of all residents, not of women",
+      "reason": "Women temporarily living abroad, as a share of the district's residents.",
+      "signature": "3d95a8bc"
+    },
+    "census-2024-migration::In-migration": {
+      "display": "normalized-choropleth",
+      "normalization": "per-1000",
+      "reason": "People who moved in from another district, per 1,000 residents.",
+      "signature": "9da31481"
+    },
+    "census-2024-migration::Lifetime in-migrants": {
+      "display": "normalized-choropleth",
+      "normalization": "per-1000",
+      "note": "Lifetime: by district of birth, not moves in one year",
+      "reason": "Residents born in another district, per 1,000 residents.",
+      "signature": "e474be53"
+    },
+    "census-2024-migration::Lifetime out-migrants": {
+      "display": "normalized-choropleth",
+      "normalization": "per-1000",
+      "note": "Lifetime: by district of birth, not moves in one year",
+      "reason": "People born here who now live in another district, per 1,000 residents.",
+      "signature": "3c61520c"
+    },
+    "census-2024-migration::Net lifetime migration": {
+      "display": "normalized-choropleth",
+      "normalization": "per-1000",
+      "midpoint": 0,
+      "note": "Lifetime: by district of birth, not moves in one year",
+      "reason": "Net lifetime migrants per 1,000 residents: positive where more people born elsewhere live here than people born here live elsewhere.",
+      "signature": "2a5ae589"
+    },
+    "census-2024-migration::Net migration": {
+      "display": "normalized-choropleth",
+      "normalization": "per-1000",
+      "midpoint": 0,
+      "reason": "Net migrants per 1,000 residents: positive where more people moved in than moved out.",
+      "signature": "119a0a6c"
+    },
+    "census-2024-migration::Out-migration": {
+      "display": "normalized-choropleth",
+      "normalization": "per-1000",
+      "reason": "People who moved out to another district, per 1,000 residents.",
+      "signature": "81b4748e"
+    },
+    "census-2024-ncd::Asthma": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "2fa19e82"
+    },
+    "census-2024-ncd::Cancer": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "5a5494c8"
+    },
+    "census-2024-ncd::Diabetes": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "8d60157f"
+    },
+    "census-2024-ncd::Epilepsy": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "4be39b47"
+    },
+    "census-2024-ncd::Heart disease": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "0bb5b84a"
+    },
+    "census-2024-ncd::High blood pressure": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "8a0582e5"
+    },
+    "census-2024-ncd::High cholesterol": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "388f3890"
+    },
+    "census-2024-ncd::Kidney disease": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "185f01be"
+    },
+    "census-2024-ncd::Stroke": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "12e4e34c"
+    },
+    "census-2024-ncd::Thalassemia": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "b336c2b6"
+    },
+    "census-2024-preschool::Age 3": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "ad486a65"
+    },
+    "census-2024-preschool::Age 4": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "804a585e"
+    },
+    "census-2024-preschool::Age 5": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "8dc4507b"
+    },
+    "census-2024-religion::Buddhist": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "865bee12"
+    },
+    "census-2024-religion::Hindu": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "64b27d59"
+    },
+    "census-2024-religion::Islam": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "ca57b63f"
+    },
+    "census-2024-religion::Other": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "776211e7"
+    },
+    "census-2024-religion::Other Christian": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "d9688396"
+    },
+    "census-2024-religion::Roman Catholic": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "0477e96d"
+    },
+    "census-2024-sector::Estate (rural)": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "d31a33c4"
+    },
+    "census-2024-sector::Estate (urban)": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "737b7d94"
+    },
+    "census-2024-sector::Rural": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "42226a91"
+    },
+    "census-2024-sector::Urban": {
+      "display": "choropleth",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "76564d81"
+    },
+    "census-2024-toilets::Not water-sealed": {
+      "display": "choropleth",
+      "note": "Share of each district's households",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "d5d20611"
+    },
+    "census-2024-toilets::Other": {
+      "display": "choropleth",
+      "note": "Share of each district's households",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "beed8ba8"
+    },
+    "census-2024-toilets::Water-sealed": {
+      "display": "choropleth",
+      "note": "Share of each district's households",
+      "reason": "Already a percentage of each district's own base, so districts compare directly.",
+      "signature": "924d976a"
+    },
+    "crime-by-district::Abduction / Kidnapping": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Recorded crimes per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "7245bde5"
+    },
+    "crime-by-district::Arson": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Recorded crimes per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "e16811eb"
+    },
+    "crime-by-district::Attempted Homicide": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Recorded crimes per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "141dd9c8"
+    },
+    "crime-by-district::Cheating/Misappropriation C.B. Trust over Rs.100,000/=": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Recorded crimes per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "9c72f32c"
+    },
+    "crime-by-district::Counterfeiting Currency": {
+      "display": "symbols",
+      "note": "Too few cases per district for a stable rate",
+      "reason": "Most districts record none or a handful of these in a year, so a rate would swing on single cases; circles show the counts honestly.",
+      "signature": "ae54bf51"
+    },
+    "crime-by-district::Cruelty to Children & sexual exploitation of children": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Recorded crimes per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "e93d9314"
+    },
+    "crime-by-district::Extortion": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Recorded crimes per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "5b394686"
+    },
+    "crime-by-district::Grievous Hurt": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Recorded crimes per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "985d6ad7"
+    },
+    "crime-by-district::H.B. & Theft": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Recorded crimes per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "4b67dd19"
+    },
+    "crime-by-district::Homicide/Abet. To commit suicide": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Recorded crimes per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "d3b2fde5"
+    },
+    "crime-by-district::Hurt by Knife etc.": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Recorded crimes per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "6a34f239"
+    },
+    "crime-by-district::Mischief over Rs.5000/=": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Recorded crimes per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "0383e566"
+    },
+    "crime-by-district::Offences against State": {
+      "display": "symbols",
+      "note": "Too few cases per district for a stable rate",
+      "reason": "Most districts record none or a handful of these in a year, so a rate would swing on single cases; circles show the counts honestly.",
+      "signature": "b08e9561"
+    },
+    "crime-by-district::Offences under the Offensive weapons Act.": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Recorded crimes per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "0e7a0ee0"
+    },
+    "crime-by-district::Offences under the Poisons, Opium & Dangerous Drugs Ord. Quantity as indicated in Circular NO. 1540/2000": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "note": "Counts arrests, so it reflects police enforcement as much as drug use",
+      "reason": "Drug offences per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "6d412c6b"
+    },
+    "crime-by-district::Possession of Automatic or Repeater Shot Guns": {
+      "display": "symbols",
+      "note": "Too few cases per district for a stable rate",
+      "reason": "Most districts record none or a handful of these in a year, so a rate would swing on single cases; circles show the counts honestly.",
+      "signature": "54d9ce9a"
+    },
+    "crime-by-district::Procuration / Trafficking": {
+      "display": "symbols",
+      "note": "Too few cases per district for a stable rate",
+      "reason": "Most districts record none or a handful of these in a year, so a rate would swing on single cases; circles show the counts honestly.",
+      "signature": "d1f55c75"
+    },
+    "crime-by-district::Rape / Incest": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Recorded crimes per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "302defcf"
+    },
+    "crime-by-district::Riot": {
+      "display": "symbols",
+      "note": "Too few cases per district for a stable rate",
+      "reason": "Most districts record none or a handful of these in a year, so a rate would swing on single cases; circles show the counts honestly.",
+      "signature": "3f61b57e"
+    },
+    "crime-by-district::Robbery": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Recorded crimes per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "5b54bfb5"
+    },
+    "crime-by-district::Theft of Property including praedial produce over Rs. 5000/ & cycle cattle theft irrespective of their value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Recorded crimes per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "83e62d44"
+    },
+    "crime-by-district::Total": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "note": "Police-recorded crimes: reflects reporting and policing as well as crime",
+      "reason": "Recorded crimes per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "f2849bdc"
+    },
+    "crime-by-district::Unnatural Offence/Grave Sexual Abuse": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Recorded crimes per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "a2dc3be0"
+    },
+    "household-expenditure-by-district::Food and Drink": {
+      "display": "choropleth",
+      "reason": "Already an average per household, so districts compare directly.",
+      "signature": "88ab148e"
+    },
+    "household-expenditure-by-district::Food ratio": {
+      "display": "choropleth",
+      "reason": "Already the share of spending that goes on food, so districts compare directly.",
+      "signature": "75b72828"
+    },
+    "household-expenditure-by-district::Non-food": {
+      "display": "choropleth",
+      "reason": "Already an average per household, so districts compare directly.",
+      "signature": "37b23b01"
+    },
+    "household-expenditure-by-district::Total": {
+      "display": "choropleth",
+      "reason": "Already an average per household, so districts compare directly.",
+      "signature": "f01f0791"
+    },
+    "labour-force-participation-by-district::Participants": {
+      "display": "normalized-choropleth",
+      "normalization": "pct-population",
+      "note": "Share of all residents; the Rate metric uses working-age people",
+      "reason": "The labour force as a share of all residents, so big districts do not stand out just for their size.",
+      "signature": "50078215"
+    },
+    "labour-force-participation-by-district::Rate": {
+      "display": "choropleth",
+      "note": "Northern Province districts are surveyed from 2011",
+      "reason": "Already a percentage of working-age people, so districts compare directly.",
+      "signature": "122a6f13"
+    },
+    "ldflk-datasets-accommodations-by-district::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-10k",
+      "note": "Rooms serve visitors; residents are the yardstick, not the users",
+      "reason": "Tourist rooms per 10,000 residents show where tourism capacity is large relative to the local population.",
+      "signature": "a692334f"
+    },
+    "ldflk-datasets-accommodations-by-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-10k",
+      "note": "Rooms serve visitors; residents are the yardstick, not the users",
+      "reason": "Tourist rooms per 10,000 residents show where tourism capacity is large relative to the local population.",
+      "signature": "ba1af3e9"
+    },
+    "ldflk-datasets-occupancy-rate-by-district::Value": {
+      "display": "choropleth",
+      "note": "2020–21 reflect COVID-19 travel restrictions",
+      "reason": "Already a percentage of rooms occupied, so districts compare directly.",
+      "signature": "ccade26d"
+    },
+    "ldflk-datasets-slbfe-registration-by-district::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-1000",
+      "reason": "Registrations for jobs abroad per 1,000 residents show which districts send the most workers relative to their size.",
+      "signature": "b85ba81e"
+    },
+    "literacy-rate-by-district::Value": {
+      "display": "choropleth",
+      "reason": "Already a percentage of adults, so districts compare directly.",
+      "signature": "3daf47d3"
+    },
+    "nuuuwan-group-cbsl-agriculture-coconut-estimated-coconut-production-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-km2",
+      "note": "Per km² of all land, not of coconut land",
+      "reason": "Nuts per km² of land shows where coconut growing is concentrated, independent of province size.",
+      "signature": "39cef888"
+    },
+    "nuuuwan-group-cbsl-agriculture-paddy-paddy-net-extent-harvested-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "pct-area",
+      "note": "Both seasons combined: land harvested twice counts twice",
+      "reason": "Harvested paddy land as a share of all land shows how much of each province is under rice.",
+      "signature": "e89ca4f8"
+    },
+    "nuuuwan-group-cbsl-agriculture-paddy-paddy-production-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-km2",
+      "note": "Per km² of all land, not of paddy land; see paddy yield for productivity",
+      "reason": "Rice output per km² of land shows where production is concentrated; the paddy yield maps show productivity.",
+      "signature": "6cc35fb9"
+    },
+    "nuuuwan-group-cbsl-agriculture-paddy-paddy-yield-bushels-per-acre-province::Value": {
+      "display": "choropleth",
+      "reason": "Already a yield per unit of paddy land, so provinces compare directly.",
+      "signature": "173f6a1f"
+    },
+    "nuuuwan-group-cbsl-agriculture-paddy-paddy-yield-kg-per-hectare-province::Value": {
+      "display": "choropleth",
+      "reason": "Already a yield per unit of paddy land, so provinces compare directly.",
+      "signature": "bab7e57b"
+    },
+    "nuuuwan-group-cbsl-agriculture-rubber-estimated-rubber-production-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-km2",
+      "note": "Per km² of all land, not of planted land",
+      "reason": "Output per km² of land shows where the crop is concentrated, independent of province size.",
+      "signature": "a38bb367"
+    },
+    "nuuuwan-group-cbsl-agriculture-tea-estimated-tea-production-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-km2",
+      "note": "Per km² of all land, not of planted land",
+      "reason": "Output per km² of land shows where the crop is concentrated, independent of province size.",
+      "signature": "09cb09d1"
+    },
+    "nuuuwan-group-cbsl-agriculture-tea-no-of-tea-factories-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100km2",
+      "reason": "Factories per 100 km² of land show how densely tea processing covers each province.",
+      "signature": "7ee7f5ce"
+    },
+    "nuuuwan-group-cbsl-banking-sector-all-banks-banking-sector-number-of-banks-district::Value": {
+      "display": "symbols",
+      "note": "A bank with branches in many districts counts once in each",
+      "reason": "A count of different banks present cannot be added up or divided by residents in a meaningful way, so circles show it.",
+      "signature": "ef75a475"
+    },
+    "nuuuwan-group-cbsl-banking-sector-all-banks-banking-sector-number-of-branches-district::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Bank outlets per 100,000 residents show how well each district is served, regardless of its size.",
+      "signature": "005d2f2a"
+    },
+    "nuuuwan-group-cbsl-banking-sector-all-banks-banking-sector-number-of-other-banking-outlets-district::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Bank outlets per 100,000 residents show how well each district is served, regardless of its size.",
+      "signature": "42da7fc4"
+    },
+    "nuuuwan-group-cbsl-banking-sector-licensed-commercial-banks-licensed-commercial-banks-number-of-banks-district::Value": {
+      "display": "symbols",
+      "note": "A bank with branches in many districts counts once in each",
+      "reason": "A count of different banks present cannot be added up or divided by residents in a meaningful way, so circles show it.",
+      "signature": "de4fa1eb"
+    },
+    "nuuuwan-group-cbsl-banking-sector-licensed-commercial-banks-licensed-commercial-banks-number-of-branches-district::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Bank outlets per 100,000 residents show how well each district is served, regardless of its size.",
+      "signature": "35a833a6"
+    },
+    "nuuuwan-group-cbsl-banking-sector-licensed-commercial-banks-licensed-commercial-banks-number-of-other-banking-outlets-district::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "reason": "Bank outlets per 100,000 residents show how well each district is served, regardless of its size.",
+      "signature": "a7e44898"
+    },
+    "nuuuwan-group-cbsl-banking-sector-licensed-specialised-banks-licensed-specialised-banks-number-of-banks-district::Value": {
+      "display": "symbols",
+      "note": "A bank with branches in many districts counts once in each",
+      "reason": "A count of different banks present cannot be added up or divided by residents in a meaningful way, so circles show it.",
+      "signature": "8cfc1213"
+    },
+    "nuuuwan-group-cbsl-industry-and-housing-electricity-sales-electricity-sales-no-of-consumer-accounts-total-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100-households",
+      "note": "Includes business accounts; Western excludes Colombo City and LECO areas",
+      "reason": "Electricity accounts per 100 households show how widely supply reaches homes; business accounts can take it above 100.",
+      "signature": "8a85dc53"
+    },
+    "nuuuwan-group-cbsl-industry-and-housing-electricity-sales-electricity-sales-revenue-total-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "note": "Western excludes Colombo City and LECO areas, so it reads low",
+      "reason": "Electricity sales revenue per resident compares provinces of different sizes.",
+      "signature": "32ae10b6"
+    },
+    "nuuuwan-group-cbsl-industry-and-housing-electricity-sales-electricity-sales-units-total-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "note": "Western excludes Colombo City and LECO areas, so it reads low",
+      "reason": "Electricity sold per resident (kWh) compares use between provinces of different sizes.",
+      "signature": "08086066"
+    },
+    "nuuuwan-group-cbsl-industry-and-housing-water-consumption-water-consumption-no-of-consumers-total-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100-households",
+      "note": "Water board accounts only, including businesses",
+      "reason": "Piped-water accounts per 100 households show how widely the water board's supply reaches homes.",
+      "signature": "4cdd608f"
+    },
+    "nuuuwan-group-cbsl-industry-and-housing-water-consumption-water-consumption-quantity-of-water-total-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "note": "Water board supply only",
+      "reason": "Piped water supplied per resident compares use between provinces of different sizes.",
+      "signature": "b9ae3386"
+    },
+    "nuuuwan-group-cbsl-industry-and-housing-water-consumption-water-consumption-revenue-billed-total-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "reason": "Water revenue per resident compares provinces of different sizes.",
+      "signature": "d98fd9d0"
+    },
+    "nuuuwan-group-cbsl-industry-and-housing-water-consumption-water-consumption-revenue-collected-total-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "reason": "Water revenue per resident compares provinces of different sizes.",
+      "signature": "22b1ae4a"
+    },
+    "nuuuwan-group-cbsl-population-statistics-mid-year-population-by-province-mid-year-population-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-km2",
+      "reason": "Population density (people per km² of land) compares crowding between provinces of very different sizes.",
+      "signature": "a529b63e"
+    },
+    "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-expenditure-of-provincial-councils-revenue-and-expenditure-of-provincial-councils-expenditure-capital-expenditure-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "reason": "Provincial council capital spending per resident compares provinces of different sizes; this is not all public investment in the province.",
+      "signature": "90e1bd9d",
+      "note": "Council budgets only; central government spending is not included"
+    },
+    "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-expenditure-of-provincial-councils-revenue-and-expenditure-of-provincial-councils-expenditure-recurrent-inclu-local-govt-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "reason": "Provincial council running costs per resident compare provinces of different sizes; this is not all public spending in the province.",
+      "signature": "be04321a",
+      "note": "Council budgets only; central government spending is not included"
+    },
+    "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-expenditure-of-provincial-councils-revenue-and-expenditure-of-provincial-councils-expenditures-total-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "reason": "Provincial council spending per resident. Councils are funded mainly by central government grants, and Western receives the least per resident, so it spends the least.",
+      "signature": "b154a2af",
+      "note": "Council budgets only; central government spending is not included"
+    },
+    "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-excise-duty-on-liquor-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "note": "Near zero in most provinces before 2011",
+      "reason": "Revenue per resident compares provinces of different sizes.",
+      "signature": "7e01f36f"
+    },
+    "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-licence-fee-liquor-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "reason": "Provincial council money per resident compares provinces of different sizes.",
+      "signature": "965f0d1b"
+    },
+    "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-licence-fee-others-province::Value": {
+      "display": "symbols",
+      "note": "Small residual item; 2010 values look out of line upstream",
+      "reason": "A tiny leftover revenue line that is zero in most provinces and years, so a per-resident rate would read as zero almost everywhere.",
+      "signature": "d1651b11"
+    },
+    "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-licence-fee-vehicles-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "reason": "Provincial council money per resident compares provinces of different sizes.",
+      "signature": "5fdab815"
+    },
+    "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-other-revenue-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "reason": "Provincial council money per resident compares provinces of different sizes.",
+      "signature": "0e866e83"
+    },
+    "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-profit-and-dividends-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "note": "Reported as zero in every province from 2010",
+      "reason": "Revenue per resident compares provinces of different sizes.",
+      "signature": "3cf5581c"
+    },
+    "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-stamp-duty-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "reason": "Provincial council money per resident compares provinces of different sizes.",
+      "signature": "d2685fa3"
+    },
+    "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-total-revenue-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "reason": "Provincial council money per resident compares provinces of different sizes.",
+      "signature": "5e39dc23"
+    },
+    "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-analysis-of-revenue-collection-of-provincial-councils-turnover-tax-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "note": "Collections fall to near zero from 2011",
+      "reason": "Revenue per resident compares provinces of different sizes.",
+      "signature": "12368bc7"
+    },
+    "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-revenue-and-expenditure-of-provincial-councils-receipts-grant-from-the-central-govt-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "reason": "Central government grants to each provincial council per resident; grants pay for most of what the councils spend.",
+      "signature": "49b4c823"
+    },
+    "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-revenue-and-expenditure-of-provincial-councils-receipts-revenue-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "reason": "Provincial council money per resident compares provinces of different sizes.",
+      "signature": "44735a91"
+    },
+    "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-revenue-of-provincial-councils-revenue-and-expenditure-of-provincial-councils-receipts-total-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "reason": "Provincial council money per resident compares provinces of different sizes.",
+      "signature": "87863c85"
+    },
+    "nuuuwan-group-cbsl-transport-motor-vehicles-motor-vehicles-by-dual-purpose-vehicles-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-1000",
+      "note": "Counted where registered, not where driven",
+      "reason": "Vehicles per 1,000 residents is the usual measure of how motorised a province is.",
+      "signature": "a0cf518d"
+    },
+    "nuuuwan-group-cbsl-transport-motor-vehicles-motor-vehicles-by-goods-transport-vehicles-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-1000",
+      "note": "Counted where registered, not where driven",
+      "reason": "Vehicles per 1,000 residents is the usual measure of how motorised a province is.",
+      "signature": "8f88081d"
+    },
+    "nuuuwan-group-cbsl-transport-motor-vehicles-motor-vehicles-by-land-vehicles-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-1000",
+      "note": "Counted where registered, not where driven",
+      "reason": "Vehicles per 1,000 residents is the usual measure of how motorised a province is.",
+      "signature": "6a27c89a"
+    },
+    "nuuuwan-group-cbsl-transport-motor-vehicles-motor-vehicles-by-motor-cycles-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-1000",
+      "note": "Counted where registered, not where driven",
+      "reason": "Vehicles per 1,000 residents is the usual measure of how motorised a province is.",
+      "signature": "518034f0"
+    },
+    "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-a-district::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100km2",
+      "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
+      "signature": "aa974324"
+    },
+    "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-a-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100km2",
+      "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
+      "signature": "0f4cc572"
+    },
+    "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-b-district::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100km2",
+      "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
+      "signature": "f4bb638a"
+    },
+    "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-b-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100km2",
+      "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
+      "signature": "a6e2809c"
+    },
+    "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-c-district::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100km2",
+      "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
+      "signature": "cbec6e64"
+    },
+    "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-c-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100km2",
+      "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
+      "signature": "76c5d4fe"
+    },
+    "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-d-district::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100km2",
+      "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
+      "signature": "5a7618b6"
+    },
+    "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-d-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100km2",
+      "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
+      "signature": "1c45b95c"
+    },
+    "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-e-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100km2",
+      "note": "Reported 2002–2005 only; the zeros upstream reports from 2006 are withheld",
+      "reason": "Road km per 100 km² of land (road density), as for the other road classes; the 2006–2021 zeros are a reporting gap (src/data/data-quality.json), not roads removed.",
+      "signature": "7fa9e60a"
+    },
+    "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-expressways-district::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100km2",
+      "note": "Most regions have no expressway",
+      "reason": "Expressway km per 100 km² of land shows where the network runs, independent of region size.",
+      "signature": "aa29ac7f"
+    },
+    "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-expressways-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100km2",
+      "note": "Most regions have no expressway",
+      "reason": "Expressway km per 100 km² of land shows where the network runs, independent of region size.",
+      "signature": "f8abb495"
+    },
+    "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-total-district::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100km2",
+      "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
+      "signature": "39d1d583"
+    },
+    "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-total-province::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100km2",
+      "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
+      "signature": "f46a1169"
+    },
+    "population-by-district-census::Value": {
+      "display": "normalized-choropleth",
+      "normalization": "per-km2",
+      "note": "Pre-1984 censuses used older, larger districts, so early densities are approximate",
+      "reason": "Population density (people per km² of land) shows where people are crowded, not just where districts are big.",
+      "signature": "ce041231"
+    },
+    "population-change-by-district-2012-2024::Average annual growth rate": {
+      "display": "choropleth",
+      "midpoint": 0,
+      "reason": "Already a yearly growth rate, so it compares directly; zero means no growth.",
+      "signature": "b1238093"
+    },
+    "population-change-by-district-2012-2024::Change": {
+      "display": "normalized-choropleth",
+      "normalization": "per-1000",
+      "midpoint": 0,
+      "reason": "Net change since 2012 per 1,000 residents compares growth fairly between big and small districts; zero is no change.",
+      "signature": "5717b35e"
+    },
+    "population-change-by-district-2012-2024::Change %": {
+      "display": "choropleth",
+      "midpoint": 0,
+      "reason": "Already a percentage change since 2012, so it compares directly; zero means no change.",
+      "signature": "fc8d4461"
+    },
+    "poverty-by-district::Head Count Index": {
+      "display": "choropleth",
+      "reason": "Already a percentage measured against the poverty line, so districts compare directly.",
+      "signature": "82f02d18"
+    },
+    "poverty-by-district::Head Count Index (updated line)": {
+      "display": "choropleth",
+      "note": "2019 only, at the updated official poverty line",
+      "reason": "Already the share of people below the poverty line, so districts compare directly.",
+      "signature": "d304a724"
+    },
+    "poverty-by-district::Poor Household %": {
+      "display": "choropleth",
+      "reason": "Already a percentage measured against the poverty line, so districts compare directly.",
+      "signature": "6e27e887"
+    },
+    "poverty-by-district::Poor Household % (updated line)": {
+      "display": "choropleth",
+      "note": "2019 only, at the updated official poverty line",
+      "reason": "Already the share of households below the poverty line, so districts compare directly.",
+      "signature": "10bf3855"
+    },
+    "poverty-by-district::Poverty Gap": {
+      "display": "choropleth",
+      "reason": "Already a percentage measured against the poverty line, so districts compare directly.",
+      "signature": "410b6a3c"
+    },
+    "poverty-by-district::Poverty Gap (updated line)": {
+      "display": "choropleth",
+      "note": "2019 only, at the updated official poverty line",
+      "reason": "Already an index of how far below the line the poor are, so districts compare directly.",
+      "signature": "7f8aa600"
+    },
+    "province-gdp-by-sector::Agriculture": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "note": "Southern Province 2006 is withheld (source repeats another row)",
+      "reason": "Sector output per resident compares provinces without big provinces winning on size alone.",
+      "signature": "0ae0fb23"
+    },
+    "province-gdp-by-sector::Industry": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "note": "Southern Province 2006 is withheld (source repeats another row)",
+      "reason": "Sector output per resident compares provinces without big provinces winning on size alone.",
+      "signature": "06f1dabe"
+    },
+    "province-gdp-by-sector::Services": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "note": "Southern Province 2006 is withheld (source repeats another row)",
+      "reason": "Sector output per resident compares provinces without big provinces winning on size alone.",
+      "signature": "ad216348"
+    },
+    "province-gdp-by-sector::Total": {
+      "display": "normalized-choropleth",
+      "normalization": "per-capita",
+      "note": "Southern Province 2006 is withheld (source repeats another row)",
+      "reason": "GDP per resident is the standard way to compare how productive provinces are.",
+      "signature": "9a728950"
+    },
+    "road-accidents-by-district::Deaths": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "note": "Counted where the crash happened, not where the victims live",
+      "reason": "Casualties per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "6e592677"
+    },
+    "road-accidents-by-district::Grievous Injury": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "note": "Counted where the crash happened, not where the victims live",
+      "reason": "Casualties per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "2ecf034f"
+    },
+    "road-accidents-by-district::Non-grievous Injury": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "note": "Counted where the crash happened, not where the victims live",
+      "reason": "Casualties per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "ddaf03ed"
+    },
+    "road-accidents-by-district::Total": {
+      "display": "normalized-choropleth",
+      "normalization": "per-100k",
+      "note": "Counted where the crash happened, not where the victims live",
+      "reason": "Casualties per 100,000 residents compare districts fairly regardless of population size.",
+      "signature": "8202acb8"
+    },
+    "unemployment-by-district::Value": {
+      "display": "choropleth",
+      "note": "Northern Province districts are surveyed from 2011",
+      "reason": "Already a percentage of the labour force, so districts compare directly.",
+      "signature": "00b4d596"
+    }
+  }
+}

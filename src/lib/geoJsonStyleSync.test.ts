@@ -1,34 +1,23 @@
-import { describe, expect, it, vi } from 'vitest'
-import type { StyleFunction } from 'leaflet'
+// @vitest-environment happy-dom
+import { expect, it } from 'vitest'
+import L from 'leaflet'
 import { applyGeoJsonStyle } from './geoJsonStyleSync'
 
-describe('applyGeoJsonStyle', () => {
-  it('syncs options.style and applies style to layers', () => {
-    const styleFn = vi.fn(() => ({ color: '#fff' })) as unknown as StyleFunction
-    const setStyle = vi.fn()
-    const layer = {
-      options: {} as { style?: StyleFunction },
-      setStyle,
-    }
+// The map keeps one GeoJSON layer mounted across data changes and restyles it in
+// place. Hover mouseout calls resetStyle(), which reads layer.options.style, so a
+// plain setStyle() would snap hovered regions back to the colours from mount time.
+it('makes resetStyle() restore the latest style, not the one the layer mounted with', () => {
+  const feature: GeoJSON.Feature = {
+    type: 'Feature',
+    properties: {},
+    geometry: { type: 'Polygon', coordinates: [[[0, 0], [0, 1], [1, 1], [0, 0]]] },
+  }
+  const layer = L.geoJSON(feature, { style: () => ({ color: '#000001' }) })
+  const region = layer.getLayers()[0] as L.Path
 
-    applyGeoJsonStyle(layer, styleFn)
+  applyGeoJsonStyle(layer, () => ({ color: '#000002' }))
+  region.setStyle({ color: '#ffffff' }) // hover highlight
+  layer.resetStyle(region) // mouseout
 
-    expect(layer.options.style).toBe(styleFn)
-    expect(setStyle).toHaveBeenCalledTimes(1)
-    expect(setStyle).toHaveBeenCalledWith(styleFn)
-  })
-
-  it('replaces any stale style function', () => {
-    const staleStyleFn = vi.fn(() => ({ color: '#00f' })) as unknown as StyleFunction
-    const freshStyleFn = vi.fn(() => ({ color: '#0f0' })) as unknown as StyleFunction
-    const layer = {
-      options: { style: staleStyleFn },
-      setStyle: vi.fn(),
-    }
-
-    applyGeoJsonStyle(layer, freshStyleFn)
-
-    expect(layer.options.style).toBe(freshStyleFn)
-    expect(layer.setStyle).toHaveBeenCalledWith(freshStyleFn)
-  })
+  expect(region.options.color).toBe('#000002')
 })

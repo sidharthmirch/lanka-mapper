@@ -1,20 +1,24 @@
 /** Frames between each consecutive pair of data years (linear interpolation). */
 export const FRAMES_PER_GAP = 12
 
-/** Base ms per animation frame at 1× speed. Tuned with FRAMES_PER_GAP. */
-export const MAP_PLAYBACK_BASE_MS = 450
+/** Base ms per animation frame at 1× speed: 12 frames × 200 ms = 2.4 s from one data year to the next. */
+const MAP_PLAYBACK_BASE_MS = 200
+/** Shortest frame: below this the map restyles faster than it can paint. */
+const MAP_PLAYBACK_MIN_MS = 100
 
-/** Converts a playback speed multiplier to a setInterval duration (ms). */
+/** Playback speed multiplier to a setInterval duration (ms). */
 export function getMapPlaybackFrameIntervalMs(speed: number): number {
-  return Math.max(150, Math.round(MAP_PLAYBACK_BASE_MS / speed))
+  return Math.max(MAP_PLAYBACK_MIN_MS, Math.round(MAP_PLAYBACK_BASE_MS / speed))
+}
+
+/** Time from one data year to the next at a speed (ms), as the reader sees it. */
+export function getMapPlaybackStepMs(speed: number): number {
+  return getMapPlaybackFrameIntervalMs(speed) * FRAMES_PER_GAP
 }
 
 export type PlaybackFrame = { y0: number; y1: number; t: number }
 
-/**
- * Expands sorted data years into frames with t ∈ [0, 1] between each pair.
- * Skips duplicate boundary frames when moving to the next pair.
- */
+/** Expand sorted data years into frames with t ∈ [0, 1] between each pair, without duplicate boundary frames. */
 export function buildPlaybackSchedule(sortedYears: number[], framesPerGap: number): PlaybackFrame[] {
   const sorted = [...sortedYears].sort((a, b) => a - b)
   if (sorted.length < 2) {
@@ -43,10 +47,7 @@ function sortedTimelineYears(years: number[]): number[] {
   return [...years].sort((a, b) => a - b)
 }
 
-/**
- * Converts a calendar year to an ordinal timeline position. This keeps sparse
- * economic series visually even while still interpolating within each real year gap.
- */
+/** Calendar year to ordinal timeline position: keeps sparse series visually even while interpolating within each real gap. */
 export function getTimelinePositionForYear(years: number[], year: number): number {
   const sorted = sortedTimelineYears(years)
   if (sorted.length < 2) return 0
@@ -67,7 +68,7 @@ export function getTimelinePositionForYear(years: number[], year: number): numbe
   return lastIndex
 }
 
-/** Converts the ordinal slider position back to the closest available data year. */
+/** Ordinal slider position back to the closest data year. */
 export function getTimelineYearFromPosition(years: number[], position: number): number {
   const sorted = sortedTimelineYears(years)
   if (sorted.length === 0) return 0
@@ -81,13 +82,4 @@ export function getPlaybackStartFrameIndex(schedule: PlaybackFrame[], currentYea
   if (currentYear >= finalYear) return 0
   const idx = schedule.findIndex((frame) => playbackFrameLinearYear(frame) >= currentYear)
   return idx === -1 ? 0 : idx
-}
-
-/**
- * Integer calendar year for on-screen labels (header, tooltips). Decimal year text
- * reads as flicker during playback; round the linear year to the nearest integer
- * so the CURRENT YEAR pill counts in whole steps.
- */
-export function playbackFrameDisplayYear(frame: PlaybackFrame): number {
-  return Math.round(playbackFrameLinearYear(frame))
 }

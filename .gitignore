@@ -3,6 +3,8 @@ node_modules/
 .DS_Store
 test-results/
 playwright-report/
+# Written by tests/smoke.spec.ts on every run; not baselines.
+tests/screenshots/
 tsconfig.tsbuildinfo
 .env
 .env.*
@@ -21,3 +23,7 @@ out/
 AGENTS.md
 .agents/
 .claude/
+
+# Design and slop audit tool output (kept locally)
+anti-slop/
+.impeccable/
