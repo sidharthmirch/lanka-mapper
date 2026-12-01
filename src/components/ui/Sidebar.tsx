@@ -67,7 +67,6 @@ interface SidebarProps {
   onToggleCentroids: (show: boolean) => void
   darkMode: boolean
   mapPlaybackActive?: boolean
-  mapPlaybackFrameMs?: number
   mapViewportPlacement: MapViewportPlacement
   onMapViewportPlacementChange: (placement: MapViewportPlacement) => void
   /** Bumped when a control outside the inspector opens it for the user (e.g. "Open profile"). */
@@ -280,7 +279,6 @@ export default function Sidebar({
   onToggleCentroids,
   darkMode,
   mapPlaybackActive = false,
-  mapPlaybackFrameMs = 450,
   mapViewportPlacement,
   onMapViewportPlacementChange,
   openRequestId = 0,
@@ -488,8 +486,6 @@ export default function Sidebar({
       manifest={manifest}
       currentTab={currentTab}
       comparison={comparison}
-      playbackActive={mapPlaybackActive}
-      frameMs={mapPlaybackFrameMs}
       onClear={() => selectRegion(null)}
       onOpenTab={onOpenTab}
       onTogglePin={toggleComparisonRegion}
@@ -497,7 +493,7 @@ export default function Sidebar({
     />
   ) : model ? (
     <>
-      <SnapshotStats model={model} measure={measure} playbackActive={mapPlaybackActive} frameMs={mapPlaybackFrameMs} onSelect={activateRegion} />
+      <SnapshotStats model={model} measure={measure} onSelect={activateRegion} />
       <p className="text-s text-ink-3">
         Select a {model.level} on the map, in the table or in the plot legend to see its profile.
       </p>

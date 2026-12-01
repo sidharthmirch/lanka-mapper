@@ -61,6 +61,7 @@ function RankingRow({
   durationMs: number
   onSelect: (name: string) => void
 }) {
+  // Only the bar eases between years; the figure is always the published one.
   const animated = useAnimatedScalar(row.value, playbackActive, durationMs)
   // One scale for every year (D57); a value at the baseline draws no bar (D39).
   const mark = rankingMark(animated, scale)
@@ -94,7 +95,7 @@ function RankingRow({
         </span>
         {quality?.action === 'flag' && <SuspectMark text={quality.text} size={12} focusable={false} />}
         <span className={`num shrink-0 ${selected ? 'font-bold text-ink' : 'text-ink-2'}`}>
-          {formatValue(animated, measure, 'table', { domain })}
+          {formatValue(row.value, measure, 'table', { domain })}
         </span>
       </div>
       <div aria-hidden className="relative ml-8 h-[4px] bg-fill">

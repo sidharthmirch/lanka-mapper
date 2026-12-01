@@ -11,6 +11,7 @@
     "test": "vitest run && node --test scripts/pipeline/test/",
     "validate": "node scripts/pipeline/validate.mjs && node scripts/validate-datasets.mjs --offline",
     "validate:upstream": "node scripts/validate-datasets.mjs",
+    "validate:catalog": "node scripts/run-catalog-checks.mjs",
     "report:mappability": "node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON scripts/report-mappability.mjs",
     "report:denominators": "node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON scripts/report-denominators.mjs",
     "review:datasets": "node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON scripts/review-datasets.mjs",

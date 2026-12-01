@@ -93,6 +93,14 @@ jobs:
         # a deploy must not depend on upstream availability (the daily
         # upstream check lives in data-refresh.yml).
         run: npm run validate
+      - name: Catalogue naming and search checks
+        # Rules over the live catalogue snapshots. A refresh can break them, so they warn and never stop a deploy.
+        continue-on-error: true
+        run: |
+          if ! npm run validate:catalog; then
+            echo "::warning title=Catalogue checks failing::A dataset title or the search ranking breaks a rule (npm run validate:catalog)."
+            exit 1
+          fi
       - name: Build with Next.js
         run: ${{ steps.detect-package-manager.outputs.runner }} next build
       - name: Upload artifact

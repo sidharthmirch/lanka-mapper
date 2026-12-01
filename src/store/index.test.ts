@@ -7,7 +7,9 @@ describe('selection and pins follow the dataset level', () => {
   it.each<[string, string | null, string[], 'district' | 'province' | 'national', string | null, string[], RegExp | null]>([
     ['district to province: pins move up', 'Puttalam', ['Kegalle'], 'province', 'North Western Province', ['Sabaragamuwa Province'], /Kegalle → Sabaragamuwa Province/],
     ['a pin in the selected province merges into it', 'Puttalam', ['Kurunegala', 'Kandy', 'Matale'], 'province', 'North Western Province', ['Central Province'], /by province/],
-    ['province to district: provinces are dropped', 'Northern Province', ['Kegalle', 'Central Province'], 'district', null, ['Kegalle'], /Northern Province and Central Province are not in this dataset; selection and comparison cleared/],
+    ['province to district: provinces are dropped', 'Northern Province', ['Kegalle', 'Central Province'], 'district', null, ['Kegalle'], /Northern Province and Central Province are not in this dataset; selection cleared, the other pins kept/],
+    ['a name that is no region is dropped; the pins left are kept', 'Kandy', ['Galle', 'Nowhere'], 'district', 'Kandy', ['Galle'], /Nowhere is not in this dataset; removed from the comparison/],
+    ['every pin dropped: the comparison is cleared', 'Kandy', ['Central Province'], 'district', 'Kandy', [], /Central Province is not in this dataset; comparison cleared/],
     ['to national: everything is dropped', 'Puttalam', ['Kegalle'], 'national', null, [], /whole country; selection and comparison cleared/],
     ['same level: nothing changes, nothing is said', 'Puttalam', ['Kegalle'], 'district', 'Puttalam', ['Kegalle'], null],
   ])('%s', (_label, selected, pins, level, nextSelected, nextPins, notice) => {

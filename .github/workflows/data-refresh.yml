@@ -100,6 +100,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: npm run validate:upstream
+      - name: Catalogue naming and search checks
+        # Rules over every dataset title and the search ranking, run against the committed snapshots.
+        # A new upstream series with a shouted or duplicate title turns this run red; it never blocks a deploy.
+        if: ${{ !cancelled() }}
+        run: npm run validate:catalog
       - name: Map-decision review queue
         # New or changed mappable datasets without a reviewed map decision
         # (src/data/map-decisions.json) fall back to the rule table; list them

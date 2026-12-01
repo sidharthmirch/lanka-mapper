@@ -584,27 +584,12 @@ button,
   .sri-lanka-map.map-dwell .leaflet-plants-pane,
   .sri-lanka-map.map-dwell .leaflet-region-symbols-pane,
   .sri-lanka-map.map-dwell .leaflet-marker-pane {
-    filter: blur(1.1px) saturate(0.8);
+    filter: blur(0.5px) saturate(0.9);
     transition: filter 480ms ease-in-out;
   }
 }
 
-/* Names redrawn on the lifted region fade in rather than pop in. */
-.lift-label > span {
-  animation: lift-label-in 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes lift-label-in {
-  from {
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .lift-label > span {
-    animation: none;
-  }
-
   .leaflet-region-lift-pane,
   .sri-lanka-map .leaflet-overlay-pane,
   .sri-lanka-map .leaflet-reference-lines-pane,

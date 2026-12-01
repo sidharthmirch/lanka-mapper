@@ -16,7 +16,6 @@ import {
 } from '@/lib/formatDataValue'
 import { domainSpecs, readIndicator, useDistrictIndicators, useIndicatorSnapshots, type DistrictIndicator } from '@/hooks/useDistrictIndicators'
 import { changeColor, changeScaleMax, changeToneOf } from '@/lib/changeTone'
-import { useAnimatedScalar } from '@/hooks/useAnimatedScalar'
 import { useAppStore } from '@/store'
 import ChangeBaseSelect from '@/components/ui/ChangeBaseSelect'
 
@@ -33,8 +32,6 @@ interface RegionProfileProps {
   manifest: DatasetManifestEntry[]
   currentTab: AppTab
   comparison: string[]
-  playbackActive: boolean
-  frameMs: number
   onClear: () => void
   onOpenTab: (tab: AppTab) => void
   onTogglePin: (name: string) => void
@@ -103,8 +100,6 @@ export default function RegionProfile({
   manifest,
   currentTab,
   comparison,
-  playbackActive,
-  frameMs,
   onClear,
   onOpenTab,
   onTogglePin,
@@ -113,8 +108,7 @@ export default function RegionProfile({
   const row = model?.byName.get(name.toLowerCase()) ?? null
   const levelLabel = model?.level === 'province' ? 'Province' : 'District'
   const isDistrict = model ? model.level === 'district' : true
-  const animated = useAnimatedScalar(row?.value ?? 0, playbackActive, frameMs)
-  const headline = row ? formatValueParts(animated, measure, 'headline', { domain: model?.domain }) : null
+  const headline = row ? formatValueParts(row.value, measure, 'headline', { domain: model?.domain }) : null
   const domain = model?.domain ?? []
   const pinned = comparison.some((r) => r.toLowerCase() === name.toLowerCase())
   const { indicators, loading } = useDistrictIndicators(isDistrict ? name : null, manifest)

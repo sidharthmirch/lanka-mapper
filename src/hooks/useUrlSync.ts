@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { useAppStore, type UrlAnalysisState } from '@/store'
+import { fitRegionsToLevel, useAppStore, type UrlAnalysisState } from '@/store'
 import type { AppTab } from '@/types'
 import { parseValueMode, type ValueMode } from '@/lib/displayedValues'
 import { parsePlotLens, type PlotLensId } from '@/lib/plotLens'
@@ -122,15 +122,24 @@ async function applyUrlState(url: UrlAnalysisState): Promise<void> {
     useAppStore.getState().selectRegion(url.region || null)
     return
   }
+  // Same dataset: the entry's regions are fitted to its level, so a hand-edited link cannot select what the dataset does not have.
+  const province = url.region ? canonicalProvinceName(url.region) : null
+  const fitted = fitRegionsToLevel(
+    { selectedProvince: province, selectedDistrict: url.region && !province ? url.region : null },
+    url.pins ?? [],
+    store.currentDatasetLevel,
+  )
+  const fittedRegion = fitted.selectedProvince ?? fitted.selectedDistrict
   const pinsKey = (pins: readonly string[] | undefined) => (pins ?? []).join(',').toLowerCase()
-  if (pinsKey(url.pins) !== pinsKey(store.comparisonRegions)) store.setComparisonRegions(url.pins ?? [])
+  if (pinsKey(fitted.comparisonRegions) !== pinsKey(store.comparisonRegions)) store.setComparisonRegions(fitted.comparisonRegions)
+  if (fitted.notice) useAppStore.setState({ regionNotice: fitted.notice })
   if ((url.lens ?? null) !== store.plotLens) store.setPlotLens(url.lens ?? null)
   if ((url.base ?? null) !== store.changeBase) store.setChangeBase(url.base ?? null)
   if (url.tab === 'sources' && sourceKey(url.source) !== sourceKey(store.sourceView)) store.setSourceView(url.source ?? null)
   if ((url.norm ?? 'auto') !== store.valueMode) store.setValueMode(url.norm ?? 'auto')
   if (url.year !== undefined && url.year !== store.currentYear) store.setYear(url.year)
   const region = store.selectedProvince ?? store.selectedDistrict
-  if ((url.region || null) !== region) store.selectRegion(url.region || null)
+  if (fittedRegion !== region) store.selectRegion(fittedRegion)
 }
 
 /** Keep the address bar in step with the shared state so any view is deep-linkable. Dataset, metric, region and tab changes push history (Back undoes them); year moves replace the entry so scrubbing does not flood it. Static export: client-side only. */

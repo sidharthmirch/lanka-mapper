@@ -7,7 +7,7 @@ import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import { YearBar } from '@/components/ui/YearControls'
 import { yearSpan } from '@/lib/timelineLabels'
-import { seriesValues } from '@/lib/displayedValues'
+import { personWording, seriesValues } from '@/lib/displayedValues'
 import { onRadioGroupKeyDown } from '@/lib/radioGroupKeys'
 import ChangeBaseSelect from '@/components/ui/ChangeBaseSelect'
 import type { AppTab, DatasetManifestEntry, MeasureSpec, TabularData } from '@/types'
@@ -254,6 +254,8 @@ export default function DataTable({
   const leadView: View | null = model ? 'regions' : nationalSeries ? 'years' : null
   const effectiveView: View = leadView ? (view === 'source' ? 'source' : leadView) : 'source'
   const unit = measureUnitLabel(measure, 'table')
+  // The rate column carries its unit, in the map's words: money reads "Rs/person", never a bare "per resident" beside "Rs Mn".
+  const rateLabel = rate ? (rate.measure.kind === 'currency' ? measureUnitLabel(rate.measure, 'table') : personWording(rate.label)) : null
   const noun = model?.level === 'province' ? 'province' : 'district'
   const compared = useMemo(() => new Set(comparisonRegions.map((r) => r.toLowerCase())), [comparisonRegions])
   // A time series keeps its change column in every year (dashes in the first), so no column appears or vanishes on a step.
@@ -479,7 +481,7 @@ export default function DataTable({
             </h2>
             {effectiveView === 'regions' && rate && (
               <p data-testid="table-rate-note" className="text-s text-ink-3">
-                Ranked by the value {rate.label}, as on the map{rate.denominator && !isMobile ? `. ${rate.denominator}` : ''}
+                Ranked by {rate.measure.kind === 'currency' ? rateLabel : `the value ${rateLabel}`}, as on the map{rate.denominator && !isMobile ? `. ${rate.denominator}` : ''}
               </p>
             )}
           </div>
@@ -561,11 +563,11 @@ export default function DataTable({
                 </colgroup>
                 <thead className="table-head sticky top-0 z-10">
                   <tr>
-                    {sortHeader('rank', '#', 'right', `#1 is the highest ${rate ? rate.label : 'value'}`)}
+                    {sortHeader('rank', '#', 'right', `#1 is the highest ${rateLabel ?? 'value'}`)}
                     {sortHeader('name', noun === 'province' ? 'Province' : 'District', 'left')}
                     {showProvinceColumn && sortHeader('province', 'Province', 'left', 'Sort by province to group districts under a province subtotal')}
                     {/* The ranked figure comes first, so the eye meets the column # refers to. */}
-                    {rate && sortHeader('rate', rate.label, 'right', `${rate.label}, computed from the published value`)}
+                    {rate && sortHeader('rate', rateLabel, 'right', `${rateLabel}, computed from the published value`)}
                     {(!rate || !isMobile) && sortHeader('value', <><span className="num">{year}</span>{unit && !isMobile && <span className="unit ml-1.5">{unit}</span>}</>, 'right', 'Sort by the published value')}
                     {total !== null && !isMobile && sortHeader('share', partial ? 'Share of reported' : 'Share', 'right', partial ? `Share of the ${model.count} reported ${noun}s' total` : undefined)}
                     {hasChange && sortHeader('change', isMobile ? 'Change' : changeHeader, 'right', 'Green for increases, red for decreases, grey near no change')}

@@ -27,7 +27,7 @@ import {
   type OverlayRect,
 } from '@/lib/mapViewport'
 import MapDataLayers from './MapDataLayers'
-import { LIFT_LABEL_DELAY_MS, LIFT_LABEL_MIN_PX, LIFT_SOFTEN_MIN_PX, MAP_PANES } from '@/lib/mapPanes'
+import { LIFT_SOFTEN_MIN_PX, MAP_PANES } from '@/lib/mapPanes'
 import FilterCenterFocusIcon from '@mui/icons-material/FilterCenterFocus'
 
 interface SriLankaMapProps {
@@ -1162,7 +1162,7 @@ export default function SriLankaMap({
     (e.target as L.GeoJSON).eachLayer((l) => (l as L.Path).bringToFront())
   }, [])
 
-  // The lifted region's smaller screen dimension: small regions get no redrawn names and no dwell soften.
+  // The lifted region's smaller screen dimension: a small region gets no dwell soften.
   const [liftBoxPx, setLiftBoxPx] = useState(0)
   useEffect(() => {
     const pane = mapInstance?.getPane(LIFT_PANE)
@@ -1192,18 +1192,10 @@ export default function SriLankaMap({
     return isProvinceData && renderLevel !== 'province' ? [name, DISTRICT_TO_PROVINCE[name] ?? ''] : [name]
   }).map((n) => n.toLowerCase())), [liftFeatures, isProvinceData, renderLevel])
 
-  // Labels redraw on the lifted region after it holds still briefly.
   const liftKey = liftFeatures.map((f) => `${f.properties?.name ?? ''}|${f.properties?.district ?? ''}`).join(',')
   // The fills are on the map by the time this runs (children's effects first), so the lines are cut in the same frame the region rises.
   useLiftClip(liftRenderer, `${liftKey}@${geoJsonKey}`)
-  const [liftSettled, setLiftSettled] = useState(false)
-  const lift = useMemo(() => ({ renderer: liftRenderer, features: liftFeatures, settled: liftSettled && liftBoxPx >= LIFT_LABEL_MIN_PX }), [liftRenderer, liftFeatures, liftSettled, liftBoxPx])
-  useEffect(() => {
-    setLiftSettled(false)
-    if (!liftKey) return undefined
-    const timer = window.setTimeout(() => setLiftSettled(true), LIFT_LABEL_DELAY_MS)
-    return () => window.clearTimeout(timer)
-  }, [liftKey])
+  const lift = useMemo(() => ({ renderer: liftRenderer, features: liftFeatures }), [liftRenderer, liftFeatures])
 
   // After a dwell the rest of the map softens, but only when enough context layers are drawn to crowd the lifted region.
   const softenOnDwell = [showRivers, showBasins, showPlants, showGrid].filter(Boolean).length >= 3

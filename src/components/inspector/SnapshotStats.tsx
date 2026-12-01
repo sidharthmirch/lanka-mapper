@@ -3,26 +3,20 @@
 import type { MeasureSpec } from '@/types'
 import type { RegionModel } from '@/lib/regionModel'
 import { formatValue, measureUnitLabel } from '@/lib/formatDataValue'
-import { useAnimatedScalar } from '@/hooks/useAnimatedScalar'
 
 interface SnapshotStatsProps {
   model: RegionModel
   measure: MeasureSpec
-  playbackActive: boolean
-  frameMs: number
   onSelect: (name: string) => void
 }
 
-function Figure({ value, measure, domain, derived, playbackActive, frameMs }: {
+function Figure({ value, measure, domain, derived }: {
   value: number
   measure: MeasureSpec
   domain: number[]
   derived?: boolean
-  playbackActive: boolean
-  frameMs: number
 }) {
-  const animated = useAnimatedScalar(value, playbackActive, frameMs)
-  return <span className="num">{formatValue(animated, measure, 'table', { domain, derived })}</span>
+  return <span className="num">{formatValue(value, measure, 'table', { domain, derived })}</span>
 }
 
 /**
@@ -30,7 +24,7 @@ function Figure({ value, measure, domain, derived, playbackActive, frameMs }: {
  * sits at each end. Every figure shares the series precision; the unit is
  * named once in the header.
  */
-export default function SnapshotStats({ model, measure, playbackActive, frameMs, onSelect }: SnapshotStatsProps) {
+export default function SnapshotStats({ model, measure, onSelect }: SnapshotStatsProps) {
   const unit = measureUnitLabel(measure, 'table')
   const noun = model.level === 'province' ? 'provinces' : 'districts'
   const top = model.rows[0]
@@ -52,7 +46,7 @@ export default function SnapshotStats({ model, measure, playbackActive, frameMs,
           <div className="flex items-baseline justify-between gap-3 px-3 py-2">
             <dt className="text-ink-2">Total</dt>
             <dd className="text-l font-semibold text-ink">
-              <Figure value={model.total} measure={measure} domain={model.domain} playbackActive={playbackActive} frameMs={frameMs} />
+              <Figure value={model.total} measure={measure} domain={model.domain} />
             </dd>
           </div>
         ) : (
@@ -62,7 +56,7 @@ export default function SnapshotStats({ model, measure, playbackActive, frameMs,
               <span className="block text-s text-ink-3">Unweighted; not a national rate</span>
             </dt>
             <dd className="text-l font-semibold text-ink">
-              <Figure value={model.mean} measure={measure} domain={model.domain} derived playbackActive={playbackActive} frameMs={frameMs} />
+              <Figure value={model.mean} measure={measure} domain={model.domain} derived />
             </dd>
           </div>
         )}
@@ -83,7 +77,7 @@ export default function SnapshotStats({ model, measure, playbackActive, frameMs,
                   {r.name}
                 </button>
                 <span className="text-ink">
-                  <Figure value={r.value} measure={measure} domain={model.domain} playbackActive={playbackActive} frameMs={frameMs} />
+                  <Figure value={r.value} measure={measure} domain={model.domain} />
                 </span>
               </dd>
             </div>
@@ -92,7 +86,7 @@ export default function SnapshotStats({ model, measure, playbackActive, frameMs,
         <div className="flex items-baseline justify-between gap-3 px-3 py-1.5">
           <dt className="text-ink-2">Median</dt>
           <dd className="text-ink">
-            <Figure value={model.median} measure={measure} domain={model.domain} derived playbackActive={playbackActive} frameMs={frameMs} />
+            <Figure value={model.median} measure={measure} domain={model.domain} derived />
           </dd>
         </div>
       </dl>

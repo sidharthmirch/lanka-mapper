@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, memo, useEffect, useMemo, useState } from 'react'
 import { CircleMarker, GeoJSON, Marker, Popup, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
 import type { Feature, FeatureCollection, Geometry, LineString, MultiLineString, MultiPolygon, Point, Polygon, Position } from 'geojson'
@@ -24,10 +24,6 @@ const PLANT_R_MIN = 2.5
 const LABEL_PANE = MAP_PANES.labels.name
 const LINE_PANE = MAP_PANES.lines.name
 const PLANT_PANE = MAP_PANES.plants.name
-/** At most this many names on a lifted region: up to two basins (largest first), then rivers by longest stretch. */
-const LIFT_NAMES = 4
-const LIFT_BASIN_NAMES = 2
-const NO_SHAPES: ReadonlyArray<Feature<Polygon | MultiPolygon>> = []
 /** Class on the line copies in the lift pane; globals.css clips it to the lifted region. */
 const LIFT_CLIPPED = 'region-lift-clipped'
 
@@ -57,9 +53,9 @@ interface MapDataLayersProps {
   isDark: boolean
   /**
    * The hovered region's lift: line copies drawn with its renderer, clipped to the region, rise with
-   * it; once `settled`, the names of the lines on it and the plants inside it are drawn there too.
+   * it, with the names and plants already drawn on it.
    */
-  lift?: { renderer: L.Renderer; features: ReadonlyArray<Feature<Geometry>>; settled: boolean }
+  lift?: { renderer: L.Renderer; features: ReadonlyArray<Feature<Geometry>> }
 }
 
 function useGeoLayer<T>(url: string, enabled: boolean): FeatureCollection<Geometry, T> | null {
@@ -441,78 +437,25 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
   const basinLimit = basinRankLimit(zoom)
   const basinNamed = (rank: number) => rank <= basinLimit && referenceParts.includes(basinPart(rank))
 
-  // Once settled: the longest stretch of each named river inside the lifted region, basins whose name point is inside, and plants inside.
+  // The lifted region carries the names already drawn on it, where they already are: rising never moves a name or adds one.
   const liftFeatures = lift?.features
-  const liftSettled = Boolean(lift?.settled)
   const liftShapes = useMemo(
     () => (liftFeatures ?? []).filter((f): f is Feature<Polygon | MultiPolygon> => f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon'),
     [liftFeatures],
   )
-  // A region still lifted keeps its names while the lift settles on another (a held region under a passing hover).
-  const namedShapes = useRef(NO_SHAPES)
-  const liftPolygons = useMemo(() => {
-    const next = liftSettled ? liftShapes : namedShapes.current.filter((shape) => liftShapes.includes(shape))
-    namedShapes.current = next.length > 0 ? next : NO_SHAPES
-    return namedShapes.current
-  }, [liftSettled, liftShapes])
   const liftLabels = useMemo(() => {
-    if (liftPolygons.length === 0) return []
-    const inside = (p: Position) => liftPolygons.some((poly) => booleanPointInPolygon(p as [number, number], poly))
+    if (liftShapes.length === 0) return []
+    const inside = (at: [number, number]) => liftShapes.some((poly) => booleanPointInPolygon([at[1], at[0]], poly))
     const labels: Array<{ kind: 'river' | 'basin'; name: string; at: [number, number]; angle: number }> = []
     if (showBasins && showBasinLabels) {
-      basinLabels
-        .filter((b) => referenceParts.includes(basinPart(b.rank)) && inside([b.at[1], b.at[0]]))
-        .sort((a, b) => a.rank - b.rank)
-        .slice(0, LIFT_BASIN_NAMES)
-        .forEach((b) => labels.push({ kind: 'basin', name: b.name, at: b.at, angle: 0 }))
+      for (const b of basinLabels) if (b.rank <= basinLimit && referenceParts.includes(basinPart(b.rank)) && inside(b.at)) labels.push({ kind: 'basin', name: b.name, at: b.at, angle: 0 })
     }
-    const riverSlots = LIFT_NAMES - labels.length
-    if (showRivers && showRiverLabels) {
-      const best = new Map<string, { run: Position[]; length: number }>()
-      for (const tier of tiers) {
-        for (const f of riverTiers[tier].features) {
-          const name = f.properties.name?.trim()
-          if (!name) continue
-          const parts = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates
-          for (const part of parts) {
-            let run: Position[] = []
-            const consider = () => {
-              if (run.length < 3) return
-              let length = 0
-              for (let i = 1; i < run.length; i += 1) length += Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1])
-              if (length > (best.get(name)?.length ?? 0)) best.set(name, { run, length })
-            }
-            for (const p of part) {
-              if (inside(p)) run.push(p)
-              else {
-                consider()
-                run = []
-              }
-            }
-            consider()
-          }
-        }
-      }
-      // A name needs room: only stretches at least a quarter of the region's span, the longest few.
-      const [minX, minY, maxX, maxY] = liftPolygons.reduce((b, poly) => {
-        const rings = poly.geometry.type === 'Polygon' ? [poly.geometry.coordinates[0]] : poly.geometry.coordinates.map((c) => c[0])
-        for (const ring of rings) for (const [x, y] of ring) b = [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)]
-        return b
-      }, [Infinity, Infinity, -Infinity, -Infinity])
-      const span = Math.hypot(maxX - minX, maxY - minY)
-      Array.from(best.entries())
-        // A basin already named after its river says it once.
-        .filter(([name, b]) => b.length >= span * 0.25 && !labels.some((l) => l.name === name))
-        .sort((a, b) => b[1].length - a[1].length)
-        .slice(0, riverSlots)
-        .forEach(([name, { run }]) => {
-          const place = lineLabelPlacement({ type: 'LineString', coordinates: run })
-          if (place) labels.push({ kind: 'river', name, ...place })
-        })
+    if (showRivers && showRiverLabels && referenceParts.includes(riverPart(1))) {
+      for (const l of riverLabels) if (inside(l.at)) labels.push({ kind: 'river', ...l })
     }
     return labels
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- partsKey stands for referenceParts; tiers follows it
-  }, [liftPolygons, showRivers, showRiverLabels, showBasins, showBasinLabels, riverTiers, basinLabels, partsKey])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- partsKey stands for referenceParts
+  }, [liftShapes, showRivers, showRiverLabels, showBasins, showBasinLabels, riverLabels, basinLabels, basinLimit, partsKey])
   const liftedPlants = useMemo(
     // Plants ride up with the lift at once: the lifted fill covers the originals, so waiting would blink them out.
     () => (liftShapes.length === 0 ? [] : visiblePlants.filter((f) => liftShapes.some((poly) => booleanPointInPolygon(f.geometry.coordinates as [number, number], poly)))),
@@ -575,9 +518,9 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
         <Marker key={`basin-label-${b.name}-${b.rank}`} position={b.at} icon={labelIcon(b.name, 'basin')} pane={LABEL_PANE} interactive={false} keyboard={false} />
       ))}
 
-      {/* Names and plants on the lifted region, drawn on it once it has settled. */}
+      {/* The region's names and plants again, on the lift. */}
       {liftRenderer && liftLabels.map((l) => (
-        <Marker key={`lift-label-${l.kind}-${l.name}`} position={l.at} icon={labelIcon(l.name, l.kind, l.angle, 'lift-label')} pane={MAP_PANES.lift.name} interactive={false} keyboard={false} />
+        <Marker key={`lift-label-${l.kind}-${l.name}`} position={l.at} icon={labelIcon(l.name, l.kind, l.angle)} pane={MAP_PANES.lift.name} interactive={false} keyboard={false} />
       ))}
       {liftRenderer && showPlants && liftedPlants.map((f, i) => {
         const [lon, lat] = f.geometry.coordinates

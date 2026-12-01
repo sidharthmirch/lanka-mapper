@@ -1087,7 +1087,6 @@ export default function HomePage() {
               onToggleCentroids={setShowCentroids}
               darkMode={isDarkMode}
               mapPlaybackActive={mapPlaybackActive}
-              mapPlaybackFrameMs={mapPlaybackFrameMs}
               mapViewportPlacement={mapViewportPlacement}
               onMapViewportPlacementChange={setMapViewportPlacement}
               openRequestId={inspectorOpenRequest}

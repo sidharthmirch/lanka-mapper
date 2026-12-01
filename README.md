@@ -36,6 +36,7 @@ npm test                    # vitest unit tests
 npm run lint
 npm run validate            # offline data checks; also run before every deploy
 npm run validate:upstream   # checks against upstream sources (run daily in data-refresh.yml)
+npm run validate:catalog    # naming and search rules over the whole catalogue (daily; warns on deploy)
 npx playwright test         # end-to-end specs in tests/; set PLAYWRIGHT_BASE_URL for a running server
 ```
 

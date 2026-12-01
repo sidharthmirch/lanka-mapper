@@ -149,6 +149,8 @@ describe('classes through playback', () => {
     const early = snapshot()
     expect(useAppStore.getState().applyMapYearFromSeries(2010)).toBe(true)
     const late = snapshot()
+    useAppStore.getState().applyMapInterpolatedFrame(2005, 2010, 0.4)
+    const before = snapshot()
     useAppStore.getState().applyMapInterpolatedFrame(2005, 2010, 0.5)
     const mid = snapshot()
 
@@ -156,12 +158,11 @@ describe('classes through playback', () => {
     expect(late.base.classification).toEqual(early.base.classification)
     expect(mid.base.classification).toEqual(early.base.classification)
     expect(late.frame.classCounts).not.toEqual(early.frame.classCounts)
-    expect(useAppStore.getState().mapFrame).toEqual({ y0: 2005, y1: 2010, t: 0.5 })
-    // The frame interpolates displayed rates, so every value sits between its two data years.
-    const colombo = mid.frame.byName.get('colombo')!
+    expect(useAppStore.getState().mapFrame).toEqual({ y0: 2005, y1: 2010, t: 1 })
+    // A frame between two data years shows the nearer year's published figure, never one in between.
     const at = (y: number) => late.base.series.values.Colombo[y]
-    expect(colombo.value).toBeGreaterThan(Math.min(at(2005), at(2010)))
-    expect(colombo.value).toBeLessThan(Math.max(at(2005), at(2010)))
+    expect(before.frame.byName.get('colombo')!.value).toBe(at(2005))
+    expect(mid.frame.byName.get('colombo')!.value).toBe(at(2010))
   })
 })
 

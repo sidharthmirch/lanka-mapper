@@ -23,6 +23,7 @@ import { DEFAULT_GRADIENT_ID, isGradientPresetId } from '@/lib/uiThemePresets'
 import { buildMapDataAtYear, buildMapDataInterpolated } from '@/lib/mapInterpolation'
 import { defaultPlotSeries as defaultPlotSeriesFor } from '@/lib/seriesOrder'
 import { canonicalProvinceName, isProvinceName, provinceOfDistrict } from '@/lib/regionNames'
+import { resolveDistrict } from '@/lib/regions'
 import type { ValueMode } from '@/lib/displayedValues'
 import type { SourceView } from '@/lib/sourceInventory'
 import { NO_FILTERS, type DatasetFilters } from '@/lib/datasetFilters'
@@ -276,7 +277,9 @@ export function fitRegionsToLevel(
         return up
       }
     } else if (level === 'district' && !province) {
-      return name
+      // A name that is no district (a mistyped link) is dropped, not kept as a selection nothing matches.
+      const district = resolveDistrict(name)
+      if (district) return district
     }
     dropped.push({ name, pinned })
     return null
@@ -294,10 +297,16 @@ export function fitRegionsToLevel(
   const notes: string[] = []
   if (moved.length > 0) notes.push(`This dataset is by province: ${moved.join(', ')}.`)
   if (dropped.length > 0) {
-    const what = [dropped.some((d) => !d.pinned) && 'selection', dropped.some((d) => d.pinned) && 'comparison'].filter(Boolean).join(' and ')
+    const selectionGone = dropped.some((d) => !d.pinned)
+    const pinsGone = dropped.some((d) => d.pinned)
+    // "Comparison cleared" only when no pin is left; otherwise say the rest were kept.
+    const pinsLeft = comparisonRegions.length > 0
+    const what = selectionGone && pinsGone ? (pinsLeft ? 'selection cleared, the other pins kept' : 'selection and comparison cleared')
+      : selectionGone ? 'selection cleared'
+        : pinsLeft ? 'removed from the comparison' : 'comparison cleared'
     notes.push(level === 'national'
-      ? `This dataset has one figure for the whole country; ${what} cleared.`
-      : `${listNames(dropped.map((d) => d.name))} ${dropped.length > 1 ? 'are' : 'is'} not in this dataset; ${what} cleared.`)
+      ? `This dataset has one figure for the whole country; ${what}.`
+      : `${listNames(dropped.map((d) => d.name))} ${dropped.length > 1 ? 'are' : 'is'} not in this dataset; ${what}.`)
   }
   const isProvince = level === 'province'
   return {
@@ -780,11 +789,15 @@ export const useAppStore = create<AppState>()(
             return
           }
 
-          const data = buildMapDataInterpolated(seriesData, y0, y1, t, level)
+          // Every figure on screen is a published one: between two data years the map shows the nearer year,
+          // never a value in between labelled with a year it does not belong to. Only the scrubber moves evenly.
+          const snapped = t < 0.5 ? 0 : 1
+          const shown = get().mapFrame
+          if (shown && shown.y0 === y0 && shown.y1 === y1 && shown.t === snapped) return
+          const data = buildMapDataInterpolated(seriesData, y0, y1, snapped, level)
           if (data.length === 0) return
 
-          // The frame lets the model interpolate rates between data years; breaks stay fixed, colours snap by class (R5.5).
-          set({ data, mapFrame: { y0, y1, t } })
+          set({ data, mapFrame: { y0, y1, t: snapped } })
         },
       }),
       {
