@@ -37,7 +37,7 @@ node scripts/pipeline/snapshot-catalogs.mjs    # catalogs only, no git
 node scripts/pipeline/snapshot-population.mjs  # CBSL mid-year population only, no git
 node scripts/pipeline/validate.mjs             # the gate
 node scripts/pipeline/status.mjs print         # what the UI will see
-node --test scripts/pipeline/test/             # unit tests (no npm install needed)
+node --test "scripts/pipeline/test/*.test.mjs"  # unit tests (no npm install needed)
 LANKA_MAPPER_PUSH=0 scripts/pipeline/refresh.sh all   # full run, commit locally, no push
 ```
 
