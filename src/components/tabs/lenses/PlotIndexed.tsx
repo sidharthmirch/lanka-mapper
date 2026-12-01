@@ -45,12 +45,14 @@ export default function PlotIndexed(props: LensViewProps) {
 
   return (
     <>
-      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-        <span className="unit">index, {indexed.baseYear} = 100 for each series</span>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="text-s text-ink-3">compares growth, not size · 200 = doubled since {indexed.baseYear}</span>
-          <ChangeBaseSelect label="Base year" />
-        </span>
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+        <span className="unit">Index, {indexed.baseYear} = 100 · 200 means doubled</span>
+        <ChangeBaseSelect
+          label="Base year"
+          choices={years}
+          inUse={indexed.baseYear}
+          autoLabel={`${indexed.baseYear}, first shared year`}
+        />
       </div>
       <div ref={ref} className="min-h-[280px] flex-1" data-testid="plot-canvas" role="figure" aria-label={`Indexed lines, ${indexed.baseYear} = 100: ${title}`} aria-describedby={summaryId}>
         {width > 0 && (
@@ -85,14 +87,11 @@ export default function PlotIndexed(props: LensViewProps) {
           </svg>
         )}
       </div>
-      <LensCaption>
-        {indexed.baseYear === changeBase
-          ? `Base year ${indexed.baseYear}, as chosen.`
-          : `Base year ${indexed.baseYear}: the first year every drawn series has a positive value.`}
-        {indexed.omitted.count > 0
-          ? ` Not drawn, no positive value in ${indexed.baseYear === changeBase ? indexed.baseYear : 'a shared year'}: ${omittedText(indexed.omitted.names)}.`
-          : ''}
-      </LensCaption>
+      {indexed.omitted.count > 0 && (
+        <LensCaption>
+          Not drawn, no positive value in {indexed.baseYear === changeBase ? indexed.baseYear : 'a shared year'}: {omittedText(indexed.omitted.names)}.
+        </LensCaption>
+      )}
     </>
   )
 }

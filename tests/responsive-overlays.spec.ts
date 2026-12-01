@@ -99,6 +99,8 @@ test('viewport framing controls preserve placement and reset the active framing'
   await expect.poll(async () => Number(await map.getAttribute('data-map-frame-x'))).toBeGreaterThan(0.5)
   await page.getByRole('button', { name: 'Close Top Regions' }).click()
   await expect.poll(async () => Number(await map.getAttribute('data-map-frame-x'))).toBeCloseTo(0.5, 1)
+  // Map framing lives in the collapsed "Map options" section.
+  await page.getByRole('button', { name: 'Map options' }).click()
   await page.getByRole('radio', { name: 'Right' }).click()
   await expect(page.getByRole('radio', { name: 'Right' })).toHaveAttribute('aria-checked', 'true')
   const requestedRight = Number(await map.getAttribute('data-map-frame-x'))
@@ -119,7 +121,7 @@ test('mobile portrait keeps map time card clear of collapsed sidebar rail', asyn
       return Math.round(x * y)
     }
     const playerPanel = document.querySelector('[data-testid="map-time-toolbar"]')
-    const expandButton = document.querySelector('[aria-label="Expand sidebar"]')
+    const expandButton = document.querySelector('[aria-label="Expand inspector"]')
     const sidebarRail = expandButton?.closest('[class*="fixed"]') ?? null
     if (!playerPanel || !sidebarRail) {
       return { missing: true, overlap: 0, playerRight: 0, railLeft: 0 }
@@ -166,7 +168,7 @@ test('every supported viewport has a fully usable, non-overflowing map canvas', 
       const canvas = document.querySelector('.leaflet-container canvas')
       const canvasRect = canvas?.getBoundingClientRect()
       const recenter = rect('[data-map-overlay-role="recenter"]')
-      const expand = document.querySelector('[aria-label="Expand sidebar"]')
+      const expand = document.querySelector('[aria-label="Expand inspector"]')
       const rail = visible(expand) ? expand?.closest('.fixed')?.getBoundingClientRect() ?? null : null
       const header = document.querySelector('[data-testid="command-surface"]')?.getBoundingClientRect() ?? null
       const legend = rect('[data-map-overlay-role="legend"]')
@@ -213,9 +215,9 @@ test.describe('coarse-pointer inspector ergonomics', () => {
   test('phone first load moves no focus and shows no tooltip', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await openTimeMapDataset(page, '&region=Colombo')
-    await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Expand inspector' })).toBeVisible()
     await expect(page.getByRole('tooltip')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Expand sidebar' })).not.toBeFocused()
+    await expect(page.getByRole('button', { name: 'Expand inspector' })).not.toBeFocused()
     // The phone readout docks in the timeline band, below the fitted island.
     const band = await page.locator('[data-map-overlay-role="timeline"]').evaluate((el) => el.contains(document.querySelector('[data-map-overlay-role="selection"]')))
     expect(band).toBe(true)
@@ -225,10 +227,10 @@ test.describe('coarse-pointer inspector ergonomics', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')
     await page.waitForSelector('.leaflet-container', { timeout: 30000 })
-    const opener = page.getByRole('button', { name: 'Expand sidebar' })
+    const opener = page.getByRole('button', { name: 'Expand inspector' })
     await opener.focus()
     await opener.click()
-    const dialog = page.getByRole('dialog', { name: 'Dataset inspector' })
+    const dialog = page.getByRole('dialog', { name: 'Inspector', exact: true })
     await expect(dialog).toBeVisible()
     await expect(page.locator('.leaflet-container')).toBeVisible()
     await expect(dialog.getByLabel('Map-compatible datasets')).toBeVisible()
@@ -237,12 +239,12 @@ test.describe('coarse-pointer inspector ergonomics', () => {
     await expect(opener).toBeFocused()
     await opener.click()
     await expect(dialog).toBeVisible()
-    await page.getByRole('button', { name: 'Dismiss dataset inspector' }).click({ position: { x: 8, y: 8 } })
+    await page.getByRole('button', { name: 'Close inspector' }).click({ position: { x: 8, y: 8 } })
     await expect(dialog).toHaveCount(0)
     await expect(opener).toBeFocused()
     // Measure after the tweened rail transition settles, not a transient transformed rectangle.
     await page.waitForTimeout(450)
-    const targets = await page.evaluate(() => ['[aria-label="Expand sidebar"]', '[aria-label="Random dataset"]', '[aria-label="Region shading"]', '[data-map-overlay-role="recenter"]'].map((selector) => {
+    const targets = await page.evaluate(() => ['[aria-label="Expand inspector"]', '[aria-label="Random dataset"]', '[aria-label="Region shading"]', '[data-map-overlay-role="recenter"]'].map((selector) => {
       const element = document.querySelector<HTMLElement>(selector)
       const target = selector === '[aria-label="Region shading"]'
         ? element?.closest<HTMLElement>('[data-touch-target]') ?? element
@@ -268,10 +270,10 @@ test.describe('coarse-pointer inspector ergonomics', () => {
       viewport: { width: 390, height: 844 },
       open: async (page) => {
         await openTimeMapDataset(page, '&region=Colombo')
-        await page.getByRole('button', { name: 'Expand sidebar' }).click()
-        await page.getByRole('dialog', { name: 'Dataset inspector' }).getByRole('button', { name: /^Layers/ }).click()
+        await page.getByRole('button', { name: 'Expand inspector' }).click()
+        await page.getByRole('dialog', { name: 'Inspector', exact: true }).getByRole('button', { name: /^Layers/ }).click()
       },
-      selector: '[role="dialog"][aria-label="Dataset inspector"] :is(button:not([disabled]), a[href], input:not([disabled]), [role="combobox"], [role="radio"], [role="switch"])',
+      selector: '[role="dialog"][aria-label="Inspector"] :is(button:not([disabled]), a[href], input:not([disabled]), [role="combobox"], [role="radio"], [role="switch"])',
     },
     {
       name: 'global header and movable-panel actions',

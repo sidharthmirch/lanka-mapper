@@ -92,12 +92,12 @@ export function omittedText(names: readonly string[], shown = 6): string {
   return names.length > shown ? `${head} and ${names.length - shown} more` : head
 }
 
-/** Year chooser for lenses that show one year (ranked). Keyboard operable; follows the shared year. */
-export function YearSelect({ years, year, onChange, id }: { years: readonly number[]; year: number; onChange: (y: number) => void; id: string }) {
+/** A labelled year chooser on a lens (the slope's two ends). Keyboard operable. */
+export function YearSelect({ years, year, onChange, id, label = 'Year' }: { years: readonly number[]; year: number; onChange: (y: number) => void; id: string; label?: string }) {
   if (years.length < 2) return <span className="num text-m font-bold text-ink">{year}</span>
   return (
     <span className="flex items-center gap-1.5">
-      <label htmlFor={id} className="label">Year</label>
+      <label htmlFor={id} className="text-s text-ink-2">{label}</label>
       <select
         id={id}
         data-touch-target

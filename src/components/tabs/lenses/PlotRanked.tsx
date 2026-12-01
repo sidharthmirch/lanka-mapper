@@ -1,19 +1,18 @@
 'use client'
 
-import { useId, useMemo } from 'react'
+import { useMemo } from 'react'
 import { formatShare, formatValue, measureUnitLabel } from '@/lib/formatDataValue'
 import { extent } from 'd3-array'
 import { scaleLinear } from 'd3-scale'
 import { rankedAt, rankedMark } from '@/lib/plotLens'
-import { hoverHandlers, LensCaption, lensYear, omittedText, YearSelect, type LensViewProps } from './lensShared'
+import { hoverHandlers, LensCaption, lensYear, omittedText, type LensViewProps } from './lensShared'
 
 /**
  * Ranked: every series at one year, largest first, on a common zero baseline
  * (D5, D11, D15, D39). Index points have no true zero, so they get dots. The
  * selected region sits on the plate; pinned regions are outlined dashed.
  */
-export default function PlotRanked({ seriesData, years, measure, profile, selectedKey, compared, hoveredKey, currentYear, onSelectRegion, onYearChange, summaryId, title }: LensViewProps) {
-  const selectId = useId()
+export default function PlotRanked({ seriesData, years, measure, profile, selectedKey, compared, hoveredKey, currentYear, onSelectRegion, summaryId, title }: LensViewProps) {
   const year = lensYear(years, currentYear)
   const ranked = useMemo(() => (year === undefined ? null : rankedAt(seriesData, year)), [seriesData, year])
   if (!ranked || year === undefined) return null
@@ -35,7 +34,6 @@ export default function PlotRanked({ seriesData, years, measure, profile, select
     <>
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <span className="unit">{unit || 'value'}{mark === 'bar' ? ' · bars start at zero' : ' · dots: index points have no zero'}</span>
-        <YearSelect id={selectId} years={years} year={year} onChange={onYearChange} />
       </div>
       <div
         className="flex-1 sm:min-h-0 sm:overflow-y-auto"
@@ -81,7 +79,7 @@ export default function PlotRanked({ seriesData, years, measure, profile, select
                     )}
                   </span>
                   <span className={`num col-start-3 row-start-1 text-right sm:col-start-4 ${isSelected ? 'font-bold text-ink' : 'text-ink-2'}`}>
-                    {formatValue(r.value, measure, 'inline', { withUnit: false, domain })}
+                    {formatValue(r.value, measure, 'table', { domain })}
                     {total && isPart.has(r.name) ? <span className="unit"> · {formatShare(r.value / total)}</span> : null}
                   </span>
                 </button>

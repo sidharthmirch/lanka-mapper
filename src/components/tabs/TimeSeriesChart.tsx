@@ -42,6 +42,7 @@ import { sourceLine } from '@/lib/sourceLabels'
 import type { ValueQuality } from '@/lib/qualityRegister'
 import { hoverEnter, hoverLeave, useHoveredRegion } from '@/store/hover'
 import { useAppStore } from '@/store'
+import { useDisplayedValues } from '@/hooks/useDisplayedValues'
 import SuspectMark from '@/components/ui/SuspectMark'
 import { themeTokens } from '@/lib/themeTokens'
 
@@ -82,6 +83,15 @@ const X_PAD = 12
 const YEAR_LABEL_GAP = 36
 
 type Row = Record<string, number | null>
+
+/** Lenses with no time axis, or with one column per data year: an evenly spaced year scrubber matches them. */
+const COLUMN_LENSES: ReadonlySet<PlotLensId> = new Set<PlotLensId>(['ranked', 'strip', 'heatmap'])
+
+/** The subject of a dataset name without its breakdown: "Population by District (Census)" → "Population". */
+function shortSubject(name: string): string {
+  const cut = name.replace(/\s+by\s+(district|province|month|year)\b.*$/i, '').replace(/\s*\([^)]*\)\s*$/, '').trim()
+  return cut || name
+}
 
 /**
  * The dataset's own description, shown beside the chart: it carries the
@@ -283,10 +293,12 @@ export default function TimeSeriesChart({
   const labelChars = narrowCanvas ? 10 : 16
   // On a phone the labels would take half the canvas; the legend chips below carry the same names and values.
   const directLabels = canvasSize.width >= 360
+  // A dataset of one series: the heading names it, so its end label is the value alone and needs less room.
+  const single = names.length === 1 && rendered.length === 1
   // Plot area inside the canvas: value labels on the left, years below, direct labels in the right margin.
   const plotArea = {
     left: 4 + Y_AXIS_W,
-    right: Math.max(4 + Y_AXIS_W + 1, canvasSize.width - (!directLabels ? 12 : narrowCanvas ? 96 : 150)),
+    right: Math.max(4 + Y_AXIS_W + 1, canvasSize.width - (!directLabels ? 12 : single ? 84 : narrowCanvas ? 96 : 150)),
     top: 18,
     bottom: Math.max(19, canvasSize.height - 4 - X_AXIS_H),
   }
@@ -326,7 +338,7 @@ export default function TimeSeriesChart({
   ].filter(Boolean).join(' · ')
   const allValues = useMemo(() => Object.values(seriesData).flatMap((v) => Object.values(v)).filter(Number.isFinite), [seriesData])
   const formatInline = useCallback(
-    (v: number) => formatValue(v, measure, 'inline', { domain: plotMode === 'line' ? domainValues : allValues, withUnit: false }),
+    (v: number) => formatValue(v, measure, 'table', { domain: plotMode === 'line' ? domainValues : allValues }),
     [measure, plotMode, domainValues, allValues],
   )
   const shortLabels = useMemo(() => shortSeriesLabels(names), [names])
@@ -336,6 +348,7 @@ export default function TimeSeriesChart({
   const slopeEnds = useMemo(() => (shownLens === 'slope' ? slopeEndpoints(seriesData, lensYears) : null), [shownLens, seriesData, lensYears])
 
   const changeBase = useAppStore((st) => st.changeBase)
+  const caveat = useDisplayedValues().decision?.note ?? null
   const summary = useMemo(() => {
     const first = lensYears[0]
     const last = lensYears[lensYears.length - 1]
@@ -545,8 +558,15 @@ export default function TimeSeriesChart({
   }
 
   // The visible heading drops the dataset name the rail already shows; the text summary keeps the full title.
+  // A heading that would be only a unit ("Persons") or a rate's denominator ("per km² of land") names the subject first.
   const headingRest = datasetName && measureTitle.startsWith(datasetName) ? measureTitle.slice(datasetName.length).replace(/^[\s,]+/, '') : measureTitle
-  const headingMeasure = headingRest ? headingRest.charAt(0).toUpperCase() + headingRest.slice(1) : measureTitle
+  const subject = metric ?? shortSubject(datasetName)
+  const headingText = !headingRest || headingRest === unitCaption
+    ? subject
+    : /^per\s/i.test(headingRest)
+      ? `${subject} ${headingRest}`
+      : headingRest
+  const headingMeasure = headingText.charAt(0).toUpperCase() + headingText.slice(1)
   const headerTitle = (
     <div className="min-w-0">
       {/* The rail already names the dataset; the card heads with what is plotted, over which years. */}
@@ -595,10 +615,11 @@ export default function TimeSeriesChart({
           fallbackNote={resolved.fellBack && lens ? `${PLOT_LENS_LABELS[lens]} isn’t available here: ${resolved.reason}` : null}
           onChange={(next) => onLensChange?.(next)}
         />
-        {/* The shared year, stepped and scrubbed here as on the Table tab; every lens marks it. */}
-        {filteredYears.length > 1 && (
+        {/* The shared year, stepped here as on the Table tab; the slope picks its own two years. A chart drawn on a
+            time axis keeps the steps and plate only, since an evenly spaced scrubber would not line up with it. */}
+        {filteredYears.length > 1 && shownLens !== 'slope' && (
           <div className="mt-2">
-            <YearBar label="Plot" testId="plot" year={currentYear} years={filteredYears} compact={narrowCanvas} onChange={onYearChange} />
+            <YearBar label="Plot" testId="plot" year={currentYear} years={filteredYears} compact={narrowCanvas} scrubber={COLUMN_LENSES.has(shownLens)} onChange={onYearChange} />
           </div>
         )}
 
@@ -743,7 +764,10 @@ export default function TimeSeriesChart({
                           className="num"
                           pointerEvents="none"
                         >
-                          {`${labelOf(l.name).length > labelChars ? `${labelOf(l.name).slice(0, labelChars - 1)}…` : labelOf(l.name)} ${formatValue(l.value, measure, 'inline', { withUnit: false, domain: domainValues })}`}
+                          {/* One line needs no name (the heading says what it is); a labelled point carries the table's digits. */}
+                          {single
+                            ? formatValue(l.value, measure, 'table', { domain: domainValues })
+                            : `${labelOf(l.name).length > labelChars ? `${labelOf(l.name).slice(0, labelChars - 1)}…` : labelOf(l.name)} ${formatValue(l.value, measure, 'table', { domain: domainValues })}`}
                         </text>
                       ))}
                       {/* The hovered year's points: a click on one selects its series (and, like any click, moves the year). */}
@@ -778,6 +802,7 @@ export default function TimeSeriesChart({
                     </div>
                   )}
                 </div>
+                {!(single && directLabels) && (
                 <ul aria-label="Plotted series. Select one to select it on the map." className="mt-2 flex flex-wrap gap-1.5">
                   {rendered.map((name) => {
                     const isSelected = name === selectedKey
@@ -809,13 +834,14 @@ export default function TimeSeriesChart({
                           <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-surface" style={{ background: dim ? chrome.muted : colorOf.get(name) }} />
                           <span>{name}</span>
                           {latest !== undefined && (
-                            <span className={`num ${isSelected ? 'text-plate-ink' : 'text-ink-3'}`}>{formatValue(seriesData[name][latest], measure, 'inline', { withUnit: false, domain: domainValues })}</span>
+                            <span className={`num ${isSelected ? 'text-plate-ink' : 'text-ink-3'}`}>{formatValue(seriesData[name][latest], measure, 'table', { domain: domainValues })}</span>
                           )}
                         </button>
                       </li>
                     )
                   })}
                 </ul>
+                )}
               </>
             )}
           </>
@@ -833,6 +859,8 @@ export default function TimeSeriesChart({
             {shownLens === 'indexed' && <PlotIndexed {...lensProps} />}
           </div>
         )}
+        {/* The dataset's curated caveat (the map legend shows the same line), so a boundary change is not read as a crash. */}
+        {caveat && <p data-testid="plot-caveat" className="mt-1.5 text-s text-ink-2">{caveat}</p>}
       </div>
     </Box>
   )

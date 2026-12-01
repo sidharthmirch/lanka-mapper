@@ -1,12 +1,12 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { Box, Chip, FormControl, MenuItem, Select, Typography } from '@mui/material'
 import type { AppTab, DatasetManifestEntry, MeasureSpec } from '@/types'
 import { sourceCarrier, sourceLine } from '@/lib/sourceLabels'
-import { measureUnitLabel, MISSING_VALUE } from '@/lib/formatDataValue'
+import { formatCount, measureUnitLabel, MISSING_VALUE } from '@/lib/formatDataValue'
 import { formatDataTime, formatObservationPeriod, parseDataTime } from '@/lib/freshness'
 import { getParseDiagnostics } from '@/services/dataService'
 import { datasetQualityEntries } from '@/lib/qualityRegister'
@@ -34,6 +34,8 @@ interface DatasetSummaryProps {
   onRandomPick?: () => void
   randomDisabled?: boolean
   onViewSource: () => void
+  /** Controls that change what the view means ("Show as"), placed straight under the picker and metric. */
+  afterPicker?: ReactNode
 }
 
 const KIND_LABEL: Record<MeasureSpec['kind'], string> = {
@@ -65,6 +67,7 @@ export default function DatasetSummary({
   onRandomPick,
   randomDisabled = false,
   onViewSource,
+  afterPicker,
 }: DatasetSummaryProps) {
   // The inventory source this dataset was pulled from (Sources tab detail view).
   const inventorySource = active ? getSource(sourceIdForDataset(active.id) ?? '') : undefined
@@ -106,7 +109,15 @@ export default function DatasetSummary({
   const recency = active ? datasetRecency(active) : null
   const pickerLabel = currentTab === 'map' ? 'Map-compatible datasets' : currentTab === 'plots' ? 'Datasets with a time series' : 'All datasets'
 
-  const pickerNoun = currentTab === 'map' ? 'datasets can be mapped' : currentTab === 'plots' ? 'datasets have a time series' : 'datasets'
+  const one = compatibleCount === 1
+  const pickerNoun = currentTab === 'map'
+    ? (one ? 'dataset can be mapped' : 'datasets can be mapped')
+    : currentTab === 'plots'
+      ? (one ? 'dataset has a time series' : 'datasets have a time series')
+      : (one ? 'dataset' : 'datasets')
+  const countText = compatibleCount > MAX_OPTIONS
+    ? `${formatCount(compatibleCount)} ${pickerNoun}; the list shows the first ${MAX_OPTIONS}.`
+    : `${formatCount(compatibleCount)} ${pickerNoun}.`
 
   // Rows the data layer left out of this year's regions (totals, unknown labels).
   const diagnostics = active ? getParseDiagnostics()[`${active.path}@${year}`] : undefined
@@ -167,15 +178,35 @@ export default function DatasetSummary({
           ))}
         </Select>
       </FormControl>
-      <p className="text-s text-ink-3">
-        {compatibleCount > MAX_OPTIONS ? `First ${MAX_OPTIONS} of ${compatibleCount}` : compatibleCount} {pickerNoun}.{' '}
+      {manifest.length > 0 && <p className="text-s text-ink-3">
+        {countText}{' '}
         {filtering ? (
           <>
             Filtered to {filterText}.{' '}
             <button type="button" onClick={clearFilters} className="font-semibold text-link underline underline-offset-[3px]">Clear filters</button>
           </>
         ) : 'Search finds any dataset.'}
-      </p>
+      </p>}
+
+      {metrics.length > 1 && (
+        <FormControl fullWidth size="small" variant="outlined">
+          <span id="metric-label" className="label mb-1 block">Metric</span>
+          <Select
+            labelId="metric-label"
+            value={metric ?? ''}
+            onChange={(event) => onMetricChange(event.target.value)}
+            sx={{ borderRadius: '3px', '& .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--rule-strong)' } }}
+          >
+            {metrics.map((m) => (
+              <MenuItem key={m} value={m} className="mx-1 my-0.5 rounded">
+                <Typography variant="body2" className="font-semibold">{m}</Typography>
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+      )}
+
+      {afterPicker}
 
       {active && domain && (
         <section aria-labelledby="related-heading" data-testid="related-datasets" className="rounded border border-rule">
@@ -210,28 +241,10 @@ export default function DatasetSummary({
           )}
           {related.length > RELATED_PREVIEW && (
             <button type="button" onClick={() => setRelatedOpen((v) => !v)} aria-expanded={relatedOpen} className="w-full border-t border-rule px-2 py-1 text-left text-s font-semibold text-link hover:bg-fill">
-              {relatedOpen ? 'Show fewer' : `Show all ${related.length} in ${domain.label}`}
+              {relatedOpen ? 'Show fewer' : `Show ${related.length - RELATED_PREVIEW} more`}
             </button>
           )}
         </section>
-      )}
-
-      {metrics.length > 1 && (
-        <FormControl fullWidth size="small" variant="outlined">
-          <span id="metric-label" className="label mb-1 block">Metric</span>
-          <Select
-            labelId="metric-label"
-            value={metric ?? ''}
-            onChange={(event) => onMetricChange(event.target.value)}
-            sx={{ borderRadius: '3px', '& .MuiOutlinedInput-notchedOutline': { borderColor: 'var(--rule-strong)' } }}
-          >
-            {metrics.map((m) => (
-              <MenuItem key={m} value={m} className="mx-1 my-0.5 rounded">
-                <Typography variant="body2" className="font-semibold">{m}</Typography>
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
       )}
 
       {active && (
@@ -247,7 +260,7 @@ export default function DatasetSummary({
               {latest ? <>Latest observation <span className="num">{latest}</span></> : null}
               {recency?.overdue && recency.ageYears !== null ? <>, <span className="num">{formatAge(recency.ageYears * 365.25 * 86_400_000)}</span> old ({cadenceLabel(recency, active.tags?.includes('census'))})</> : null}
               {latest && fetched ? ' · ' : null}
-              {fetched ? <span className="text-ink-3">fetched <span className="num">{formatDataTime(fetched, false)}</span></span> : null}
+              {fetched ? <span className="text-ink-3">retrieved <span className="num">{formatDataTime(fetched, false)}</span></span> : null}
             </p>
           )}
           {diagnostics && (diagnostics.totals.length > 0 || diagnostics.dropped.length > 0) && (

@@ -37,8 +37,8 @@ test('table tab ranks regions for the shared year', async ({ page }) => {
   const table = page.getByTestId('region-table')
   await expect(table.locator('tbody tr')).toHaveCount(25)
   await expect(table.locator('tbody tr').first()).toContainText('Colombo')
-  // Grouped full precision, never compact or ungrouped, in the table (#, District, Province, value).
-  await expect(table.locator('tbody tr').first().locator('td').nth(3)).toHaveText(/^\d{1,3}(?:,\d{3}){2}$/)
+  // Grouped full precision, never compact or ungrouped, in the table (#, District, Province, the ranked rate, the published value).
+  await expect(table.locator('tbody tr').first().locator('td').nth(4)).toHaveText(/^\d{1,3}(?:,\d{3}){2}$/)
   // Sorting by Province groups the districts under one subtotal row per province.
   await table.getByRole('button', { name: 'Province' }).click()
   await expect(table.getByTestId('table-province-group')).toHaveCount(9)

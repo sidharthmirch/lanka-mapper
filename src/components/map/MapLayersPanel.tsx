@@ -11,9 +11,11 @@ import { useAppStore } from '@/store'
 import { PLANT_CATEGORIES, plantCategory, REFERENCE_LAYER_STYLE, REFERENCE_PARTS } from '@/lib/mapLayerPalette'
 import { formatCount, formatValue } from '@/lib/formatDataValue'
 import CebLivePanel from '@/components/map/CebLivePanel'
+import { FloatingPanelControls } from '@/components/map/FloatingPanel'
 
 const PUBLIC_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
-const MEGAWATTS: MeasureSpec = { kind: 'quantity', unit: 'MW', scale: 1, additive: true }
+/** The total shown is a sum of nameplate capacities: whole megawatts say all it can. */
+const WHOLE_MEGAWATTS: MeasureSpec = { kind: 'quantity', unit: 'MW', scale: 1, additive: true, sourceDecimals: 0 }
 
 function LayerSwitch({ swatch, label, hint, checked, onChange, children }: {
   swatch: ReactNode
@@ -130,10 +132,16 @@ export default function MapLayersPanel({ isDark }: { isDark: boolean }) {
 
   return (
     <section
-      aria-label="Map layers"
+      aria-labelledby="map-layers-heading"
       data-testid="map-layers-panel"
-      className="pointer-events-auto max-h-[min(34rem,calc(100dvh-16rem))] min-h-0 w-full overflow-y-auto rounded border border-rule bg-surface p-2 shadow-float"
+      // Takes the height left under the legend; only the switches scroll, the heading stays.
+      className="pointer-events-auto flex min-h-0 w-full flex-col rounded border border-rule bg-surface shadow-float"
     >
+      <div className="flex shrink-0 items-center gap-1 border-b border-rule py-1 pl-3 pr-1">
+        <h2 id="map-layers-heading" className="min-w-0 flex-1 font-semi text-m font-bold text-ink">Map layers</h2>
+        <FloatingPanelControls />
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-2">
       <h3 className="label px-1.5 pb-0.5">Water</h3>
       <LayerSwitch
         swatch={<span className="h-[3px] w-4 rounded-full" style={{ background: ref.river }} />}
@@ -188,7 +196,7 @@ export default function MapLayersPanel({ isDark }: { isDark: boolean }) {
           })}
         </div>
         <p className="text-s text-ink-3">
-          {shownMw ? <><span className="num">{formatCount(shownMw.count)}</span> plants, <span className="num">{formatValue(shownMw.mw, MEGAWATTS, 'tooltip')}</span> shown. </> : null}
+          {shownMw ? <><span className="num">{formatCount(shownMw.count)}</span> plants, <span className="num">{formatValue(shownMw.mw, WHOLE_MEGAWATTS, 'tooltip')}</span> shown. </> : null}
           Circle area is capacity; a dashed circle is an approximate site.
         </p>
       </LayerSwitch>
@@ -231,6 +239,7 @@ export default function MapLayersPanel({ isDark }: { isDark: boolean }) {
           {s.showBasins && 'River basins: HydroSHEDS/HydroBASINS © World Wildlife Fund, Inc.; basin names: Irrigation Department of Sri Lanka.'}
         </p>
       )}
+      </div>
     </section>
   )
 }

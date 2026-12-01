@@ -13,6 +13,7 @@ import {
 } from '@/lib/freshness'
 import { usePipelineStatus } from '@/hooks/usePipelineStatus'
 import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined'
+import { FloatingPanelControls } from '@/components/map/FloatingPanel'
 
 const PUBLIC_BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? ''
 
@@ -49,6 +50,13 @@ export default function CebLivePanel({ docked = false }: { docked?: boolean }) {
   const [data, setData] = useState<CebData | null>(null)
   const [failed, setFailed] = useState(false)
   const { status: pipeline } = usePipelineStatus()
+  // Floating on the map, the heading row ends with the panel's move and close buttons.
+  const heading = (
+    <div className="-mr-1 -mt-1 flex items-center gap-1">
+      <h3 className="min-w-0 flex-1 font-semi text-m font-bold text-ink">Generation mix</h3>
+      <FloatingPanelControls />
+    </div>
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -68,6 +76,7 @@ export default function CebLivePanel({ docked = false }: { docked?: boolean }) {
   if (failed) {
     return (
       <div className={`${card} border-rule text-s text-ink-2`}>
+        {!docked && heading}
         <p className="text-m font-semibold text-ink">Generation mix unavailable</p>
         <p className="mt-1">The CEB snapshot could not be loaded. Close this panel and try again later.</p>
       </div>
@@ -76,7 +85,7 @@ export default function CebLivePanel({ docked = false }: { docked?: boolean }) {
   if (!data) {
     return (
       <div role="status" className={`${card} border-rule text-s text-ink-2`}>
-        {!docked && <h3 className="font-semi text-m font-bold text-ink">Generation mix</h3>}
+        {!docked && heading}
         <p>Loading the latest CEB reading…</p>
       </div>
     )
@@ -97,7 +106,7 @@ export default function CebLivePanel({ docked = false }: { docked?: boolean }) {
       data-freshness={freshness.state}
       className={`${card} ${outOfDate ? 'border-warn' : 'border-rule'}`}
     >
-      {!docked && <h3 className="font-semi text-m font-bold text-ink">Generation mix</h3>}
+      {!docked && heading}
       <p className="num text-s text-ink-2">{readingText}</p>
       <p className={`mt-0.5 flex items-start gap-1 text-s ${outOfDate ? 'text-warn' : 'text-ink-2'}`}>
         {outOfDate && <WarningAmberOutlinedIcon aria-hidden sx={{ fontSize: 14, mt: '1px' }} />}

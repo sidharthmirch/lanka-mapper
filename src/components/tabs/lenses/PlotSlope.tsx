@@ -1,11 +1,12 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useId, useMemo } from 'react'
+import { useAppStore } from '@/store'
 import { formatValue, measureUnitLabel, niceTicks } from '@/lib/formatDataValue'
 import { dodgeLabels, slopeEndpoints, slopePairs } from '@/lib/plotLens'
 import { extent } from 'd3-array'
 import { tickScale, useElementSize, ValueGrid } from '@/components/charts/chartKit'
-import { clip, hoverHandlers, LensCaption, mutedInk, omittedText, pressable, type LensViewProps } from './lensShared'
+import { clip, hoverHandlers, LensCaption, mutedInk, omittedText, pressable, YearSelect, type LensViewProps } from './lensShared'
 
 const LABEL_GAP = 14
 
@@ -18,8 +19,15 @@ const LABEL_GAP = 14
 export default function PlotSlope(props: LensViewProps) {
   const { seriesData, years, measure, picked, colorOf, selectedKey, compared, hoveredKey, onSelectRegion, isDark, summaryId, title, labelOf } = props
   const [ref, { width, height }] = useElementSize<HTMLDivElement>()
+  const idBase = useId()
+  const setRange = useAppStore((s) => s.setPlotYearRange)
   const ends = useMemo(() => slopeEndpoints(seriesData, years), [seriesData, years])
   const slope = useMemo(() => (ends ? slopePairs(seriesData, ends[0], ends[1]) : null), [seriesData, ends])
+  // The ends are the plot window's first and last shared years; any year two series share can be an end.
+  const allYears = useMemo(() => {
+    const every = Array.from(new Set(Object.values(seriesData).flatMap((v) => Object.keys(v).map(Number))))
+    return every.filter((yr) => Object.values(seriesData).filter((v) => Number.isFinite(v[yr])).length >= 2).sort((a, b) => a - b)
+  }, [seriesData])
   if (!ends || !slope) return null
 
   const values = slope.rows.flatMap((r) => [r.start, r.end])
@@ -41,7 +49,8 @@ export default function PlotSlope(props: LensViewProps) {
   const byChange = [...slope.rows].sort((a, b) => b.change - a.change)
   const extremes = new Set([byChange[0], byChange[byChange.length - 1]].filter((r) => r && r.change !== 0).map((r) => r.name))
   const labelled = slope.rows.filter((r) => emphasised(r.name) || extremes.has(r.name))
-  const fmt = (v: number) => formatValue(v, measure, 'inline', { withUnit: false, domain: values })
+  // Labelled points carry the table's digits; only the axis is compact.
+  const fmt = (v: number) => formatValue(v, measure, 'table', { domain: values })
   const leftY = dodgeLabels(labelled.map((r) => y(r.start)), LABEL_GAP, m.top, h - m.bottom)
   const rightY = dodgeLabels(labelled.map((r) => y(r.end)), LABEL_GAP, m.top, h - m.bottom)
   const order = [...slope.rows].sort((a, b) => Number(emphasised(a.name)) - Number(emphasised(b.name)))
@@ -51,7 +60,10 @@ export default function PlotSlope(props: LensViewProps) {
     <>
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
         <span className="unit">{measureUnitLabel(measure, 'axis') || 'value'}{fitted ? ` · axis starts at ${formatValue(ticks[0], measure, 'axis', { step, domain: ticks })}, not zero` : ''}</span>
-        <span className="text-s text-ink-3">{ends[0]} → {ends[1]} · change the years with Plot years in the inspector</span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <YearSelect id={`${idBase}-from`} label="From" years={allYears.filter((yr) => yr < ends[1])} year={ends[0]} onChange={(yr) => setRange([yr, ends[1]])} />
+          <YearSelect id={`${idBase}-to`} label="To" years={allYears.filter((yr) => yr > ends[0])} year={ends[1]} onChange={(yr) => setRange([ends[0], yr])} />
+        </span>
       </div>
       <div ref={ref} className="min-h-[260px] flex-1" data-testid="plot-canvas" role="figure" aria-label={`Slope chart: ${title}, ${ends[0]} to ${ends[1]}`} aria-describedby={summaryId}>
         {width > 0 && (
@@ -95,7 +107,7 @@ export default function PlotSlope(props: LensViewProps) {
         )}
       </div>
       <LensCaption>
-        {slope.rows.length} series with a value in both years · coloured: {picked.length ? picked.join(', ') : 'none picked'} (pick in the inspector)
+        {slope.rows.length} series with a value in both years · coloured: {picked.length ? picked.join(', ') : 'none picked'}
         {slope.omitted.count > 0 ? ` · not in both years: ${omittedText(slope.omitted.names)}` : ''}
       </LensCaption>
     </>

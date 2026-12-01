@@ -51,7 +51,6 @@ export default function PlotStrip(props: LensViewProps) {
     <>
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
         <span className="unit">{measureUnitLabel(measure, 'axis') || 'value'}{fitted ? ` · axis starts at ${fmtAxis(ticks[0])}, not zero` : ''}</span>
-        <span className="text-s text-ink-3">one dot per region · tick = median · click a column to move the year</span>
       </div>
       <div ref={ref} className="min-h-[280px] flex-1" data-testid="plot-canvas" role="figure" aria-label={`Dot strip by year: ${title}`} aria-describedby={summaryId}>
         {width > 0 && (
@@ -111,14 +110,14 @@ export default function PlotStrip(props: LensViewProps) {
             ))}
             {labelled.map((name, i) => (
               <text key={`l-${name}`} x={m.left + plotW + 6} y={labelY[i] + 4} fontSize={12} fontWeight={name === selectedKey ? 700 : 400} fill="var(--ink)" className="num">
-                {clip(labelOf(name), narrow ? 10 : 18)} {formatValue(seriesData[name][columns[lastCol].year], measure, 'inline', { withUnit: false, domain: values })}
+                {clip(labelOf(name), narrow ? 10 : 18)} {formatValue(seriesData[name][columns[lastCol].year], measure, 'table', { domain: values })}
               </text>
             ))}
           </svg>
         )}
       </div>
       <LensCaption>
-        Joined and labelled: the selected, pinned and picked regions. Columns are data years in order, not to time scale.
+        One dot per region; the tick is the median. Joined and labelled: the selected, pinned and picked regions. Columns are data years, not to time scale; click one to move the year.
       </LensCaption>
     </>
   )

@@ -6,6 +6,7 @@ import type { DatasetManifestEntry, MeasureSpec } from '@/types'
 import type { RegionModel } from '@/lib/regionModel'
 import { formatRelativeChange, formatShare, formatValue, MISSING_VALUE } from '@/lib/formatDataValue'
 import { changeColor, changeScaleMax, changeToneOf } from '@/lib/changeTone'
+import { resolveDistrict, resolveProvince } from '@/lib/regions'
 import {
   curatedDistrictSpecs,
   domainSpecs,
@@ -117,18 +118,22 @@ function IndicatorRows({ title, note, indicatorsByRegion, loading, datasetId, on
  * highest value is shaded, so the comparison reads across.
  */
 export default function RegionCompare({
-  names,
+  names: requested,
   selected,
   model,
   measure,
   datasetId,
-  datasetName,
   manifest,
   onSelect,
   onUnpin,
   onSwitchDataset,
 }: RegionCompareProps) {
   const level = model?.level === 'province' ? 'province' : 'district'
+  // A region with no row this year gets no column of dashes: it is named once below the grid instead.
+  const names = model ? requested.filter((n) => model.byName.has(n.toLowerCase())) : requested
+  const absent = model ? requested.filter((n) => !model.byName.has(n.toLowerCase())) : []
+  const resolve = level === 'province' ? resolveProvince : resolveDistrict
+  const partial = model ? model.count < model.expectedCount : false
   const rows = names.map((n) => model?.byName.get(n.toLowerCase()) ?? null)
   const domain = model?.domain ?? []
   const toneMax = useMemo(
@@ -153,9 +158,9 @@ export default function RegionCompare({
           className="grid min-w-full items-start"
           style={{ gridTemplateColumns: `minmax(7.5rem, 10rem) repeat(${columns}, minmax(8rem, 1fr))` }}
         >
+          {/* The rail names the dataset; the corner gives the year the columns are read at. */}
           <div className="pb-1.5 pr-2">
-            <div className="label">{datasetName}</div>
-            {model && <div className="num text-s text-ink-3">{model.year}</div>}
+            {model && <div className="num text-s font-semibold text-ink-2">{model.year}</div>}
           </div>
           {names.map((n) => (
             <div key={n} className="flex items-start justify-end gap-0.5 px-2 pb-1.5 text-right">
@@ -180,7 +185,7 @@ export default function RegionCompare({
             <GridRow label="#" sub={`#1 = highest of ${model.count} ${noun}`} cells={rows.map((r, i) => <span key={i}>{r ? `#${r.rank}` : MISSING_VALUE}</span>)} />
           )}
           {model?.total !== null && model?.total !== undefined && (
-            <GridRow label="Share of total" cells={rows.map((r, i) => <span key={i}>{r?.share !== null && r?.share !== undefined ? formatShare(r.share) : MISSING_VALUE}</span>)} />
+            <GridRow label={partial ? 'Share of reported' : 'Share of total'} sub={partial ? `${model?.count} of ${model?.expectedCount} ${noun} reported` : undefined} cells={rows.map((r, i) => <span key={i}>{r?.share !== null && r?.share !== undefined ? formatShare(r.share) : MISSING_VALUE}</span>)} />
           )}
           {model && (
             <GridRow
@@ -201,7 +206,7 @@ export default function RegionCompare({
                 const tone = changeToneOf(r.value, r.previous.value, measure.kind)
                 return (
                   <span key={i} style={{ color: changeColor(tone ?? 0, toneMax) }}>
-                    {formatValue(r.value - r.previous.value, measure, 'delta', { domain })}
+                    {formatValue(r.value - r.previous.value, measure, 'delta', { domain, withUnit: true })}
                     {measure.kind !== 'percent' && r.previous.value !== 0 && (
                       <span className="block font-normal">{formatRelativeChange(r.value / r.previous.value - 1)}</span>
                     )}
@@ -234,6 +239,20 @@ export default function RegionCompare({
           )}
         </div>
       </div>
+      {absent.length > 0 && (
+        <ul data-testid="compare-absent" className="border-t border-rule px-3 py-1 text-s text-ink-2">
+          {absent.map((n) => (
+            <li key={n} className="flex items-center justify-between gap-2 py-0.5">
+              <span>{resolve(n) ? `${n} has no value in ${model?.year ?? 'this year'}.` : `${n} is not in this dataset.`}</span>
+              {n !== selected && (
+                <button type="button" onClick={() => onUnpin(n)} className="min-h-[24px] shrink-0 font-semibold text-link underline underline-offset-[3px]">
+                  Unpin<span className="sr-only"> {n}</span>
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="border-t border-rule px-3 py-1.5 text-s text-ink-3">
         A shaded cell is the row’s highest value. Shift+click a region on the map, table or plot to add or remove it.
       </p>

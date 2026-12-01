@@ -4,6 +4,7 @@ import type { DatasetManifestEntry, DistrictData, ProvinceData, TabularData } fr
 import { inferMeasure, inferSourceDecimals, legacyUnitFromMeasure, parseNumericCell } from '@/lib/measure'
 import { isTotalLabel } from '@/lib/regions'
 import { normalizePresentationText } from '@/lib/presentationText'
+import { explainAbbreviations } from '@/lib/datasetNaming'
 import { findManifestEntryByPath, getDefaultMetricForYear, getManifestState } from '../catalogState'
 import {
   CATALOG_TTL,
@@ -172,7 +173,8 @@ async function fetchLdfCatalog(options: FetchOptions = {}): Promise<DatasetManif
       return {
         id: `ldflk-${slugify(path)}`,
         name: datasetName,
-        description: `${datasetName} from LDFLK.`,
+        // The tree lists folder names only: a description would restate the title, so it explains abbreviations or stays empty.
+        description: explainAbbreviations(datasetName),
         source: 'ldflk' as const,
         unit,
         measure,
@@ -186,7 +188,7 @@ async function fetchLdfCatalog(options: FetchOptions = {}): Promise<DatasetManif
         hasTime: years.length > 1,
         latestObservation: String(years[years.length - 1]),
         fetchedAt,
-        ...(unit ? { presentationChanges: [{ field: 'unit' as const, from: 'No source unit', to: unit, reason: 'Inferred from the dataset title; LDFLK tables carry no unit field.' }] } : {}),
+        ...(unit ? { presentationChanges: [{ field: 'unit' as const, from: 'No source unit', to: unit, reason: 'Worked out from the dataset title; the source gives no unit.' }] } : {}),
         tags: [
           'live-catalog',
           level,

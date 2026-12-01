@@ -5,12 +5,13 @@ import { Box, IconButton, Tooltip } from '@mui/material'
 import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 import PauseIcon from '@mui/icons-material/Pause'
 import LoopIcon from '@mui/icons-material/Loop'
-import SkipPreviousIcon from '@mui/icons-material/SkipPrevious'
-import SkipNextIcon from '@mui/icons-material/SkipNext'
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
+import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import RemoveIcon from '@mui/icons-material/Remove'
 import AddIcon from '@mui/icons-material/Add'
 import TuneIcon from '@mui/icons-material/Tune'
 import { YEAR_PLATE, YearPlateButton, YearSlider } from '@/components/ui/YearControls'
+import { yearSpan } from '@/lib/timelineLabels'
 
 export type MapPlaybackSpeed = 0.5 | 1 | 1.5 | 2
 
@@ -124,7 +125,7 @@ export default function MapTimeToolbar({
       />
       {!compact && (
         <span className="num hidden text-s text-ink-2 sm:inline">
-          {sortedYears[0]}–{sortedYears[sortedYears.length - 1]}
+          {yearSpan(sortedYears[0], sortedYears[sortedYears.length - 1])}
         </span>
       )}
     </Box>
@@ -140,7 +141,7 @@ export default function MapTimeToolbar({
           onClick={() => onYearChange(sortedYears[Math.max(0, currentIndex - 1)])}
           sx={transportButtonSx}
         >
-          <SkipPreviousIcon sx={{ fontSize: 18 }} />
+          <ChevronLeftIcon sx={{ fontSize: 20 }} />
         </IconButton>
       </span>
     </Tooltip>
@@ -193,7 +194,7 @@ export default function MapTimeToolbar({
           onClick={() => onYearChange(sortedYears[Math.min(sortedYears.length - 1, currentIndex + 1)])}
           sx={transportButtonSx}
         >
-          <SkipNextIcon sx={{ fontSize: 18 }} />
+          <ChevronRightIcon sx={{ fontSize: 20 }} />
         </IconButton>
       </span>
     </Tooltip>
@@ -278,7 +279,8 @@ export default function MapTimeToolbar({
       disabled={loading || playbackActive}
       ariaLabel="Timeline year scrubber"
       onChange={onYearChange}
-      className={compact ? 'min-w-0 flex-1 px-1.5' : 'mt-2 px-1'}
+      // Phones: the scrubber is too short for year labels, and a lone first-year label sat under the thumb; the range is in the controls row below and the plate's year list.
+      className={compact ? 'min-w-0 flex-1 px-1.5 [&_.MuiSlider-markLabel]:hidden' : 'mt-2 px-1'}
     />
   )
 
@@ -307,6 +309,7 @@ export default function MapTimeToolbar({
             {previousButton}
             {nextButton}
             {loopButton}
+            <span className="num text-s text-ink-2">{yearSpan(sortedYears[0], sortedYears[sortedYears.length - 1])}</span>
             <Box className="ml-auto">{speedGroup}</Box>
           </Box>
         )}
@@ -327,11 +330,8 @@ export default function MapTimeToolbar({
           {nextButton}
           {loopButton}
         </Box>
-        <Box className="ml-auto flex items-center gap-2.5">
+        <Box className="ml-auto flex items-center">
           {speedGroup}
-          <span className="num hidden text-s text-ink-3 min-[440px]:inline">
-            Year {currentIndex + 1} of {sortedYears.length}
-          </span>
         </Box>
       </Box>
       {slider}

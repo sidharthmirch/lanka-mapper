@@ -9,6 +9,9 @@ import { noDataSwatchCss, SYMBOL_STYLE } from '@/lib/mapPalette'
 import { PLANT_CATEGORIES } from '@/lib/mapLayerPalette'
 import type { DisplayMode } from '@/lib/normalize'
 import SuspectMark from '@/components/ui/SuspectMark'
+import { useAppStore } from '@/store'
+import { useActiveDataset } from '@/hooks/useAnalysis'
+import { yearSpan } from '@/lib/timelineLabels'
 
 interface MapColorLegendProps {
   display: DisplayMode
@@ -46,6 +49,22 @@ interface MapColorLegendProps {
 
 const CARD = 'rounded border border-rule bg-surface shadow-float'
 const NO_DATA_BORDER = { borderColor: 'var(--no-data-stroke)' }
+
+/**
+ * A curated note about one year's value ("Southern Province 2006 is withheld …") is shown only
+ * while that year is on the map; any other note always shows.
+ */
+export function noteForYear(note: string | undefined | null, year: number): string | null {
+  if (!note) return null
+  if (!/\b(withheld|suspect)\b/i.test(note)) return note
+  const years = note.match(/\b(1[89]\d\d|20\d\d)\b/g)
+  return !years || years.map(Number).includes(year) ? note : null
+}
+
+/** The year the map shows: the playback frame's nearest year while playing. */
+function useYearOnMap(): number {
+  return useAppStore((s) => (s.mapFrame ? Math.round(s.mapFrame.y0 + (s.mapFrame.y1 - s.mapFrame.y0) * s.mapFrame.t) : s.currentYear))
+}
 
 function NestedCircles({ rawMax, rMax, measure, isDark, overlay }: {
   rawMax: number
@@ -132,6 +151,15 @@ export default function MapColorLegend({
   const hatch = noDataSwatchCss(isDark)
   const labels = classification ? classLabels(classification, legendFormatter(classification, measure, domain)) : []
   const format = classification ? legendFormatter(classification, measure, domain) : null
+  const yearOnMap = useYearOnMap()
+  const datasetYears = useActiveDataset()?.years
+  const shownNote = noteForYear(note, yearOnMap)
+  // Classes are fixed over every year so a colour means the same in each (R5.1); say why a class is empty now.
+  const firstYear = datasetYears && datasetYears.length > 1 ? Math.min(...datasetYears) : null
+  const lastYear = datasetYears && datasetYears.length > 1 ? Math.max(...datasetYears) : null
+  const emptyClasses = classification?.pooled && firstYear !== null && lastYear !== null && counts.some((n) => n === 0)
+    ? `Classes are fixed across ${yearSpan(firstYear, lastYear)}, so some are empty this year.`
+    : null
 
   const header = (
     <div className="mb-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -140,10 +168,10 @@ export default function MapColorLegend({
     </div>
   )
 
-  const captions = (denominatorCaption || note || suspectCaption) && (
+  const captions = (denominatorCaption || shownNote || suspectCaption) && (
     <div className="mt-1.5 space-y-0.5 text-s text-ink-2">
       {denominatorCaption && <p>{denominatorCaption}</p>}
-      {note && <p>{note}</p>}
+      {shownNote && <p>{shownNote}</p>}
       {suspectCaption && (
         <p data-testid="legend-suspect" className="flex items-start gap-1">
           <SuspectMark text={suspectCaption} size={12} decorative />
@@ -184,6 +212,7 @@ export default function MapColorLegend({
       )}
     </div>
   )
+  const emptyLine = emptyClasses && <p data-testid="legend-empty-classes" className="mt-1.5 text-s text-ink-2">{emptyClasses}</p>
 
   const totals = showTotals && rawMax > 0 && (
     <div className="mt-2 border-t border-rule pt-1.5">
@@ -250,6 +279,7 @@ export default function MapColorLegend({
         </button>
       ) : header}
       {rows}
+      {emptyLine}
       {captions}
       {totals}
     </div>

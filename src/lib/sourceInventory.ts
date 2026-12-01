@@ -13,6 +13,10 @@
  * Pure except `fetchSourceDetail`, which loads and caches a detail file.
  */
 import summaryFile from '@/data/source-inventory.json'
+import type { DatasetManifestEntry } from '@/types'
+import { formatDataTime, parseDataTime } from '@/lib/freshness'
+import { yearSpan } from '@/lib/timelineLabels'
+import { publisherOf as filterPublisherOf } from '@/lib/datasetFilters'
 
 
 export const INVENTORY_REASONS = {
@@ -22,7 +26,7 @@ export const INVENTORY_REASONS = {
   },
   'no-region-column': {
     label: 'No region column',
-    definition: 'A table without a district or province column the parser can read.',
+    definition: 'A table without a district or province column that can be read.',
   },
   'not-a-region': {
     label: 'Not a region',
@@ -30,7 +34,7 @@ export const INVENTORY_REASONS = {
   },
   'unparseable-format': {
     label: 'Not machine-readable',
-    definition: 'Published as PDF, image or raster, or in a layout the pipeline cannot read as a table.',
+    definition: 'Published as a PDF or an image, or in a layout that cannot be read as a table.',
   },
   'non-numeric': {
     label: 'No numbers',
@@ -38,7 +42,7 @@ export const INVENTORY_REASONS = {
   },
   'no-usable-values': {
     label: 'No usable values',
-    definition: 'Every value is missing, zero placeholder or constant, or no complete year can be formed.',
+    definition: 'Every figure is missing, a placeholder zero or the same, or no complete year can be formed.',
   },
   'too-few-regions': {
     label: 'Too few regions',
@@ -46,7 +50,7 @@ export const INVENTORY_REASONS = {
   },
   'duplicate-of': {
     label: 'Duplicate',
-    definition: 'The same figures as another table we already show.',
+    definition: 'The same figures as another table already shown.',
   },
   superseded: {
     label: 'Superseded',
@@ -54,7 +58,7 @@ export const INVENTORY_REASONS = {
   },
   'failed-quality-audit': {
     label: 'Failed quality review',
-    definition: 'A reviewed data-quality finding (src/data/data-quality.json) removed or withheld the values.',
+    definition: 'A review found the figures wrong, so they are removed or withheld.',
   },
   'quality-note': {
     label: 'Quality note',
@@ -62,11 +66,11 @@ export const INVENTORY_REASONS = {
   },
   'access-restricted': {
     label: 'Not accessible',
-    definition: 'Needs credentials or registration, or the host cannot be reached over verified TLS.',
+    definition: 'Needs an account, or the site cannot be reached safely (for example, its security certificate has expired).',
   },
   licence: {
     label: 'Licence',
-    definition: 'The terms do not allow us to republish it.',
+    definition: 'The terms do not allow it to be shown here.',
   },
   'out-of-scope-topic': {
     label: 'Out of scope',
@@ -74,11 +78,11 @@ export const INVENTORY_REASONS = {
   },
   'link-only': {
     label: 'Linked, not fetched',
-    definition: 'Listed in the app with a link to the publisher; the data itself is not downloaded.',
+    definition: 'Listed here with a link to the publisher; the data itself is not downloaded.',
   },
   'not-yet-reviewed': {
     label: 'Not yet reviewed',
-    definition: 'Exists upstream; nobody has decided whether to pull it.',
+    definition: 'Published by the source, but not yet checked for use here.',
   },
 } as const
 
@@ -104,6 +108,19 @@ export interface InventoryLicence {
   basis: string
   /** One line per licence or rights holder, when a source carries several. */
   terms?: string[]
+  /** A required attribution notice, shown in full behind a disclosure. */
+  notice?: string
+}
+
+/** An agency or institution that publishes figures the app shows (src/data/source-notes.json `publishers`). */
+export interface Publisher {
+  id: string
+  name: string
+  /** The publisher's own site. */
+  url: string
+  about: string
+  /** Lanka Data Search source ids (`secondarySource`, lower case) this publisher stands for. */
+  nuuuwan?: string[]
 }
 
 export interface SourceSummary {
@@ -113,16 +130,20 @@ export interface SourceSummary {
   homepage: string
   licence: InventoryLicence
   fetch: {
-    /** Plain description of how the data reaches the app. */
+    /** Plain description of how the data reaches the app, for a reader. */
     method: string
+    /** The same, with scripts and file paths (shown under "Technical detail"). */
+    technical?: string
     upstream: string[]
     scripts: string[]
     snapshots?: string[]
     pipelineJob?: string
   }
   upstreamListing: UpstreamListing
-  /** How "not pulled" was established, and where it is incomplete. */
+  /** How "left out" was established, and where it is incomplete, for a reader. */
   listingNote: string
+  /** The same, with file names and commits (shown under "Technical detail"). */
+  listingDetail?: string
   /** When the upstream listing used was taken (ISO), if known. */
   listingAsOf: string | null
   counts: { pulled: number; withheld: number; notPulled: number }
@@ -152,9 +173,13 @@ export interface PulledEntry {
   level?: 'district' | 'province' | 'national' | 'point' | 'line' | 'polygon'
   years?: { first: number; last: number; count: number }
   rows?: number
+  /** What `rows` counts ("series", "region-years", "shapes"). */
+  rowsLabel?: string
   upstream: UpstreamRef
   appearsIn: AppSurface[]
   note?: string
+  /** Scripts and file paths behind the entry (shown under "Technical detail"). */
+  detail?: string
   /** A related site the app links out to for this entry (the plant wiki for power plants). */
   link?: { label: string; url: string }
   /** Inventory ids (`<sourceId>/<entryId>`) of the inputs a derived table is built from. */
@@ -210,6 +235,7 @@ export interface SourceInventorySummary {
   generatedFrom: Record<string, string>
   /** Curated datasets (`source: 'local'`) by the inventory source they come from. */
   localDatasetSources: Record<string, string>
+  publishers?: Publisher[]
   sources: SourceSummary[]
 }
 
@@ -232,6 +258,100 @@ export function sourceIdForDataset(datasetId: string, summary: SourceInventorySu
   if (datasetId.startsWith('ldflk-')) return 'ldflk'
   if (datasetId.startsWith('nuuuwan-group-')) return 'nuuuwan'
   return summary.localDatasetSources[datasetId] ?? null
+}
+
+type CitedDataset = Pick<DatasetManifestEntry, 'id' | 'source' | 'name' | 'path' | 'years'> &
+  Partial<Pick<DatasetManifestEntry, 'secondarySource' | 'originalName' | 'citationUrl' | 'fetchedAt' | 'description' | 'category' | 'level'>>
+
+export function listPublishers(summary: SourceInventorySummary = SUMMARY): Publisher[] {
+  return [...(summary.publishers ?? [])]
+}
+
+/**
+ * The agency that publishes a dataset's figures, from recorded fields only:
+ * Lanka Data Search's source id, a curated table's named source, or the
+ * per-table record for Lanka Data Foundation. Null when nothing names one.
+ */
+export function publisherOf(d: CitedDataset, summary: SourceInventorySummary = SUMMARY): Publisher | null {
+  // One attribution everywhere: the catalog filter's rule decides, this record adds the site and description.
+  const { id } = filterPublisherOf(d)
+  return (summary.publishers ?? []).find((p) => p.id === id) ?? null
+}
+
+const OFFICIAL_HOSTS = /(^|\.)(gov\.lk|statistics\.gov\.lk|cbsl\.gov\.lk)$/
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return ''
+  }
+}
+
+export interface DatasetCitation {
+  /** Who publishes the figures; the carrier when no publisher is recorded. */
+  publisher: string
+  /** The publisher's own page, first link. Null when none is recorded. */
+  official: { label: string; url: string } | null
+  /** The copy the site reads, when it is not the official page. */
+  copy: { label: string; url: string } | null
+  /** Short licence token of the source the site reads ("MIT", "Not stated"). */
+  licence: { label: string; url?: string; ofCopy: boolean } | null
+  /** One-line citation built from the fields above, the title, the years and the retrieval date. */
+  citeAs: string
+}
+
+/**
+ * How to cite a dataset, from the fields it carries. `carrier` is where the
+ * app got it (sourceCarrier in src/lib/sourceLabels.ts).
+ */
+export function datasetCitation(d: CitedDataset, carrier: string, summary: SourceInventorySummary = SUMMARY): DatasetCitation {
+  const publisher = publisherOf(d, summary)
+  const source = getSource(sourceIdForDataset(d.id, summary) ?? '', summary)
+  const cited = d.citationUrl && /^https?:/.test(d.citationUrl) ? d.citationUrl : null
+  let official: DatasetCitation['official'] = publisher ? { label: `${publisher.name} website`, url: publisher.url } : null
+  let copy: DatasetCitation['copy'] = null
+  if (d.source === 'ldflk') {
+    const last = d.years[d.years.length - 1]
+    copy = { label: 'Copy used by this site (Lanka Data Foundation)', url: `https://github.com/LDFLK/datasets/tree/main/data/statistics/${last}/${encodeURI(d.path)}` }
+  } else if (d.source === 'nuuuwan') {
+    copy = { label: 'Copy used by this site (Lanka Data Search)', url: 'https://github.com/nuuuwan/lanka_data_timeseries' }
+  } else if (cited && OFFICIAL_HOSTS.test(hostOf(cited))) {
+    // The site read the publisher's own page: it is both the official page and the copy.
+    official = { label: `${hostOf(cited)} page for this table`, url: cited }
+  } else if (cited) {
+    copy = { label: 'Copy used by this site', url: cited }
+  }
+  const ofCopy = d.source === 'ldflk' || d.source === 'nuuuwan'
+  const licence = source ? { label: source.licence.label, ...(source.licence.url ? { url: source.licence.url } : {}), ofCopy } : null
+  const who = publisher?.name ?? carrier
+  const sorted = [...d.years].sort((a, b) => a - b)
+  const span = sorted.length ? `, ${yearSpan(sorted[0], sorted[sorted.length - 1])}` : ''
+  const retrieved = parseDataTime(d.fetchedAt)
+  const where = copy?.url ?? official?.url
+  const parts: string[] = []
+  if (retrieved) parts.push(`Retrieved ${formatDataTime(retrieved, false)}`)
+  if (who !== carrier) parts.push(`${parts.length ? 'via' : 'Via'} ${carrier}`)
+  const lead = parts.join(' ')
+  const tail = where ? (lead ? `${lead}: ${where}` : where) : lead
+  const citeAs = `${who}. ${d.name}${span}.${tail ? ` ${tail}.` : ''}`
+  return { publisher: who, official, copy, licence, citeAs }
+}
+
+/**
+ * The catalog description when it says more than the title: the builders'
+ * generated sentences ("X from LDFLK.", "Tourism by national.") are dropped,
+ * and a note appended to one is kept.
+ */
+export function readerDescription(d: CitedDataset): string | null {
+  const text = (d.description ?? '').trim()
+  const generated = d.source === 'ldflk'
+    ? /^.* from LDFLK\.\s*/
+    : d.source === 'nuuuwan'
+      ? /^(?:[^.]* by (?:district|province|national)|\w+ series from nuuuwan \([^)]*\))\.\s*/
+      : null
+  const rest = generated ? text.replace(generated, '') : text
+  return rest || null
 }
 
 

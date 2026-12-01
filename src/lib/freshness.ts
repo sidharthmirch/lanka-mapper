@@ -19,14 +19,24 @@ const DAY = 24 * HOUR
 
 /** CEB publishes one daily curve; older than this and the latest day is missing. */
 export const CEB_MAX_AGE_MS = 36 * HOUR
-/** Catalog snapshots refresh daily; three missed runs and they are out of date. */
-const CATALOG_MAX_AGE_MS = 72 * HOUR
 
+/**
+ * How long a job's last good check may be before it is late
+ * (scripts/pipeline/README.md): a daily job after three missed runs.
+ */
 const CADENCE_WINDOW: Record<PipelineJobStatus['cadence'], number> = {
   hourly: 2 * HOUR,
-  daily: 36 * HOUR,
+  daily: 72 * HOUR,
   weekly: 9 * DAY,
   manual: Infinity,
+}
+
+/** "daily", for "Late: expected daily". */
+export const CADENCE_WORD: Record<PipelineJobStatus['cadence'], string> = {
+  hourly: 'hourly',
+  daily: 'daily',
+  weekly: 'weekly',
+  manual: 'by hand',
 }
 
 /**
@@ -56,15 +66,18 @@ export function assessFreshness(input: {
   return { state: 'current', ageMs, asOf }
 }
 
-/** A job's freshness, computed in the browser not trusted from `status` (a dead scheduler cannot rewrite its file). CEB by data age; catalogs by last good snapshot. */
+/**
+ * A job's freshness, computed in the browser not trusted from `status` (a dead
+ * scheduler cannot rewrite its file). CEB by the age of its reading; every other
+ * job by its last good check, never by when the publisher last changed the data
+ * (a yearly table is not late because its publisher has nothing new). `asOf` is
+ * the timestamp the age is measured from, so a view shows that one date.
+ */
 export function jobFreshness(job: PipelineJobStatus, now = Date.now()): Freshness {
   if (job.id === 'ceb-generation') {
     return assessFreshness({ asOf: job.dataAsOf, maxAgeMs: CEB_MAX_AGE_MS, status: job.status, now })
   }
-  if (job.id.startsWith('catalog-')) {
-    return assessFreshness({ asOf: job.lastSuccessAt, maxAgeMs: CATALOG_MAX_AGE_MS, status: job.status, now })
-  }
-  return assessFreshness({ asOf: job.dataAsOf ?? job.lastSuccessAt, maxAgeMs: CADENCE_WINDOW[job.cadence], status: job.status, now })
+  return assessFreshness({ asOf: job.lastSuccessAt, maxAgeMs: CADENCE_WINDOW[job.cadence], status: job.status, now })
 }
 
 /** "12 min", "3 h", "5 days", "5 months", "2 years". */

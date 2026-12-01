@@ -43,7 +43,7 @@ import { useActiveDataset, useActiveMeasure, usePlotSeriesSelection, useRegionMo
 import { useDisplayedValues } from '@/hooks/useDisplayedValues'
 import { valueQuality } from '@/lib/qualityRegister'
 import { classColors as classColorsFor } from '@/lib/mapPalette'
-import { displayTitle, shownAsSuffix, SUSPECT_LEGEND_CAPTION, symbolRMax } from '@/lib/displayedValues'
+import { displayTitle, measureTitle, shownAsSuffix, shownSubtitle, SUSPECT_LEGEND_CAPTION, symbolRMax } from '@/lib/displayedValues'
 import { readUrlState, useUrlSync } from '@/hooks/useUrlSync'
 import { rankingScale } from '@/lib/rankingScale'
 import { summarizeRanking } from '@/lib/viewSummary'
@@ -193,6 +193,9 @@ export default function HomePage() {
   const layersPanelOpen = useAppStore((s) => s.layersPanelOpen)
   const setLayersPanelOpen = useAppStore((s) => s.setLayersPanelOpen)
   const setSelectedMetric = useAppStore((s) => s.setSelectedMetric)
+  const pendingLoad = useAppStore((s) => s.pendingLoad)
+  const regionNotice = useAppStore((s) => s.regionNotice)
+  const dismissRegionNotice = useAppStore((s) => s.dismissRegionNotice)
 
   const activeDataset = useActiveDataset()
   const measure = useActiveMeasure()
@@ -315,28 +318,32 @@ export default function HomePage() {
   )
   /** What the map shows: "Crime by District per 100,000 residents". */
   const shownTitle = activeDataset ? displayTitle(activeDataset.name, displayed.option) : null
+  /** The metric on screen when the dataset has more than one; every title and summary names it. */
+  const shownMetric = availableMetrics.length > 1 ? selectedMetric : null
+  /** The measure for summaries and the rankings card: "NCD Prevalence by District: Diabetes". */
+  const viewTitle = activeDataset ? measureTitle(activeDataset.name, displayed.option, shownMetric) : null
   // Text equivalent of the map (D89): measure, year, extremes, median, coverage.
   const mapSummary = useMemo(() => {
     if (!mapModel) return null
     const unit = measureUnitLabel(mapMeasure, 'table')
-    const measureTitle = shownTitle ? (!unit || shownTitle.includes(unit) ? shownTitle : `${shownTitle}, ${unit}`) : unit
+    const summaryTitle = viewTitle ? (!unit || viewTitle.includes(unit) ? viewTitle : `${viewTitle}, ${unit}`) : unit
     const noun = mapModel.level === 'province' ? 'provinces' : 'districts'
     return summarizeRanking({
-      measure: measureTitle,
+      measure: summaryTitle,
       year: mapModel.year,
       values: mapModel.rows,
       expected: mapModel.expectedCount,
       noun,
       format: (v) => formatValue(v, mapMeasure, 'inline', { domain: mapModel.domain, withUnit: false }),
     })
-  }, [mapModel, mapMeasure, shownTitle])
+  }, [mapModel, mapMeasure, viewTitle])
+  // The rail line under the title: the metric, then how values are shown or their unit ("Diabetes · %").
   const subtitle = useMemo(() => {
-    const shownAs = currentTab === 'map' || ((currentTab === 'plots' || currentTab === 'table') && displayed.option) ? shownAsSuffix(displayed.option) : null
-    if (shownAs) return shownAs
     if (!activeDataset || currentTab === 'sources') return null
-    const unit = measureUnitLabel(currentTab === 'table' ? measure : mapMeasure, 'table')
-    return unit === '%' ? 'Percent' : unit || null
-  }, [currentTab, displayed.option, activeDataset, measure, mapMeasure])
+    const shownAs = currentTab === 'map' || ((currentTab === 'plots' || currentTab === 'table') && displayed.option) ? shownAsSuffix(displayed.option) : null
+    const unit = shownAs ?? (measureUnitLabel(currentTab === 'table' ? measure : mapMeasure, 'table') || null)
+    return shownSubtitle(shownMetric, unit)
+  }, [currentTab, displayed.option, activeDataset, measure, mapMeasure, shownMetric])
   const tooltipYear = mapPlaybackActive && playbackLinearYear !== null ? Math.round(playbackLinearYear) : currentYear
   const selectedRow = selectedRegionName && mapModel ? mapModel.byName.get(selectedRegionName.toLowerCase()) ?? null : null
   // The profile lives in the inspector; the map shows a compact readout only when the inspector is out of view.
@@ -464,15 +471,21 @@ export default function HomePage() {
 
   const handleDatasetChange = useCallback((datasetId: string) => {
     stopPlayback()
-    const dataset = datasetManifest.find((entry) => entry.id === datasetId)
-    if (!dataset) return
-    const supportedYear = dataset.years.includes(currentYear) ? currentYear : dataset.years[dataset.years.length - 1]
-    void loadDataset(datasetId, supportedYear)
+    if (!datasetManifest.some((entry) => entry.id === datasetId)) return
+    // The store picks the year: the dataset's latest, or the one the reader chose for it before.
+    void loadDataset(datasetId, currentYear)
   }, [currentYear, datasetManifest, loadDataset, stopPlayback])
 
+  // The browser tab names the dataset on screen; the plain product name until one has loaded.
+  const activeDatasetName = activeDataset?.name ?? null
+  useEffect(() => {
+    document.title = activeDatasetName ? `${activeDatasetName} · Lanka Mapper` : 'Lanka Mapper'
+  }, [activeDatasetName])
+
   const handleToolbarDatasetSelect = useCallback((dataset: DatasetManifestEntry) => {
-    setCurrentTab(resolveTabForDataset(dataset, currentTab))
+    // Load first, then move tab: the tab's history entry then takes the dataset when it lands (one Back step).
     handleDatasetChange(dataset.id)
+    setCurrentTab(resolveTabForDataset(dataset, currentTab))
   }, [currentTab, handleDatasetChange, setCurrentTab])
 
   const handleYearChange = useCallback((year: number) => {
@@ -550,10 +563,13 @@ export default function HomePage() {
     setSelectedMetric(metric)
   }, [setSelectedMetric, stopPlayback])
 
+  // Retry fetches what failed: the pending dataset when a switch failed, else the one on screen.
   const retryLoad = useCallback(() => {
-    if (currentDataset) void loadDataset(currentDataset, currentYear, selectedMetric ?? undefined, { forceRefresh: true })
+    if (pendingLoad) void loadDataset(pendingLoad.dataset, currentYear, pendingLoad.metric ?? undefined, { forceRefresh: true })
+    else if (currentDataset) void loadDataset(currentDataset, currentYear, selectedMetric ?? undefined, { forceRefresh: true })
     else void initializeCatalog(true)
-  }, [currentDataset, currentYear, selectedMetric, loadDataset, initializeCatalog])
+  }, [pendingLoad, currentDataset, currentYear, selectedMetric, loadDataset, initializeCatalog])
+  const pendingName = pendingLoad ? datasetManifest.find((d) => d.id === pendingLoad.dataset)?.name ?? null : null
 
   if (!mounted) {
     return (
@@ -567,6 +583,8 @@ export default function HomePage() {
   }
 
   const mapHasRegions = Boolean(data && data.length > 0 && mapModel)
+  /** A national dataset: the map tab offers Plots and Table, with no time card or map-only overlays. */
+  const isNational = currentDatasetLevel === 'national'
   const showMapHint = currentTab === 'map' && mapHasRegions && !mapHintDismissed && !selectedRegionName
   const hintNoun = mapModel?.level === 'province' ? 'province' : 'district'
 
@@ -687,8 +705,8 @@ export default function HomePage() {
                 aria-busy={loading}
                 style={{
                   '--map-rail-clearance': isMobileLayout && !sidebarOpen ? '3.8rem' : '0px',
-                  '--map-timeline-clearance': activeDataset
-                    ? `calc(${isMobileLayout ? (showSelectionChip ? '8.75rem' : '5.5rem') : '8.5rem'} + ${showMapHint ? '2.75rem' : '0rem'})`
+                  '--map-timeline-clearance': activeDataset && !isNational
+                    ?`calc(${isMobileLayout ? (showSelectionChip ? '8.75rem' : '5.5rem') : '8.5rem'} + ${showMapHint ? '2.75rem' : '0rem'})`
                     : '0px',
                 } as CSSProperties}
               >
@@ -732,16 +750,22 @@ export default function HomePage() {
                     />
                     {mapSummary && <p id="map-summary" data-testid="view-summary" className="sr-only">{mapSummary}</p>}
 
-                    {data && data.length === 0 && !loading && (
-                      <Box className="absolute left-1/2 top-1/2 z-[860] w-[min(22rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 rounded border border-rule bg-surface px-4 py-3 text-center shadow-float">
-                        <p className="font-semi text-l font-bold text-ink">Nothing to map for {currentYear}</p>
+                    {(isNational || (data && data.length === 0)) && !loading && (
+                      <Box
+                        data-testid="map-empty"
+                        className="absolute left-1/2 top-1/2 z-[860] w-[min(22rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 rounded border border-rule bg-surface px-4 py-3 text-center shadow-float"
+                      >
+                        {/* A national series has nothing regional in any year, so the sentence names no year. */}
+                        <p className="font-semi text-l font-bold text-ink">{isNational ? 'Nothing regional to map' : `No regional values for ${currentYear}`}</p>
                         <p className="mt-1 text-m text-ink-2">
-                          {activeDataset?.level === 'national'
-                            ? 'This series is national, with no regional breakdown.'
-                            : 'This dataset has no regional values for this year.'}
+                          {isNational
+                            ? 'This dataset has one figure for the whole country. See it over time in Plots, or as numbers in Table.'
+                            : 'Another year may have them. Plots and Table show every year.'}
                         </p>
                         <div className="mt-2.5 flex justify-center gap-2">
-                          <button type="button" onClick={() => setCurrentTab('plots')} className={SECONDARY_BUTTON}>Open Plots</button>
+                          {(!isNational || activeDataset?.hasTime) && (
+                            <button type="button" onClick={() => setCurrentTab('plots')} className={SECONDARY_BUTTON}>Open Plots</button>
+                          )}
                           <button type="button" onClick={() => setCurrentTab('table')} className={SECONDARY_BUTTON}>Open Table</button>
                         </div>
                       </Box>
@@ -755,7 +779,7 @@ export default function HomePage() {
                           measure={mapMeasure}
                           scale={rankingsScale}
                           multiYear={sortedYears.length > 1 && Object.keys(displayed.series.values).length > 0}
-                          title={shownTitle}
+                          title={viewTitle}
                           selected={selectedRegionName}
                           onSelect={activateRegion}
                           qualityAt={displayed.qualityAt}
@@ -777,7 +801,7 @@ export default function HomePage() {
                           measure={mapMeasure}
                           scale={rankingsScale}
                           multiYear={sortedYears.length > 1 && Object.keys(displayed.series.values).length > 0}
-                          title={shownTitle}
+                          title={viewTitle}
                           selected={selectedRegionName}
                           onSelect={activateRegion}
                           qualityAt={displayed.qualityAt}
@@ -829,7 +853,7 @@ export default function HomePage() {
                       )}
                       {showPlants && !layersPanelOpen && <PlantLegend />}
                       {/* Opened on demand under the legend, never over it; it scrolls in the space left and can be dragged aside. */}
-                      {layersPanelOpen && (
+                      {layersPanelOpen && !isNational && (
                         <FloatingPanel
                           label="Map layers"
                           onClose={() => setLayersPanelOpen(false)}
@@ -843,7 +867,7 @@ export default function HomePage() {
                     </div>
 
                     {/* The generation mix starts docked in the layers panel; popped out, it floats here. */}
-                    {showCebLive && cebFloating && (
+                    {showCebLive && cebFloating && !isNational && (
                       <FloatingPanel
                         label="CEB generation mix"
                         onClose={() => setShowCebLive(false)}
@@ -854,23 +878,26 @@ export default function HomePage() {
                       </FloatingPanel>
                     )}
 
-                    <button
-                      type="button"
-                      onClick={() => setLayersPanelOpen(!layersPanelOpen)}
-                      aria-pressed={layersPanelOpen}
-                      aria-label={contextLayerCount ? `Map layers, ${contextLayerCount} on` : 'Map layers'}
-                      title="Rivers, basins, power plants, grid and generation mix"
-                      data-map-overlay-role="layers-button"
-                      className={`absolute bottom-[calc(var(--map-timeline-clearance)+3.5rem)] right-[calc(var(--map-rail-clearance)+0.75rem)] z-[var(--layer-map-control)] flex h-9 min-w-9 items-center justify-center gap-1 rounded border px-1.5 shadow-float ${
-                        layersPanelOpen ? 'toggle-on' : 'border-rule-strong bg-surface text-ink hover:border-ink hover:bg-fill active:bg-rule'
-                      }`}
-                    >
-                      <LayersIcon sx={{ fontSize: 18 }} />
-                      {contextLayerCount > 0 && <span className="num text-s font-bold">{contextLayerCount}</span>}
-                    </button>
+                    {/* One layers control: while the inspector is collapsed its rail carries it, so the map button steps aside. */}
+                    {sidebarOpen && !isNational && (
+                      <button
+                        type="button"
+                        onClick={() => setLayersPanelOpen(!layersPanelOpen)}
+                        aria-pressed={layersPanelOpen}
+                        aria-label={contextLayerCount ? `Map layers, ${contextLayerCount} on` : 'Map layers'}
+                        title="Rivers, basins, power plants, grid and generation mix"
+                        data-map-overlay-role="layers-button"
+                        className={`absolute bottom-[calc(var(--map-timeline-clearance)+3.5rem)] right-[calc(var(--map-rail-clearance)+0.75rem)] z-[var(--layer-map-control)] flex h-9 min-w-9 items-center justify-center gap-1 rounded border px-1.5 shadow-float ${
+                          layersPanelOpen ? 'toggle-on' : 'border-rule-strong bg-surface text-ink hover:border-ink hover:bg-fill active:bg-rule'
+                        }`}
+                      >
+                        <LayersIcon aria-hidden sx={{ fontSize: 18 }} />
+                        {contextLayerCount > 0 && <span aria-hidden className="num text-s font-bold">{contextLayerCount}</span>}
+                      </button>
+                    )}
 
 
-                    {activeDataset && (
+                    {activeDataset && !isNational && (
                       <Box
                         data-map-overlay-role="timeline"
                         className={`absolute bottom-3 flex flex-col gap-2 md:bottom-6 xl:bottom-4 ${
@@ -989,20 +1016,40 @@ export default function HomePage() {
                   </div>
                 )}
 
+                {/* Said once, where the eye is, after a dataset change moved or cleared the selection or pins. */}
+                {regionNotice && !loading && (
+                  <div
+                    data-testid="region-notice"
+                    role="status"
+                    className="absolute left-1/2 top-3 z-[var(--layer-toast)] flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded border border-rule bg-surface py-1 pl-3 pr-1 text-s text-ink-2 shadow-float"
+                  >
+                    <span className="min-w-0">{regionNotice}</span>
+                    <button
+                      type="button"
+                      onClick={dismissRegionNotice}
+                      aria-label="Dismiss note"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-ink-3 hover:bg-fill hover:text-ink active:bg-rule"
+                    >
+                      <CloseIcon aria-hidden sx={{ fontSize: 16 }} />
+                    </button>
+                  </div>
+                )}
+
+                {/* One loading indicator, never a veil: the previous view stays whole and legible until the new one replaces it. */}
                 {loading && (
                   <div
                     data-testid="dataset-loading-overlay"
                     role="status"
-                    className="absolute inset-0 z-[var(--layer-toast)] flex items-center justify-center bg-ground/50"
+                    className={`pointer-events-none absolute left-1/2 z-[var(--layer-toast)] flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2 rounded border border-rule bg-surface px-3 py-2 shadow-float ${
+                      data ? 'top-3' : 'top-1/2 -translate-y-1/2'
+                    }`}
                   >
-                    <div className="flex max-w-[calc(100%-2rem)] items-center gap-3 rounded border border-rule bg-surface px-4 py-3 shadow-float">
-                      {prefersReducedMotion
-                        ? <span aria-hidden className="h-5 w-5 shrink-0 rounded-full border-2 border-ink" />
-                        : <CircularProgress size={20} thickness={5} sx={{ color: 'var(--ink)', flexShrink: 0 }} />}
-                      <span className="truncate text-m font-semibold text-ink">
-                        Loading {activeDataset?.name ?? 'dataset'}…
-                      </span>
-                    </div>
+                    {prefersReducedMotion
+                      ? <span aria-hidden className="h-4 w-4 shrink-0 rounded-full border-2 border-ink" />
+                      : <CircularProgress aria-hidden size={16} thickness={5} sx={{ color: 'var(--ink)', flexShrink: 0 }} />}
+                    <span className="truncate text-m font-semibold text-ink">
+                      Loading {pendingName ?? activeDataset?.name ?? 'dataset'}…
+                    </span>
                   </div>
                 )}
               </motion.div>
@@ -1044,9 +1091,9 @@ export default function HomePage() {
             <div role="alert" className="fixed bottom-20 left-1/2 z-[1300] flex w-[min(32rem,calc(100%-1.5rem))] -translate-x-1/2 items-start gap-3 rounded border border-warn bg-warn-fill px-3 py-3 shadow-float">
               <ErrorOutlineIcon aria-hidden className="mt-0.5 shrink-0 text-warn" sx={{ fontSize: 18 }} />
               <div className="min-w-0 flex-1 text-m">
-                <p className="font-semibold text-ink">Couldn’t load {activeDataset?.name ?? 'the dataset catalog'}.</p>
+                <p className="font-semibold text-ink">Couldn’t load {pendingName ?? activeDataset?.name ?? 'the dataset catalog'}.</p>
                 <p className="mt-0.5 text-ink-2">
-                  The source did not respond ({error}).{data && data.length > 0 ? ' The figures on screen are the last good copy.' : ' Retry, or pick another dataset.'}
+                  The source did not respond ({error}).{pendingName && activeDataset ? ` ${activeDataset.name} stays on screen.` : data && data.length > 0 ? ' The figures on screen are the last good copy.' : ' Retry, or pick another dataset.'}
                 </p>
               </div>
               <button type="button" onClick={retryLoad} className={`${SECONDARY_BUTTON} shrink-0`}>

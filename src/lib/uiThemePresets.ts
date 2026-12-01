@@ -9,7 +9,7 @@
  */
 export interface SequentialScheme {
   id: string
-  /** ColorBrewer scheme name, shown in the picker. */
+  /** Plain name shown in the picker; `id` is the ColorBrewer scheme name. */
   label: string
   /** Published stops by class count (3–9), light to dark. */
   classes: Record<number, readonly string[]>
@@ -18,7 +18,7 @@ export interface SequentialScheme {
 export const GRADIENT_PRESETS: readonly SequentialScheme[] = [
   {
     id: 'RdPu',
-    label: 'RdPu',
+    label: 'Pink to purple',
     classes: {
       3: ['#fde0dd', '#fa9fb5', '#c51b8a'],
       4: ['#feebe2', '#fbb4b9', '#f768a1', '#ae017e'],

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DatasetManifestEntry } from '@/types'
-import { datasetRecency } from './datasetRecency'
-import { datasetDomainIds } from './datasetDomains'
+import { datasetRecency, datasetYearRange } from './datasetRecency'
+import { datasetDomainIds, domainsForQuery } from './datasetDomains'
 import { matchesFilters, NO_FILTERS, publisherOf, type DatasetFilters } from './datasetFilters'
 
 const entry = (over: Partial<DatasetManifestEntry>): DatasetManifestEntry => ({
@@ -46,6 +46,11 @@ describe('a dataset joins the domain its name names first', () => {
     ['Road Accident Casualties by District', 'Transport', 'safety'],
     ['Licensed Commercial Banks - Number of Branches', undefined, 'money'],
     ['Staff of the Ministry', undefined, 'other'],
+    // "Constant prices" measure output, not prices; a publisher's name is not banking.
+    ['National Accounts - GDP at Constant Prices - Base Year 2010', undefined, 'economy'],
+    ['Price Indexes Period Averages, Index', undefined, 'prices'],
+    ['Prices and Indices-Index of Industrial Production (iip)', undefined, 'economy'],
+    ['World Bank Indicators for Sri Lanka (137 Index Series)', undefined, 'other'],
   ])('%s', (name, category, domain) => {
     expect(datasetDomainIds(entry({ name, category }))[0]).toBe(domain)
   })
@@ -60,15 +65,52 @@ describe('a dataset joins the domain its name names first', () => {
 })
 
 describe('publisher is who produced the numbers, not the feed', () => {
-  it.each<[DatasetManifestEntry['source'], string | undefined, string]>([
-    ['nuuuwan', 'CBSL', 'cbsl'],
-    ['nuuuwan', 'WORLD_BANK', 'world-bank'],
-    ['local', 'Dept. of Census & Statistics — Census 2024', 'dcs'],
-    ['local', 'Sri Lanka Police via Dept. of Census & Statistics', 'police'],
-    ['local', 'Central Bank of Sri Lanka — ESS 2026', 'cbsl'],
-    ['ldflk', undefined, 'ldflk'],
-  ])('%s / %s', (source, secondarySource, id) => {
-    expect(publisherOf({ source, secondarySource }).id).toBe(id)
+  it.each<[DatasetManifestEntry['source'], string | undefined, string, string]>([
+    ['nuuuwan', 'CBSL', '', 'cbsl'],
+    ['nuuuwan', 'WORLD_BANK', '', 'world-bank'],
+    ['nuuuwan', 'SLTDA', '', 'sltda'],
+    ['local', 'Dept. of Census & Statistics — Census 2024', '', 'dcs'],
+    ['local', 'Sri Lanka Police via Dept. of Census & Statistics', '', 'police'],
+    ['local', 'Central Bank of Sri Lanka — ESS 2026', '', 'cbsl'],
+    // A Lanka Data Foundation table names whose report it reprints.
+    ['ldflk', undefined, 'Tourist Arrivals by Country', 'sltda'],
+    ['ldflk', undefined, 'Occupancy Rate by District', 'sltda'],
+    ['ldflk', undefined, 'SLBFE Registration by District', 'slbfe'],
+    ['ldflk', undefined, 'Refugees by Nationality', 'immigration'],
+    ['ldflk', undefined, 'Number of Raids Conducted', 'ldflk'],
+  ])('%s / %s / %s', (source, secondarySource, name, id) => {
+    expect(publisherOf({ source, secondarySource, name }).id).toBe(id)
+  })
+
+  it('names publishers as the source line does', () => {
+    expect(publisherOf({ source: 'nuuuwan', secondarySource: 'CBSL' }).label).toBe('Central Bank of Sri Lanka')
+    expect(publisherOf({ source: 'local', secondarySource: 'Dept. of Census & Statistics' }).label).toBe('Dept. of Census & Statistics')
+    expect(publisherOf({ source: 'ldflk', name: 'Staff of Nowhere' }).label).toBe('Lanka Data Foundation')
+  })
+})
+
+describe('a query names a topic by its rule or by a word of its label', () => {
+  it.each<[string, string[]]>([
+    ['inflation', ['prices']],
+    ['exports', ['trade']],
+    ['electricity', ['energy']],
+    ['jobs', ['labour']],
+    ['district', []],
+    ['the', []],
+    ['an', []],
+  ])('%s', (query, ids) => {
+    expect(domainsForQuery(query).map((d) => d.id)).toEqual(ids)
+  })
+})
+
+describe('a year range says when it runs past the current year', () => {
+  it.each<[number[], string]>([
+    [[2009, 2010, 2014], '2009–2014'],
+    [[2012], '2012'],
+    [[1963, 2000, 2031], '1963–2031, projections after 2026'],
+    [[2026], '2026'],
+  ])('%j', (years, label) => {
+    expect(datasetYearRange({ years }, 2026)).toBe(label)
   })
 })
 

@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, useRef, type KeyboardEvent } from 'react'
+import { useMediaQuery } from '@mui/material'
 import { PLOT_LENS_LABELS, type LensOption, type PlotLensId } from '@/lib/plotLens'
 
 interface LensSwitchProps {
@@ -31,6 +32,7 @@ type Item = { key: string; lens: PlotLensId | null; label: string; available: bo
  */
 export default function LensSwitch({ options, chosen, autoLens, autoReason, shown, shownReason, fallbackNote, onChange }: LensSwitchProps) {
   const groupId = useId()
+  const phone = useMediaQuery('(max-width: 767px)')
   const refs = useRef<Array<HTMLButtonElement | null>>([])
   const multi = options.filter((o) => o.available).length > 1
   const items: Item[] = [
@@ -59,6 +61,32 @@ export default function LensSwitch({ options, chosen, autoLens, autoReason, show
 
   if (!multi) {
     return <p className="mb-2 text-s text-ink-3"><span className="font-semibold text-ink-2">{PLOT_LENS_LABELS[shown]}</span> · {shownReason}</p>
+  }
+
+  // Phones: the chips would wrap to several rows before the chart starts, so the choice is one menu.
+  if (phone) {
+    return (
+      <div className="mb-2">
+        <span className="flex items-center gap-2">
+          <label htmlFor={`${groupId}-select`} className="text-s text-ink-2">Change chart</label>
+          <select
+            id={`${groupId}-select`}
+            data-testid="lens-switch"
+            data-touch-target
+            value={checkedKey}
+            aria-describedby={`${groupId}-why`}
+            onChange={(e) => onChange(items.find((it) => it.key === e.target.value)?.lens ?? null)}
+            className="h-8 min-w-0 flex-1 rounded border border-rule-strong bg-surface px-1.5 text-m font-semibold text-ink hover:border-ink"
+          >
+            {items.filter((it) => it.available).map((it) => <option key={it.key} value={it.key}>{it.label}</option>)}
+          </select>
+        </span>
+        <p id={`${groupId}-why`} className="mt-1 text-s text-ink-3">
+          {fallbackNote ? <span className="text-ink-2">{fallbackNote} </span> : null}
+          {shownReason}
+        </p>
+      </div>
+    )
   }
 
   return (

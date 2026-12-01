@@ -32,14 +32,18 @@ interface LoadDatasetOptions {
   forceRefresh?: boolean
   /** Background revalidations (catalog polls) must not blank the visible map/table/series in flight; state clears only when the dataset identity changes. */
   silent?: boolean
+  /** The load applies a URL (a link or Back/Forward): its year and tab are kept as written. */
+  fromUrl?: boolean
 }
 
-/** Deep-linkable analysis state (`?dataset=&metric=&year=&region=&tab=`). */
+/** Deep-linkable analysis state (`?dataset=&metric=&year=&region=&pins=&tab=`). */
 export interface UrlAnalysisState {
   dataset?: string
   metric?: string
   year?: number
   region?: string
+  /** Regions pinned for comparison; omitted means none. */
+  pins?: string[]
   tab?: AppTab
   /** "Show as" choice; omitted means 'auto'. */
   norm?: ValueMode
@@ -99,7 +103,14 @@ interface AppState {
   /** Sources tab: the source whose detail is open; null = the source list. URL-only, not persisted. */
   sourceView: SourceView | null
   loading: boolean
+  /** The dataset and metric being fetched while the previous view stays on screen; null when nothing is pending. Kept after a failed load so Retry knows what to fetch. */
+  pendingLoad: { dataset: string; metric: string | null } | null
   error: string | null
+  /** Year the reader chose per dataset (scrubber, year list, plots): a dataset opens on it, else on its latest year. Session only. */
+  chosenYears: Record<string, number>
+  /** One-line note after a dataset change moved or cleared the selection or pins ("Kegalle is not in this dataset; comparison cleared."). */
+  regionNotice: string | null
+  dismissRegionNotice: () => void
 
   sidebarOpen: boolean
   showChoropleth: boolean
@@ -142,6 +153,8 @@ interface AppState {
   /** Select a region by name from any view; routes to district/province by dataset level. */
   selectRegion: (name: string | null) => void
   toggleComparisonRegion: (name: string) => void
+  /** Replace the pins (a link or Back/Forward); names are written canonically, at most six. */
+  setComparisonRegions: (names: readonly string[]) => void
   clearComparisonRegions: () => void
   /** Move the shared year. Uses preloaded series when possible, never resets plot choices. */
   setYear: (year: number) => void
@@ -208,20 +221,91 @@ function findSeriesKey(seriesData: Record<string, Record<number, number>>, name:
   return Object.keys(seriesData).find((key) => key.toLowerCase() === lowered) ?? null
 }
 
-/** Keep the selection at the dataset's level: a district maps up to its province on provincial data. */
-function normalizeSelection(
-  selectedDistrict: string | null,
-  selectedProvince: string | null,
+/** A region name as the store keeps it: the canonical province, else the canonical district spelling. */
+function canonicalRegion(name: string): string {
+  return canonicalProvinceName(name) ?? normalizeDistrict(name)
+}
+
+/** Canonical, deduplicated (case-insensitively), at most the last six. */
+function canonicalPins(names: readonly string[]): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const raw of names) {
+    const name = raw.trim() ? canonicalRegion(raw.trim()) : ''
+    if (!name || seen.has(name.toLowerCase())) continue
+    seen.add(name.toLowerCase())
+    out.push(name)
+  }
+  return out.slice(-6)
+}
+
+function listNames(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? ''
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
+export interface RegionFit {
+  selectedDistrict: string | null
+  selectedProvince: string | null
+  comparisonRegions: string[]
+  /** What moved or was cleared, in one line; null when nothing changed. */
+  notice: string | null
+}
+
+/**
+ * Fit the selection and pins to a dataset's level. Province data: a district
+ * moves up to its province (pins deduplicated, never the selected region).
+ * District data: a province has no meaning and is dropped. National data:
+ * everything is dropped. Unknown level (nothing loaded): unchanged.
+ */
+export function fitRegionsToLevel(
+  selection: { selectedDistrict: string | null; selectedProvince: string | null },
+  pins: readonly string[],
   level: 'district' | 'province' | 'national' | null,
-): { selectedDistrict: string | null; selectedProvince: string | null } {
-  if (level === 'province') {
-    const province = selectedProvince ?? (selectedDistrict ? provinceOfDistrict(selectedDistrict) : null)
-    return { selectedDistrict: null, selectedProvince: province }
+): RegionFit {
+  if (level === null) return { ...selection, comparisonRegions: [...pins], notice: null }
+  const moved: string[] = []
+  const dropped: { name: string; pinned: boolean }[] = []
+  const fit = (name: string, pinned: boolean): string | null => {
+    const province = canonicalProvinceName(name)
+    if (level === 'province') {
+      if (province) return province
+      const up = provinceOfDistrict(name)
+      if (up) {
+        moved.push(`${name} → ${up}`)
+        return up
+      }
+    } else if (level === 'district' && !province) {
+      return name
+    }
+    dropped.push({ name, pinned })
+    return null
   }
-  if (level === 'district') {
-    return { selectedDistrict, selectedProvince: null }
+  const selected = selection.selectedProvince ?? selection.selectedDistrict
+  const nextSelected = selected ? fit(selected, false) : null
+  const seen = new Set(nextSelected ? [nextSelected.toLowerCase()] : [])
+  const comparisonRegions: string[] = []
+  for (const pin of pins) {
+    const next = fit(pin, true)
+    if (!next || seen.has(next.toLowerCase())) continue
+    seen.add(next.toLowerCase())
+    comparisonRegions.push(next)
   }
-  return { selectedDistrict, selectedProvince }
+  const notes: string[] = []
+  if (moved.length > 0) notes.push(`This dataset is by province: ${moved.join(', ')}.`)
+  if (dropped.length > 0) {
+    const what = [dropped.some((d) => !d.pinned) && 'selection', dropped.some((d) => d.pinned) && 'comparison'].filter(Boolean).join(' and ')
+    notes.push(level === 'national'
+      ? `This dataset has one figure for the whole country; ${what} cleared.`
+      : `${listNames(dropped.map((d) => d.name))} ${dropped.length > 1 ? 'are' : 'is'} not in this dataset; ${what} cleared.`)
+  }
+  const isProvince = level === 'province'
+  return {
+    selectedDistrict: isProvince ? null : nextSelected,
+    selectedProvince: isProvince ? nextSelected : null,
+    comparisonRegions,
+    notice: notes.length > 0 ? notes.join(' ') : null,
+  }
 }
 
 function withRegionInPlot(selection: string[], seriesKey: string | null): string[] {
@@ -265,7 +349,11 @@ export const useAppStore = create<AppState>()(
         changeBase: null,
         sourceView: null,
         loading: false,
+        pendingLoad: null,
         error: null,
+        chosenYears: {},
+        regionNotice: null,
+        dismissRegionNotice: () => set({ regionNotice: null }),
 
         sidebarOpen: true,
         showChoropleth: true,
@@ -320,12 +408,23 @@ export const useAppStore = create<AppState>()(
           })
         },
 
+        setComparisonRegions: (names) => {
+          const { seriesData, plotSeriesSelection } = get()
+          const comparisonRegions = canonicalPins(names)
+          set({
+            comparisonRegions,
+            plotSeriesSelection: comparisonRegions.reduce((acc, name) => withRegionInPlot(acc, findSeriesKey(seriesData, name)), plotSeriesSelection),
+          })
+        },
+
         clearComparisonRegions: () => set({ comparisonRegions: [] }),
 
         setYear: (year) => {
           const state = get()
           const dataset = state.datasetManifest.find((d) => d.id === state.currentDataset)
           if (!dataset) return
+          // The reader chose this year for this dataset: it opens on it again later.
+          set({ chosenYears: { ...state.chosenYears, [dataset.id]: year } })
           if (state.applyMapYearFromSeries(year)) {
             // The map moved instantly from the preloaded series; the table
             // catches up for the same year without blanking anything.
@@ -358,6 +457,8 @@ export const useAppStore = create<AppState>()(
             next.selectedProvince = province
             next.selectedDistrict = province ? null : url.region ? normalizeDistrict(url.region) : null
           }
+          if (url.pins) next.comparisonRegions = canonicalPins(url.pins)
+          else if (url.dataset) next.comparisonRegions = []
           set(next)
         },
 
@@ -406,19 +507,27 @@ export const useAppStore = create<AppState>()(
             return
           }
 
-          const supportedYear = dataset.years.includes(year)
-            ? year
-            : dataset.years[dataset.years.length - 1]
+          const startState = get()
+          const sameDataset = startState.currentDataset === datasetId
+          // A new dataset opens on its latest year, unless the year comes from a URL or the reader
+          // chose a year for this dataset before; a year the dataset does not have never sticks.
+          const latestYear = dataset.years.length > 0 ? Math.max(...dataset.years) : year
+          const chosenYear = startState.chosenYears[datasetId]
+          const wantedYear = sameDataset || options.fromUrl ? year : chosenYear ?? latestYear
+          const supportedYear = dataset.years.includes(wantedYear) ? wantedYear : latestYear
 
           const availableMetrics = getMetricsForYear(datasetId, supportedYear)
-          const requestedMetric = metric ?? get().selectedMetric ?? getDefaultMetricForYear(datasetId, supportedYear)
+          const requestedMetric = metric ?? (sameDataset ? startState.selectedMetric : null) ?? getDefaultMetricForYear(datasetId, supportedYear)
           const selectedMetric = availableMetrics.includes(requestedMetric)
             ? requestedMetric
             : getDefaultMetricForYear(datasetId, supportedYear)
 
-          // A new dataset resets granularity and "Show as"; metric/year changes keep the drill level.
+          // A new dataset resets granularity and "Show as"; a new metric resets "Show as"; year changes keep both.
           // Written in the same update as the dataset, so the URL never records the old dataset with the reset mode.
-          const resetForNewDataset = get().currentDataset !== datasetId ? { mapAdminLevel: null, valueMode: 'auto' as const } : {}
+          const metricChanged = sameDataset && startState.selectedMetric !== null && startState.selectedMetric !== selectedMetric
+          const resetForNewDataset = !sameDataset
+            ? { mapAdminLevel: null, valueMode: 'auto' as const }
+            : metricChanged ? { valueMode: 'auto' as const } : {}
 
           const forceRefresh = Boolean(options.forceRefresh)
           const dedupKey = buildLoadDedupKey(datasetId, supportedYear, selectedMetric, forceRefresh)
@@ -447,27 +556,18 @@ export const useAppStore = create<AppState>()(
               currentDataset: datasetId,
               currentYear: supportedYear,
               selectedMetric,
-              currentDatasetLevel: dataset.level,
               currentDatasetSource: dataset.source,
               currentDatasetSecondarySource: dataset.secondarySource ?? null,
               availableMetrics,
             })
           } else {
+            // The previous view stays on screen, whole and legible, until the new one is ready;
+            // `pendingLoad` names what is coming for the one loading indicator.
             set({
               loading: true,
               error: null,
-              data: null,
-              tableData: null,
-              seriesData: {},
-              mapFrame: null,
-              ...resetForNewDataset,
-              currentDataset: datasetId,
-              currentYear: supportedYear,
-              selectedMetric,
-              currentDatasetLevel: dataset.level,
-              currentDatasetSource: dataset.source,
-              currentDatasetSecondarySource: dataset.secondarySource ?? null,
-              availableMetrics,
+              pendingLoad: { dataset: datasetId, metric: selectedMetric },
+              ...(sameDataset ? {} : { regionNotice: null }),
             })
           }
 
@@ -537,20 +637,41 @@ export const useAppStore = create<AppState>()(
             const defaultPlotSeries = defaultPlotSeriesFor(seriesData)
 
             const latest = get()
-            const keepPlotChoices = isSameSeries && latest.plotSeriesSelection.length > 0
-            const selection = normalizeSelection(latest.selectedDistrict, latest.selectedProvince, resolvedLevel)
+            // Same dataset (a metric change, a poll): the reader's plot choices stay.
+            const keepPlotChoices = latest.currentDataset === datasetId && latest.plotSeriesSelection.length > 0
+            // The selection and pins follow the level; whatever moved or was cleared is said once.
+            const fitted = fitRegionsToLevel(
+              { selectedDistrict: latest.selectedDistrict, selectedProvince: latest.selectedProvince },
+              latest.comparisonRegions,
+              resolvedLevel,
+            )
+            const { notice, ...regions } = fitted
             const basePlotSeries = (keepPlotChoices ? latest.plotSeriesSelection : defaultPlotSeries)
               .filter((name) => name in seriesData)
-            const plotSeriesSelection = [selection.selectedProvince ?? selection.selectedDistrict, ...latest.comparisonRegions]
+            const plotSeriesSelection = [regions.selectedProvince ?? regions.selectedDistrict, ...regions.comparisonRegions]
               .reduce((acc, name) => withRegionInPlot(acc, findSeriesKey(seriesData, name)), basePlotSeries)
 
             // The reader moved the year while this load ran (a background poll): keep their year, drawn from the fresh series.
             const movedYear = isSameSeries && latest.currentYear !== supportedYear ? buildMapDataAtYear(seriesData, latest.currentYear, resolvedLevel) : []
             const yearMoved = movedYear.length > 0
 
+            // A national dataset chosen on the Map tab opens on Plots (Table when it has one year):
+            // there is nothing regional to map. A URL keeps the tab it names.
+            const nationalOffMap = resolvedLevel === 'national' && latest.currentDataset !== datasetId && !options.fromUrl && latest.currentTab === 'map'
+              ? { currentTab: (dataset.hasTime ? 'plots' : 'table') as AppTab }
+              : {}
+
             set({
+              ...resetForNewDataset,
+              currentDataset: datasetId,
+              currentYear: yearMoved ? latest.currentYear : supportedYear,
+              selectedMetric,
+              currentDatasetSource: dataset.source,
+              currentDatasetSecondarySource: dataset.secondarySource ?? null,
+              availableMetrics,
               data: yearMoved ? movedYear : data,
               loading: false,
+              pendingLoad: null,
               mapFrame: null,
               tableData: yearMoved ? latest.tableData : tableData,
               seriesData,
@@ -561,23 +682,17 @@ export const useAppStore = create<AppState>()(
               // hydrated before the first load, so the same dataset keeps it).
               plotLens: currentState.currentDataset === datasetId ? latest.plotLens : null,
               currentDatasetLevel: resolvedLevel,
-              ...selection,
+              ...regions,
+              ...(notice ? { regionNotice: notice } : {}),
+              ...nationalOffMap,
             })
           } catch (err) {
             if (requestId !== _loadRequestId) return
-            // On silent refresh keep the last good payload so a transient failure does not wipe the screen; only the error is surfaced.
-            if (keepExistingRender) {
-              set({
-                error: err instanceof Error ? err.message : 'Failed to load dataset',
-                loading: false,
-              })
-            } else {
-              set({
-                error: err instanceof Error ? err.message : 'Failed to load dataset',
-                loading: false,
-                data: null,
-              })
-            }
+            // The last good view stays on screen either way; only the error is surfaced (pendingLoad names what failed, for Retry).
+            set({
+              error: err instanceof Error ? err.message : 'Failed to load dataset',
+              loading: false,
+            })
           }
           }
 
@@ -591,12 +706,10 @@ export const useAppStore = create<AppState>()(
         },
 
         setSelectedMetric: (metric) => {
-          const { currentDataset, currentYear, selectedMetric } = get()
-          set(metric === selectedMetric ? { selectedMetric: metric } : { selectedMetric: metric, valueMode: 'auto' })
-
-          if (currentDataset) {
-            void get().loadDataset(currentDataset, currentYear, metric)
-          }
+          const { currentDataset, currentYear } = get()
+          // The metric (and the "Show as" reset) lands with its values, so the title never names a metric whose numbers are not on screen yet.
+          if (currentDataset) void get().loadDataset(currentDataset, currentYear, metric)
+          else set({ selectedMetric: metric })
         },
 
         setShowChoropleth: (show) => set({ showChoropleth: show }),
@@ -624,9 +737,11 @@ export const useAppStore = create<AppState>()(
         setInspectorCompare: (on) => set({ inspectorCompare: on }),
         setCurrentTab: (tab) => {
           set({ currentTab: tab })
-          const { currentDataset, currentYear, selectedMetric } = get()
-          if (tab === 'plots' && currentDataset && Object.keys(get().seriesData).length === 0) {
-            void get().loadDataset(currentDataset, currentYear, selectedMetric ?? undefined)
+          const { currentDataset, currentYear, selectedMetric, datasetManifest, loading } = get()
+          // Plots need the series; only a time series has one, and only when it is not already on its way.
+          const hasTime = datasetManifest.find((d) => d.id === currentDataset)?.hasTime
+          if (tab === 'plots' && currentDataset && hasTime && !loading && Object.keys(get().seriesData).length === 0) {
+            void get().loadDataset(currentDataset, currentYear, selectedMetric ?? undefined, { silent: true })
           }
         },
         setPlotYearRange: (range) => set({ plotYearRange: range }),

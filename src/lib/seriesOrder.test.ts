@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultPlotSeries, orderSeriesByMagnitude } from './seriesOrder'
+import { defaultPlotSeries, nextLargestSeries, orderSeriesByMagnitude } from './seriesOrder'
 
 describe('defaultPlotSeries', () => {
   // Per 10,000 residents: the most populous districts are not the highest rates.
@@ -13,10 +13,19 @@ describe('defaultPlotSeries', () => {
   }
   it.each([
     { focus: [], want: ['Mullaitivu', 'Mannar', 'Kilinochchi', 'Vavuniya'] },
-    { focus: ['colombo', null], want: ['Mullaitivu', 'Mannar', 'Kilinochchi', 'Vavuniya', 'Colombo'] },
-    { focus: ['Mannar', 'Nowhere'], want: ['Mullaitivu', 'Mannar', 'Kilinochchi', 'Vavuniya'] },
-  ])('opens on the four largest drawn values, then the focus regions ($focus)', ({ focus, want }) => {
+    { focus: ['colombo', null], want: ['Colombo'] },
+    { focus: ['Mannar', 'Nowhere', 'gampaha'], want: ['Mannar', 'Gampaha'] },
+    { focus: ['Nowhere'], want: ['Mullaitivu', 'Mannar', 'Kilinochchi', 'Vavuniya'] },
+  ])('opens on the selected and pinned regions only, else the four largest drawn values ($focus)', ({ focus, want }) => {
     expect(defaultPlotSeries(rates, focus)).toEqual(want)
+  })
+
+  it.each([
+    { drawn: ['Colombo'], want: 'Mullaitivu' },
+    { drawn: ['Mullaitivu', 'Mannar'], want: 'Kilinochchi' },
+    { drawn: Object.keys(rates), want: null },
+  ])('"Add highest" offers the largest series not drawn ($drawn)', ({ drawn, want }) => {
+    expect(nextLargestSeries(rates, drawn)).toBe(want)
   })
 })
 

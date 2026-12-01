@@ -186,6 +186,7 @@ function buildLdflk() {
       years: yearSpan(shipped.years),
       upstream: { repo: 'LDFLK/datasets', id: `data/statistics/<year>/${shipped.path}/data.json`, url: `https://github.com/LDFLK/datasets/tree/main/data/statistics/${shipped.years.at(-1)}/${encodeURI(shipped.path)}`, paths: files.map((f) => ({ year: f.year, path: f.file })) },
       appearsIn: surfacesOf(shipped),
+      ...(files.length > 1 ? { rows: files.length, rowsLabel: 'yearly files' } : {}),
     })
   }
   const unclaimed = paths.filter((p) => !claimed.has(p.file))
@@ -211,8 +212,8 @@ function buildLdflk() {
         items,
         reason: 'not-a-region',
         explanation: kind === 'totals-row'
-          ? 'Totals rows are left out of the region rows so they are not drawn or summed as a region.'
-          : 'Labels that do not resolve to a district or province (src/lib/regions.ts) are left out of the map rows.',
+          ? 'Totals rows are left out so they are not drawn or added up as a region.'
+          : 'Labels that are not a district or province are left off the map.',
       })
     }
   }
@@ -238,8 +239,8 @@ function buildLdflk() {
       title: path.basename(p, ext).replace(/[_-]+/g, ' '),
       upstream: { repo: 'LDFLK/datasets', id: p, url: `https://github.com/LDFLK/datasets/blob/main/${encodeURI(p)}` },
       ...(ext === '.pdf'
-        ? { reason: 'unparseable-format', explanation: 'A PDF source document; LDFLK publishes extracted tables under data/statistics, which we pull.' }
-        : { reason: 'not-yet-reviewed', explanation: `A ${ext.slice(1).toUpperCase()} file outside data/statistics; the catalogue reads only data/statistics tables.` }),
+        ? { reason: 'unparseable-format', explanation: 'A PDF report. Lanka Data Foundation also publishes the tables taken from its reports, and those are shown here.' }
+        : { reason: 'not-yet-reviewed', explanation: `A ${ext.slice(1).toUpperCase()} file kept outside the collection's statistics tables, which are the only part this site reads.` }),
       rule: RULE,
     })
   }
@@ -251,8 +252,8 @@ function buildLdflk() {
       upstream: { repo: 'LDFLK/datasets', id: `${groupKey}/`, url: `https://github.com/LDFLK/datasets/tree/main/${encodeURI(groupKey)}` },
       count: images ? files.length : new Set(files.map((f) => path.dirname(f))).size,
       ...(images
-        ? { reason: 'non-numeric', explanation: 'Images.' }
-        : { reason: 'not-yet-reviewed', explanation: 'One data.json and metadata.json per person; profiles, not statistical tables. Outside data/statistics, so the catalogue does not read them.' }),
+        ? { reason: 'non-numeric', explanation: 'Images, with no figures.' }
+        : { reason: 'not-yet-reviewed', explanation: 'One profile per person, not statistical tables. They sit outside the statistics tables, so the site does not read them.' }),
       rule: RULE,
     })
   }
@@ -261,10 +262,12 @@ function buildLdflk() {
   const dropsNote = dropsChecked
     ? ` Parser drops (totals rows, unrecognised region labels) were checked on ${dropsChecked.fetchedAt.slice(0, 10)} by parsing every year of the district and province tables with the app's rules: ${Object.keys(drops).length ? `${Object.keys(drops).length} table-year(s) drop rows, listed under withheld` : 'none found'}.`
     : ' Parser drops in the per-year tables need the network and were not checked (run with --refresh-upstream).'
+  const removed = ldflk.length - pulled.length
   return {
     pulled, withheld, notPulled,
     upstreamListing: tree.truncated ? 'partial' : 'complete',
-    listingNote: `The full git tree of LDFLK/datasets@main (${fmt(blobs.length)} files, not truncated) is snapshotted daily. Every data/statistics/<year>/<path>/data.json is in the catalogue (${paths.length} files merged into ${ldflk.length} datasets across years and renames); the not-pulled list is every other data file. ${infra} repository files outside data/ (website, scripts, workflows) and metadata/hierarchy files are not tables and are not listed.${dropsNote}`,
+    listingNote: `The site reads Lanka Data Foundation's whole collection every day. Every statistics table in it is used: ${fmt(paths.length)} yearly files make ${fmt(ldflk.length)} tables${removed ? `, of which ${fmt(removed)} ${removed === 1 ? 'was' : 'were'} removed after review` : ''}. Its other data files are listed under Left out.`,
+    listingDetail: `The full git tree of LDFLK/datasets@main (${fmt(blobs.length)} files, not truncated) is snapshotted daily. Every data/statistics/<year>/<path>/data.json is in the catalog (${paths.length} files merged into ${ldflk.length} datasets across years and renames); the not-pulled list is every other data file. ${infra} repository files outside data/ (website, scripts, workflows) and metadata/hierarchy files are not tables and are not listed.${dropsNote}`,
     listingAsOf: snapshotManifest['ldflk-tree.json']?.upstreamCommittedAt ?? null,
   }
 }
@@ -277,12 +280,18 @@ function sanitizeCategory(raw) {
 }
 
 const NUUUWAN_DROP_REASON = {
-  'no-numeric-values': ['no-usable-values', 'No numeric (year, value) point.'],
-  'placeholder-zeros-only': ['no-usable-values', 'Only a leading run of zeros, read as "not yet collected".'],
-  'no-complete-year': ['no-usable-values', 'Monthly or quarterly points that never cover a complete year, so no annual value can be formed.'],
-  'unusable-name': ['no-usable-values', 'The series has no usable name (empty or "()").'],
-  'measure-conflict': ['not-yet-reviewed', "Its group's measures could not be merged into one unit."],
+  'no-numeric-values': ['no-usable-values', 'It has no figure with a year.'],
+  'placeholder-zeros-only': ['no-usable-values', 'It has only zeros, which the source uses for "not yet collected".'],
+  'no-complete-year': ['no-usable-values', 'Its monthly or quarterly figures never cover a full year, so no yearly figure can be formed.'],
+  'unusable-name': ['no-usable-values', 'The series has no name.'],
+  'measure-conflict': ['not-yet-reviewed', 'Its figures come in units that cannot be combined with the rest of its topic.'],
 }
+
+/** A Lanka Data Search source id ("cbsl") as its publisher's name. */
+function nuuuwanPublisher(sourceId) {
+  return notes.publishers.find((p) => p.nuuuwan?.includes(sourceId))?.name ?? sourceId.toUpperCase()
+}
+const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`
 
 function buildNuuuwan() {
   const raw = readJson(NUUUWAN_FILE)
@@ -315,6 +324,7 @@ function buildNuuuwan() {
       level: shipped.level,
       years: yearSpan(shipped.years),
       rows: members.length,
+      rowsLabel: 'series',
       upstream: { repo: 'nuuuwan/lanka_data_timeseries', id: `all.json ${members[0].sourceId} / ${members[0].category}`, series: [...new Set(members.map((m) => m.subCategory))].sort() },
       appearsIn: surfacesOf(shipped),
     })
@@ -338,7 +348,7 @@ function buildNuuuwan() {
       untilYear: Number(periods.at(-1).slice(0, 4)),
       items: periods,
       reason: 'no-usable-values',
-      explanation: `A leading run of ${periods.length} zero value(s) (${periods[0]} to ${periods.at(-1)}) is read as "not yet collected" and left out; the series' later values are shown.`,
+      explanation: `${periods.length === 1 ? `A zero at the start (${periods[0]}) is` : `${fmt(periods.length)} zeros at the start (${periods[0]} to ${periods.at(-1)}) are`} read as "not yet collected" and left out; the later figures are shown.`,
     })
   }
 
@@ -354,10 +364,10 @@ function buildNuuuwan() {
       title: m.subCategory || '(no name)',
       upstream: { repo: 'nuuuwan/lanka_data_timeseries', id: `all.json ${m.sourceId} / ${m.category} / ${m.subCategory}` },
       reason,
-      explanation: `${m.sourceId.toUpperCase()} "${m.category}". ${explanation}`,
+      explanation: `${nuuuwanPublisher(m.sourceId)}, under "${m.category}". ${explanation}`,
       rule: { ...RULE, name: `${RULE.name}: ${rule}` },
       ...(d.rows > 1 ? { count: d.rows } : count > 1 ? { count } : {}),
-      hints: ['national-only'],
+      hints: ['National figures only'],
     })
   }
   const snapshotDropped = listing('nuuuwanDropped')
@@ -375,7 +385,7 @@ function buildNuuuwan() {
         title: s.subCategory || '(no name)',
         upstream: { repo: 'nuuuwan/lanka_data_timeseries', id: `all.json ${s.sourceId} / ${s.category} / ${s.subCategory}` },
         reason: 'no-usable-values',
-        explanation: `${s.sourceId.toUpperCase()} "${s.category}": ${s.points} period(s), none with both a year and a number, so the snapshot leaves it out.`,
+        explanation: `${nuuuwanPublisher(s.sourceId)}, under "${s.category}". ${s.points ? `It lists ${plural(s.points, 'period', 'periods')} but no figure with a year` : 'It lists no figures'}, so it is left out.`,
         rule: { file: 'scripts/pipeline/snapshot-catalogs.mjs', name: 'usablePoint' },
       }
       seen.set(key, entry)
@@ -383,10 +393,16 @@ function buildNuuuwan() {
     }
   }
   const counts = Object.values(dispositions).reduce((a, d) => a + d.rows, 0)
+  // One number for what is left out: series, not list rows (a repeated name is one row with a count).
+  const leftSeries = notPulled.reduce((a, e) => a + (e.count ?? 1), 0)
+  const listed = sameCommit || droppedCount === 0
   return {
     pulled, withheld, notPulled,
-    upstreamListing: sameCommit || droppedCount === 0 ? 'complete' : 'partial',
-    listingNote: `all.json is the repository's complete series index (${fmt(counts + droppedCount)} rows at commit ${String(manifestEntry?.upstreamCommit).slice(0, 7)}). Not pulled = rows the catalogue grouping leaves out (rule named per entry)${sameCommit ? ` plus the ${droppedCount} rows the snapshot drops for having no usable point (listed from the upstream file at the same commit)` : droppedCount ? `; the ${droppedCount} rows the snapshot drops for having no usable point are counted but not listed until npm run build:sources -- --refresh-upstream is run` : ''}.`,
+    upstreamListing: listed ? 'complete' : 'partial',
+    listingNote: `Lanka Data Search's index lists ${fmt(counts + droppedCount)} series, and the site reads every one. ${listed
+      ? `${fmt(notPulled.length)} are left out, each with its reason${leftSeries !== notPulled.length ? ` (${fmt(leftSeries)} series: a name that appears more than once is listed once)` : ''}.`
+      : `${plural(droppedCount, 'series has', 'series have')} no usable figures and are counted but not yet listed.`}`,
+    listingDetail: `all.json is the repository's complete series index (${fmt(counts + droppedCount)} rows at commit ${String(manifestEntry?.upstreamCommit).slice(0, 7)}). Not pulled = rows the catalogue grouping leaves out (rule named per entry)${sameCommit ? ` plus the ${droppedCount} rows the snapshot drops for having no usable point (listed from the upstream file at the same commit)` : droppedCount ? `; the ${droppedCount} rows the snapshot drops for having no usable point are counted but not listed until npm run build:sources -- --refresh-upstream is run` : ''}.`,
     listingAsOf: manifestEntry?.upstreamCommittedAt ?? null,
   }
 }
@@ -408,10 +424,9 @@ function localPulled(sourceId) {
         datasetId: m.id,
         level: shipped.level,
         years: yearSpan(shipped.years),
-        ...(rows !== undefined ? { rows } : {}),
+        ...(rows !== undefined ? { rows, rowsLabel: 'region-years' } : {}),
         upstream: { repo: m.citation, id: m.citationUrl ?? m.citation, ...(m.citationUrl ? { url: m.citationUrl } : {}) },
         appearsIn: [...surfacesOf(shipped), ...(m.id === 'population-by-district-census' ? ['denominator'] : [])],
-        note: 'region-year rows (location x year) in the committed file',
       }
     })
 }
@@ -423,7 +438,7 @@ function buildDataGovLk() {
   if (ckan) {
     const used = new Set(localManifest.map((m) => m.citationUrl?.match(/data\.gov\.lk\/dataset\/([^/?#]+)/)?.[1]).filter(Boolean))
     for (const name of ckan.packages.filter((p) => !used.has(p))) {
-      notPulled.push({ id: name, title: name.replace(/-/g, ' '), upstream: { repo: 'data.gov.lk', id: name, url: `https://data.gov.lk/dataset/${name}` }, reason: 'not-yet-reviewed', explanation: 'Listed in the data.gov.lk catalogue.', ...(/district|province/i.test(name) ? { hints: ['names districts or provinces'] } : {}) })
+      notPulled.push({ id: name, title: name.replace(/-/g, ' '), upstream: { repo: 'data.gov.lk', id: name, url: `https://data.gov.lk/dataset/${name}` }, reason: 'not-yet-reviewed', explanation: 'Listed on data.gov.lk; not yet checked for use here.', ...(/district|province/i.test(name) ? { hints: ['The title names districts or provinces'] } : {}) })
     }
   }
   const error = listings.dataGovLk?.error
@@ -431,8 +446,11 @@ function buildDataGovLk() {
     pulled, withheld: qualityFor('data-gov-lk'), notPulled,
     upstreamListing: ckan ? 'complete' : 'unavailable',
     listingNote: ckan
+      ? `All ${fmt(ckan.packages.length)} datasets on data.gov.lk were listed; every one the site does not use is under Left out.`
+      : "data.gov.lk's list of datasets could not be read safely, because the site's security certificate has expired. Only tables known from other documents are listed under Left out.",
+    listingDetail: ckan
       ? `CKAN package_list (${ckan.packages.length} datasets) fetched ${ckan.fetchedAt.slice(0, 10)}; not pulled = every package we do not cite.`
-      : `The catalogue could not be listed${error ? ` (last attempt ${listings.dataGovLk.fetchedAt.slice(0, 10)}: ${error})` : ''}: the site's TLS certificate is expired and we do not bypass it for listings. Only tables named in project documents are listed as not pulled.`,
+      : `The catalog could not be listed${error ? ` (last attempt ${listings.dataGovLk.fetchedAt.slice(0, 10)}: ${error})` : ''}; TLS verification is not bypassed for listings.`,
     listingAsOf: ckan?.fetchedAt ?? null,
   }
 }
@@ -447,9 +465,10 @@ function buildCbslEss() {
       level: 'district',
       years: yearSpan(cbsl.years),
       rows: Object.values(cbsl.districts).reduce((a, byYear) => a + Object.keys(byYear).length, 0),
+      rowsLabel: 'region-years',
       upstream: { repo: 'cbsl.gov.lk', id: `ess_${cbsl.edition}_table3.21_e.xlsx`, url: cbsl.url },
       appearsIn: ['denominator'],
-      note: 'district rows (district x year); feeds the population denominators, not a catalogue dataset',
+      note: 'Not shown as a table of its own: it is used to work out rates per person.',
     },
     ...localPulled('cbsl-ess'),
   ]
@@ -462,7 +481,7 @@ function buildCbslEss() {
       kind: 'province-rows-not-used',
       items: cbsl.sourceIssues,
       reason: 'failed-quality-audit',
-      explanation: 'Some published province rows do not equal the sum of their districts, so province values are summed from districts and the published rows are not used.',
+      explanation: 'Some published province figures do not equal the sum of their districts, so province figures are added up from the districts instead.',
     }] : []),
   ]
   const notPulled = curatedNotPulled('cbsl-ess')
@@ -482,9 +501,9 @@ function buildCbslEss() {
           upstream: { repo: 'cbsl.gov.lk', id: `ESS ${ess.edition} Table ${t.number} (chapter ${ch.chapter}: ${ch.title})`, url: t.url },
           reason: 'not-yet-reviewed',
           explanation: newerOfPulled
-            ? `The ${ess.edition} edition of a table we pulled from the ${POVERTY_EDITION} edition (poverty by district); not re-pulled yet.`
-            : 'Listed on the CBSL ESS chapter page.',
-          ...(regional ? { hints: ['title names districts or provinces'] } : {}),
+            ? `The ${ess.edition} edition of poverty by district, which is shown from the ${POVERTY_EDITION} edition; not yet updated.`
+            : `A table in the ${ess.edition} edition, not yet checked for use here.`,
+          ...(regional ? { hints: ['The title names districts or provinces'] } : {}),
         })
       }
     }
@@ -493,8 +512,11 @@ function buildCbslEss() {
     pulled, withheld, notPulled,
     upstreamListing: ess ? 'partial' : 'unavailable',
     listingNote: ess
-      ? `Tables of the ${ess.edition} edition listed from chapter pages 1-8 (${ess.chapters.reduce((a, c) => a + c.tables.length, 0)} tables, fetched ${ess.fetchedAt.slice(0, 10)}). Partial: the Key Economic Indicators page and earlier editions are not enumerated, and CBSL series published elsewhere reach the app through the nuuuwan source.`
-      : 'No listing snapshot: run npm run build:sources -- --refresh-upstream. Only tables named in project documents are listed as not pulled.',
+      ? `All ${fmt(ess.chapters.reduce((a, c) => a + c.tables.length, 0))} tables in chapters 1-8 of the ${ess.edition} edition were listed. Earlier editions and the Key Economic Indicators page were not, and other Central Bank series reach the site through Lanka Data Search.`
+      : 'The list of tables has not been read. Only tables known from other documents are listed under Left out.',
+    listingDetail: ess
+      ? `Tables of the ${ess.edition} edition listed from chapter pages 1-8 (fetched ${ess.fetchedAt.slice(0, 10)}).`
+      : 'No listing snapshot: run npm run build:sources -- --refresh-upstream.',
     listingAsOf: ess?.fetchedAt ?? null,
   }
 }
@@ -521,8 +543,8 @@ function buildCensus() {
         title: `Census ${label}: ${tableName}`,
         upstream: { repo: l.repo, id: `data/${t.folder}`, url: `https://github.com/${l.repo}/tree/${l.sha}/data/${encodeURI(t.folder)}` },
         reason: 'not-yet-reviewed',
-        explanation: 'Published in the structured census repository.',
-        ...(/district|province/i.test(t.folder) || gnd ? { hints: [/district|province/i.test(t.folder) ? 'names districts or provinces' : 'has GND-level files (district values derivable)'] } : {}),
+        explanation: `A Census ${label} table, not yet checked for use here.`,
+        ...(/district|province/i.test(t.folder) || gnd ? { hints: [/district|province/i.test(t.folder) ? 'The title names districts or provinces' : 'Has figures for Grama Niladhari divisions, which could be added up by district'] } : {}),
       })
     }
   }
@@ -530,7 +552,10 @@ function buildCensus() {
     pulled, withheld: qualityFor('dcs-census'), notPulled,
     upstreamListing: c24 && c01 ? 'partial' : 'unavailable',
     listingNote: c24 && c01
-      ? `Table folders of nuuuwan/lk_census_2024 (${c24.tables.length}) and nuuuwan/lk_census_2001 (${c01.tables.length}) listed from their git trees (fetched ${c24.fetchedAt.slice(0, 10)}). Partial: these repositories structure part of the DCS census reports; DCS's own publication list (statistics.gov.lk) was not enumerated.`
+      ? `All ${fmt(c24.tables.length)} Census 2024 tables and ${fmt(c01.tables.length)} Census 2001 tables in the typed-up copies were listed. The copies hold only part of the census reports, and the Dept. of Census & Statistics' own list of publications was not checked.`
+      : 'The list of census tables has not been read.',
+    listingDetail: c24 && c01
+      ? `Table folders of nuuuwan/lk_census_2024 and nuuuwan/lk_census_2001 listed from their git trees (fetched ${c24.fetchedAt.slice(0, 10)}); statistics.gov.lk was not enumerated.`
       : 'No listing snapshot: run npm run build:sources -- --refresh-upstream.',
     listingAsOf: c24?.fetchedAt ?? null,
   }
@@ -551,34 +576,46 @@ function buildDenominators() {
       years: yearSpan(yearsOf(pop)),
       rows: Object.values(pop).reduce((a, v) => a + Object.keys(v.values ?? v).length, 0),
       upstream: { repo: 'src/data/denominators.json', id: `population.${level}` },
+      rowsLabel: 'region-years',
       appearsIn: ['denominator'],
       inputs: ['dcs-census/population-by-district-census', 'cbsl-ess/table-3.21', 'nuuuwan/mid-year-population (older CBSL series)'],
-      note: d.provenance?.population?.precedence,
+      note: 'Census counts in census years; between them, the official mid-year estimates, adjusted so they agree with the census on either side; where there is no estimate, the region\'s share of its province or of the country, carried between censuses.',
+      detail: d.provenance?.population?.precedence,
     })
+    const areas = Object.entries(d.area?.[level] ?? {})
+    const fromBoundary = areas.filter(([, v]) => v.basis === 'geodesic').map(([name]) => name)
+    const official = areas.length - fromBoundary.length
+    const areaNote = level === 'district'
+      ? `The official land area (inland water excluded) from the Dept. of Census & Statistics Statistical Abstract, Table 1.1, for ${fmt(official)} of ${fmt(areas.length)} districts.${fromBoundary.length ? ` ${fromBoundary.join(' and ')} use${fromBoundary.length === 1 ? 's' : ''} the area of the map boundary, which is within 1% of the official figure.` : ''}`
+      : 'The sum of its districts\' land areas.'
     pulled.push({
       id: `area-${level}`,
       title: `Land area by ${level}`,
       level,
-      rows: Object.keys(d.area?.[level] ?? {}).length,
+      rows: areas.length,
+      rowsLabel: `${level === 'district' ? 'districts' : 'provinces'}`,
       upstream: { repo: 'src/data/denominators.json', id: `area.${level}` },
       appearsIn: ['denominator'],
-      note: d.provenance?.area?.official,
+      note: areaNote,
+      detail: `${d.provenance?.area?.method ?? ''} ${d.provenance?.area?.official ?? ''}`.trim(),
     })
   }
   return {
     pulled, withheld: [], notPulled: curatedNotPulled('denominators'),
     upstreamListing: 'partial',
     listingNote: notes.listingNotes.denominators,
+    listingDetail: notes.listingDetails.denominators,
     listingAsOf: null,
   }
 }
 
 function buildCeb() {
   return {
-    pulled: [{ id: 'load-curve', title: 'Generation mix by source (latest 15-minute curve)', level: 'national', upstream: { repo: 'edlcare.edl.lk', id: 'api/gensum/load-curve', url: 'https://edlcare.edl.lk/gensum' }, appearsIn: ['live-panel'], note: 'public/data/ceb-generation.json, refreshed every 3 hours' }],
+    pulled: [{ id: 'load-curve', title: 'Generation mix by source (latest 15-minute readings)', level: 'national', upstream: { repo: 'edlcare.edl.lk', id: 'api/gensum/load-curve', url: 'https://edlcare.edl.lk/gensum' }, appearsIn: ['live-panel'], note: 'Read again every 3 hours.', detail: 'public/data/ceb-generation.json' }],
     withheld: [], notPulled: curatedNotPulled('ceb'),
     upstreamListing: 'unavailable',
     listingNote: notes.listingNotes.ceb,
+    listingDetail: notes.listingDetails.ceb,
     listingAsOf: null,
   }
 }
@@ -587,26 +624,30 @@ function buildNada() {
   const nada = readJson(NADA_FILE)
   const years = nada.studies.flatMap((s) => [s.year_start, s.year_end]).filter(Boolean).map(Number)
   return {
-    pulled: [{ id: 'study-catalogue', title: 'Study catalogue (title, producer, years, link)', level: 'national', years: yearSpan(years), rows: nada.studies.length, upstream: { repo: 'nada.statistics.gov.lk', id: 'api/catalog/search', url: 'https://nada.statistics.gov.lk/index.php/catalog' }, appearsIn: ['archive'] }],
+    pulled: [{ id: 'study-catalogue', title: 'List of studies (title, producer, years, link)', level: 'national', years: yearSpan(years), rows: nada.studies.length, rowsLabel: 'studies', upstream: { repo: 'nada.statistics.gov.lk', id: 'api/catalog/search', url: 'https://nada.statistics.gov.lk/index.php/catalog' }, appearsIn: ['archive'] }],
     withheld: [],
     notPulled: curatedNotPulled('nada').map((e) => (e.id === 'study-data-files' ? { ...e, count: nada.studies.length } : e)),
     upstreamListing: 'complete',
-    listingNote: `The catalogue search API was asked for 2000 studies per page and returned ${nada.studies.length}, fewer than the page size, so the study list is complete as of ${String(nada.fetchedAt).slice(0, 10)}.`,
+    listingNote: `The archive's whole list of ${fmt(nada.studies.length)} studies was read.`,
+    listingDetail: `The catalog search API was asked for 2000 studies per page and returned ${nada.studies.length}, fewer than the page size, so the study list is complete as of ${String(nada.fetchedAt).slice(0, 10)}.`,
     listingAsOf: nada.fetchedAt ?? null,
   }
 }
 
 function buildMapLayers() {
   const layer = (file) => JSON.parse(fs.readFileSync(abs(`public/data/${file}`), 'utf8')).features.length
+  const areas = Object.values(readJson(DENOMINATORS_FILE).area?.district ?? {})
+  const officialAreas = areas.filter((a) => a.basis === 'official').length
+  const ROWS_LABEL = { polygon: 'shapes', line: 'lines', point: 'points' }
   const pulled = [
-    ['sri-lanka-districts.geojson', 'District boundaries (25)', 'polygon', 'Origin not recorded in the repository (KML-derived properties, first committed with the project baseline).', ['map', 'denominator']],
-    ['sri-lanka-provinces.geojson', 'Province boundaries (9), merged from districts', 'polygon', 'Built by scripts/build-province-geojson.mjs.', ['map', 'denominator']],
-    ['sri-lanka-cities.geojson', 'Local government areas (MC, UC, PS)', 'polygon', 'nuuuwan/lk_admin_regions e2_tiny lgs.geojson.', ['overlay']],
-    ['sri-lanka-rivers.geojson', 'Rivers: 23 named main stems, 64 other named rivers, 161 unnamed channels', 'line', 'Survey Department of Sri Lanka 1:250k (RapidSL) via nuuuwan/rivers_lk, traced into main stems (docs/cartography/river-sources.md).', ['overlay']],
-    ['sri-lanka-basins.geojson', 'River basins, one per river mouth', 'polygon', 'HydroSHEDS/HydroBASINS v1c level 12 © World Wildlife Fund, Inc., merged by outlet; names from the Irrigation Department of Sri Lanka basin list (55 of 103).', ['overlay']],
-    ['sri-lanka-grid.geojson', 'Transmission grid', 'line', 'OpenStreetMap power=line and minor_line via Overpass.', ['overlay']],
-    ['sri-lanka-power-plants.geojson', 'Power plants', 'point', 'CSE-listed plants from a power-map artefact, OpenStreetMap coordinates and town-level geocoded CEB plants. 91 plants link to their Global Energy Monitor wiki page (src/data/gem-wiki-links.json, matched 2026-11-25); the rest link to a wiki search.', ['overlay'], { label: 'Global Energy Monitor wiki', url: 'https://www.gem.wiki/' }],
-  ].map(([file, title, level, note, appearsIn, link]) => ({ id: file, title, level, rows: layer(file), upstream: { repo: 'public/data', id: file }, appearsIn, note, ...(link ? { link } : {}) }))
+    ['sri-lanka-districts.geojson', 'District boundaries', 'polygon', `Used to draw the map. Rates per km² use the official land area for ${officialAreas} of ${areas.length} districts${officialAreas < areas.length ? `, and the area of these shapes for the other ${areas.length - officialAreas}, where it is within 1% of the official figure` : ''} (see Population and land area, for rates). Where these boundaries were first obtained is not recorded.`, ['map'], 'Origin not recorded in the repository (KML-derived properties, first committed with the project baseline).'],
+    ['sri-lanka-provinces.geojson', 'Province boundaries, joined from the districts', 'polygon', 'Used to draw the map of provinces.', ['map'], 'Built by scripts/build-province-geojson.mjs.'],
+    ['sri-lanka-cities.geojson', 'Local government areas (municipal, urban and divisional councils)', 'polygon', "From Lanka Data Search's boundary files.", ['overlay'], 'nuuuwan/lk_admin_regions e2_tiny lgs.geojson.'],
+    ['sri-lanka-rivers.geojson', 'Rivers: 23 named main rivers, 64 other named rivers, 161 unnamed channels', 'line', "Survey Department of Sri Lanka, 1:250,000, with each named river traced into one line.", ['overlay'], 'RapidSL 1:250k via nuuuwan/rivers_lk, traced into main stems (docs/cartography/river-sources.md).'],
+    ['sri-lanka-basins.geojson', 'River basins, one per river mouth', 'polygon', 'HydroSHEDS © World Wildlife Fund, Inc., joined so each river mouth has one basin; names from the Irrigation Department of Sri Lanka basin list (55 of 103).', ['overlay'], 'HydroBASINS v1c level 12, merged by outlet.'],
+    ['sri-lanka-grid.geojson', 'Transmission grid', 'line', 'Power lines from OpenStreetMap.', ['overlay'], 'OpenStreetMap power=line and minor_line via Overpass.'],
+    ['sri-lanka-power-plants.geojson', 'Power plants', 'point', 'Plants listed by the Ceylon Electricity Board and others, placed from OpenStreetMap or by their town. 91 plants link to their Global Energy Monitor wiki page; the rest link to a wiki search.', ['overlay'], 'CSE-listed plants from a power-map artefact, OpenStreetMap coordinates and town-level geocoded CEB plants; wiki links in src/data/gem-wiki-links.json, matched 2026-11-25.', { label: 'Global Energy Monitor wiki', url: 'https://www.gem.wiki/' }],
+  ].map(([file, title, level, note, appearsIn, detail, link]) => ({ id: file, title, level, rows: layer(file), rowsLabel: ROWS_LABEL[level], upstream: { repo: 'public/data', id: file }, appearsIn, note, detail, ...(link ? { link } : {}) }))
   const notPulled = curatedNotPulled('map-layers')
   const admin = listing('adminRegions')
   if (admin) {
@@ -620,15 +661,16 @@ function buildMapLayers() {
         title: `${file.replace('.geojson', '')} (${resolution})`,
         upstream: { repo: admin.repo, id: p, url: `https://github.com/${admin.repo}/blob/${admin.sha}/${p}` },
         ...(PARENTS.has(p)
-          ? { reason: 'duplicate-of', explanation: "Read by scripts/build-cities-geojson.mjs only to stamp each local-government area with its parent; the map draws the app's own district and province polygons." }
-          : { reason: 'not-yet-reviewed', explanation: 'A boundary layer published by nuuuwan/lk_admin_regions; only the e2_tiny local-government layer is used.' }),
+          ? { reason: 'duplicate-of', explanation: "Used only to record which district and province each local-government area is in; the map draws the site's own district and province boundaries.", rule: { file: 'scripts/build-cities-geojson.mjs', name: 'parent district and province lookup' } }
+          : { reason: 'not-yet-reviewed', explanation: 'A boundary file from Lanka Data Search, not yet checked for use here. Only the local-government areas are used.' }),
       })
     }
   }
   return {
     pulled, withheld: [], notPulled,
     upstreamListing: 'partial',
-    listingNote: `${notes.listingNotes['map-layers']}${admin ? ` lk_admin_regions listed ${admin.fetchedAt.slice(0, 10)} (${admin.layers.length} layers).` : ''}`,
+    listingNote: notes.listingNotes['map-layers'],
+    listingDetail: `${notes.listingDetails['map-layers']}${admin ? ` lk_admin_regions listed ${admin.fetchedAt.slice(0, 10)} (${admin.layers.length} layers).` : ''}`,
     listingAsOf: admin?.fetchedAt ?? null,
   }
 }
@@ -653,7 +695,7 @@ const warnings = []
 function licenceOf(id, meta) {
   const repoOf = { ldflk: 'LDFLK/datasets', nuuuwan: 'nuuuwan/lanka_data_timeseries' }[id]
   const fetched = repoOf ? listing('licences')?.repos?.[repoOf] : null
-  if (fetched?.spdx && fetched.spdx !== 'NOASSERTION') return { label: fetched.spdx, ...(fetched.url ? { url: fetched.url } : {}), basis: 'GitHub license API' }
+  if (fetched?.spdx && fetched.spdx !== 'NOASSERTION') return { ...meta.licence, label: fetched.spdx, ...(fetched.url ? { url: fetched.url } : {}) }
   if (fetched && !fetched.spdx && fetched.error) return { ...meta.licence, basis: `${meta.licence.basis}; GitHub license API: ${fetched.error}` }
   return meta.licence
 }
@@ -702,6 +744,7 @@ for (const [id, build] of Object.entries(BUILDERS)) {
     fetch: meta.fetch,
     upstreamListing: part.upstreamListing,
     listingNote: part.listingNote,
+    ...(part.listingDetail ? { listingDetail: part.listingDetail } : {}),
     listingAsOf: part.listingAsOf,
     counts: { pulled: detail.pulled.length, withheld: detail.withheld.length, notPulled: detail.notPulled.length },
     notPulledByReason: countNotPulledByReason(detail.notPulled),
@@ -716,7 +759,13 @@ const generatedFrom = Object.fromEntries([
   [`${QUALITY_FILE}#entries`, shortHash(JSON.stringify(qualityEntries))],
   ...(fs.existsSync(abs(LISTINGS_FILE)) ? [[LISTINGS_FILE, fileHash(LISTINGS_FILE)]] : []),
 ])
-const summary = { version: 1, generatedFrom, localDatasetSources: notes.localDatasetSources, sources: summarySources }
+// Every publisher the catalog filter attributes a dataset to needs a record here (site and description).
+const filters = await load('src/lib/datasetFilters.ts')
+const publisherIds = new Set(notes.publishers.map((p) => p.id))
+for (const id of new Set(catalog.map((e) => filters.publisherOf(e).id))) {
+  if (!publisherIds.has(id) && !['ldflk', 'data-gov-lk', 'other'].includes(id)) errors.push(`source-notes publishers: no record for publisher ${id}`)
+}
+const summary = { version: 1, generatedFrom, localDatasetSources: notes.localDatasetSources, publishers: notes.publishers, sources: summarySources }
 
 // Invariants
 

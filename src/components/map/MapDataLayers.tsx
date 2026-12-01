@@ -12,7 +12,7 @@ import { formatValue } from '@/lib/formatDataValue'
 import { basinPart, gridPart, plantCategory, PLANT_RIM, REFERENCE_LAYER_STYLE, riverPart } from '@/lib/mapLayerPalette'
 import { themeTokens } from '@/lib/themeTokens'
 import { GEM_WIKI_ATTRIBUTION, gemWikiLink } from '@/lib/gemWiki'
-import { MAP_PANES } from '@/lib/mapPanes'
+import { CARD_PANE, hiddenArea, MAP_PANES, placeCard, type Box, type CardSide } from '@/lib/mapPanes'
 import { booleanPointInPolygon } from '@turf/turf'
 
 const MEGAWATTS: MeasureSpec = { kind: 'quantity', unit: 'MW', scale: 1, additive: true }
@@ -160,6 +160,157 @@ function polygonFallbackPoint(geometry: Polygon | MultiPolygon): [number, number
   const ring = rings.reduce((a, b) => (b.length > a.length ? b : a), rings[0])
   const sum = ring.reduce((acc, [x, y]) => [acc[0] + x, acc[1] + y], [0, 0])
   return [sum[1] / ring.length, sum[0] / ring.length]
+}
+
+const POPUP_SIDES: CardSide[] = ['top', 'bottom', 'right', 'left']
+/** Leaflet's default popup offset; the placement adds to it. */
+const POPUP_OFFSET: [number, number] = [0, 7]
+
+const toBox = (r: DOMRect): Box => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+
+/** Everything drawn over the map that a popup must not open under: the floating panels and Leaflet's own controls. */
+function mapObstacles(map: L.Map): Box[] {
+  const container = map.getContainer()
+  const canvas = container.closest('#main-content') ?? container.parentElement
+  const panels = canvas
+    ? Array.from(canvas.querySelectorAll<HTMLElement>('[data-map-overlay-role]')).filter((el) => !el.parentElement?.closest('[data-map-overlay-role]'))
+    : []
+  return [...panels, ...Array.from(container.querySelectorAll<HTMLElement>('.leaflet-control'))]
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0)
+    .map(toBox)
+}
+
+/** Open the popup on the side of its point that no panel covers; its pointer moves with it. */
+function placePopup(map: L.Map, popup: L.Popup) {
+  const el = popup.getElement()
+  const latlng = popup.getLatLng()
+  const wrapper = el?.querySelector<HTMLElement>('.leaflet-popup-content-wrapper')
+  const tip = el?.querySelector<HTMLElement>('.leaflet-popup-tip-container')
+  if (!el || !latlng || !wrapper || !tip) return
+  // Measure from Leaflet's own placement: centred above the point.
+  POPUP_SIDES.forEach((side) => el.classList.remove(`map-popup-${side}`))
+  tip.style.left = ''
+  tip.style.top = ''
+  tip.style.marginLeft = ''
+  popup.options.offset = L.point(POPUP_OFFSET)
+  popup.update()
+  const start = wrapper.getBoundingClientRect()
+  const mapBox = map.getContainer().getBoundingClientRect()
+  const local = map.latLngToContainerPoint(latlng)
+  const point = { x: mapBox.left + local.x, y: mapBox.top + local.y }
+  const gap = point.y - start.bottom
+  const placed = placeCard({ width: start.width, height: start.height }, point, mapObstacles(map), toBox(mapBox), { gap, tipInset: 18 })
+  popup.options.offset = L.point(POPUP_OFFSET[0] + placed.box.left - start.left, POPUP_OFFSET[1] + placed.box.top - start.top)
+  el.classList.add(`map-popup-${placed.side}`)
+  // The pointer (a 40 × 20 box, turned by globals.css for the other sides) stays on the point.
+  if (placed.side === 'top' || placed.side === 'bottom') {
+    tip.style.marginLeft = `${-20 - placed.slide}px`
+  } else {
+    tip.style.top = `${point.y - placed.box.top - 10}px`
+    tip.style.left = placed.side === 'right' ? '-30px' : `${start.width - 10}px`
+    tip.style.marginLeft = '0px'
+  }
+  popup.update()
+}
+
+/** A tooltip takes the first of top, bottom, right and left where nothing covers it. */
+function placeTooltip(map: L.Map, tooltip: L.Tooltip) {
+  const el = tooltip.getElement()
+  if (!el) return
+  const panels = mapObstacles(map)
+  const mapBox = toBox(map.getContainer().getBoundingClientRect())
+  let best: { side: CardSide; hidden: number } | null = null
+  for (const side of POPUP_SIDES) {
+    tooltip.options.direction = side
+    tooltip.update()
+    const hidden = hiddenArea(toBox(el.getBoundingClientRect()), panels, mapBox)
+    if (!best || hidden < best.hidden) best = { side, hidden }
+    if (hidden === 0) return
+  }
+  if (best) {
+    tooltip.options.direction = best.side
+    tooltip.update()
+  }
+}
+
+/**
+ * Popups and tooltips open clear of the floating panels. The camera never pans to make room
+ * (opening something must not move the map), so each card picks the side of its point with room.
+ */
+function KeepCardsClear() {
+  const map = useMap()
+  // The card pane sits outside the map pane, so it copies the map pane's pan offset after every move.
+  useEffect(() => {
+    const pane = map.getPane(CARD_PANE) ?? map.createPane(CARD_PANE, map.getContainer())
+    pane.style.zIndex = 'var(--layer-map-tooltip)'
+    const follow = () => {
+      const mapPane = map.getPane('mapPane')
+      if (mapPane) L.DomUtil.setPosition(pane, L.DomUtil.getPosition(mapPane))
+    }
+    follow()
+    map.on('move zoom viewreset zoomend resize', follow)
+    return () => {
+      map.off('move zoom viewreset zoomend resize', follow)
+    }
+  }, [map])
+  useEffect(() => {
+    let open: L.Popup | null = null
+    // React fills the popup after Leaflet opens it, so it is placed again when its content arrives.
+    // (A mutation observer, not a resize observer: those wait for a paint, which a background tab never makes.)
+    // Records made by the placement itself are dropped, so a placement never triggers another.
+    const filled = new MutationObserver(() => {
+      if (open) placePopup(map, open)
+      filled.takeRecords()
+    })
+    const onPopupOpen = (e: L.PopupEvent) => {
+      open = e.popup
+      const content = e.popup.getElement()?.querySelector('.leaflet-popup-content')
+      if (content) filled.observe(content, { childList: true, subtree: true, characterData: true })
+      placePopup(map, e.popup)
+    }
+    const onPopupClose = (e: L.PopupEvent) => {
+      if (open !== e.popup) return
+      open = null
+      filled.disconnect()
+    }
+    const tooltipFills = new Map<L.Tooltip, MutationObserver>()
+    const onTooltipOpen = (e: L.TooltipEvent) => {
+      const el = e.tooltip.getElement()
+      if (el && !tooltipFills.has(e.tooltip)) {
+        const observer = new MutationObserver(() => {
+          placeTooltip(map, e.tooltip)
+          observer.takeRecords()
+        })
+        observer.observe(el, { childList: true, subtree: true, characterData: true })
+        tooltipFills.set(e.tooltip, observer)
+      }
+      placeTooltip(map, e.tooltip)
+    }
+    const onTooltipClose = (e: L.TooltipEvent) => {
+      tooltipFills.get(e.tooltip)?.disconnect()
+      tooltipFills.delete(e.tooltip)
+    }
+    // The reader panned or zoomed with a popup open: it finds room again.
+    const onMoveEnd = () => {
+      if (open) placePopup(map, open)
+    }
+    map.on('popupopen', onPopupOpen)
+    map.on('popupclose', onPopupClose)
+    map.on('tooltipopen', onTooltipOpen)
+    map.on('tooltipclose', onTooltipClose)
+    map.on('moveend', onMoveEnd)
+    return () => {
+      filled.disconnect()
+      tooltipFills.forEach((observer) => observer.disconnect())
+      map.off('popupopen', onPopupOpen)
+      map.off('popupclose', onPopupClose)
+      map.off('tooltipopen', onTooltipOpen)
+      map.off('tooltipclose', onTooltipClose)
+      map.off('moveend', onMoveEnd)
+    }
+  }, [map])
+  return null
 }
 
 /** Basins named at each zoom: the largest at island scale, more as the reader zooms in. */
@@ -364,6 +515,7 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
 
   return (
     <>
+      <KeepCardsClear />
       {linePane && showBasins && basins && (
         <GeoJSON
           key={`basins-${isDark}-${partsKey}`}
@@ -476,7 +628,7 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
               ? { color, weight: 1.6, fillColor: color, fillOpacity: 0.12, dashArray: '2 2' }
               : { color: rim.keyline, weight: 0.75, fillColor: color, fillOpacity: 0.95 }}
           >
-            <Tooltip direction="top" offset={[0, -2]} opacity={1} className="custom-leaflet-tooltip">
+            <Tooltip direction="top" offset={[0, -2]} opacity={1} className="custom-leaflet-tooltip" pane={CARD_PANE}>
               <div className="px-3 py-2">
                 <div className="flex items-center gap-1.5 text-s text-ink-2">
                   <span aria-hidden className="h-2.5 w-2.5 rounded-full border border-ink" style={{ background: color }} />
@@ -487,7 +639,8 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
                 <div className="mt-1 text-s text-ink-3">Click for details</div>
               </div>
             </Tooltip>
-            <Popup className="plant-popup" maxWidth={280} minWidth={220} autoPanPadding={[24, 24]}>
+            {/* No autoPan: opening a popup never moves the camera; KeepCardsClear finds it room instead. */}
+            <Popup className="plant-popup" maxWidth={280} minWidth={220} autoPan={false} pane={CARD_PANE}>
               <div data-testid="plant-popup" className="space-y-1 px-3 py-2.5 text-s text-ink-2">
                 <div className="flex items-center gap-1.5">
                   <span aria-hidden className="h-2.5 w-2.5 rounded-full border border-ink" style={{ background: color }} />

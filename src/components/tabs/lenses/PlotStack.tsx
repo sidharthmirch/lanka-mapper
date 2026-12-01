@@ -42,7 +42,7 @@ export default function PlotStack(props: LensViewProps & { mode: 'absolute' | 's
   const totals = stack.years.map((y) => stack.totals[y])
   const { ticks, step } = mode === 'share' ? { ticks: [0, 0.25, 0.5, 0.75, 1], step: 0.25 } : niceTicks(0, max(totals) ?? 0, 5, true)
   const fmtAxis = (v: number) => (mode === 'share' ? formatShare(v, 0) : formatValue(v, measure, 'axis', { step, domain: ticks }))
-  const fmtValue = (v: number) => (mode === 'share' ? formatShare(v) : formatValue(v, measure, 'inline', { withUnit: false, domain: totals }))
+  const fmtValue = (v: number) => (mode === 'share' ? formatShare(v) : formatValue(v, measure, 'table', { domain: totals }))
   const narrow = width < 520
   // On a phone the labels move under the chart (top band first) so the bars keep their width.
   const below = width > 0 && width < 400
@@ -73,7 +73,7 @@ export default function PlotStack(props: LensViewProps & { mode: 'absolute' | 's
         </span>
         <span className="text-s text-ink-2" aria-live="polite">
           <span className="num font-semibold text-ink">{shownYear}</span>
-          {mode === 'absolute' ? <> · total <span className="num">{formatValue(stack.totals[shownYear], measure, 'inline', { domain: totals })}</span></> : null}
+          {mode === 'absolute' ? <> · total <span className="num">{formatValue(stack.totals[shownYear], measure, 'tooltip', { domain: totals })}</span></> : null}
         </span>
       </div>
       <div ref={ref} className="min-h-[280px] flex-1" data-testid="plot-canvas" role="figure" aria-label={`${mode === 'share' ? '100% stacked' : 'Stacked'} ${bars ? 'bars' : 'area'}: ${title}`} aria-describedby={summaryId}>

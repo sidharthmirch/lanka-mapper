@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   countNotPulledByReason,
+  datasetCitation,
   fetchSourceDetail,
+  readerDescription,
   filterEntries,
   parseSourceView,
   getSourceDetail,
@@ -55,6 +57,56 @@ describe('dataset → inventory source', () => {
     ['not-a-dataset', null],
   ])('%s', (datasetId, expected) => {
     expect(sourceIdForDataset(datasetId, SUMMARY)).toBe(expected)
+  })
+})
+
+describe('citing a dataset', () => {
+  // One rule: the publisher is the catalog filter's (publisherOf in datasetFilters); its own site is the first link; the copy the
+  // site reads is a second link unless it is the official page; the citation is built from those fields.
+  const CITE_SUMMARY: SourceInventorySummary = {
+    ...SUMMARY,
+    localDatasetSources: { ...SUMMARY.localDatasetSources, 'census-x': 'dcs-census' },
+    publishers: [
+      { id: 'cbsl', name: 'Central Bank of Sri Lanka', url: 'https://www.cbsl.gov.lk/', about: '', nuuuwan: ['cbsl'] },
+      { id: 'dcs', name: 'Dept. of Census & Statistics', url: 'https://www.statistics.gov.lk/', about: '' },
+      { id: 'sltda', name: 'Sri Lanka Tourism Development Authority', url: 'https://www.sltda.gov.lk/', about: '' },
+    ],
+    sources: [
+      { id: 'nuuuwan', detail: '', licence: { label: 'MIT', basis: '' } },
+      { id: 'ldflk', detail: '', licence: { label: 'Apache-2.0', basis: '' } },
+      { id: 'cbsl-ess', detail: '', licence: { label: 'Not stated', basis: '' } },
+      { id: 'dcs-census', detail: '', licence: { label: 'Not stated', basis: '' } },
+    ] as SourceInventorySummary['sources'],
+  }
+  const at = '2026-11-25T04:12:46Z'
+  it.each<[string, Parameters<typeof datasetCitation>[0], string, string | null, string | null, string | null, string]>([
+    ['Lanka Data Search series', { id: 'nuuuwan-group-cbsl-tourism', source: 'nuuuwan', secondarySource: 'CBSL', name: 'Total Tourist Arrivals', path: 'x', years: [2024, 1970], fetchedAt: at }, 'Lanka Data Search',
+      'https://www.cbsl.gov.lk/', 'https://github.com/nuuuwan/lanka_data_timeseries', 'MIT',
+      'Central Bank of Sri Lanka. Total Tourist Arrivals, 1970–2024. Retrieved 25 Nov 2026 via Lanka Data Search: https://github.com/nuuuwan/lanka_data_timeseries.'],
+    ['Lanka Data Foundation table with a recorded publisher', { id: 'ldflk-occ', source: 'ldflk', name: 'Occupancy Rate by District', path: 'datasets/Occupancy Rate by District', years: [2021] }, 'Lanka Data Foundation',
+      'https://www.sltda.gov.lk/', 'https://github.com/LDFLK/datasets/tree/main/data/statistics/2021/datasets/Occupancy%20Rate%20by%20District', 'Apache-2.0',
+      'Sri Lanka Tourism Development Authority. Occupancy Rate by District, 2021. Via Lanka Data Foundation: https://github.com/LDFLK/datasets/tree/main/data/statistics/2021/datasets/Occupancy%20Rate%20by%20District.'],
+    ['Lanka Data Foundation table with no recorded publisher', { id: 'ldflk-raids', source: 'ldflk', name: 'Raids', path: 'datasets/Raids', years: [2020] }, 'Lanka Data Foundation',
+      null, 'https://github.com/LDFLK/datasets/tree/main/data/statistics/2020/datasets/Raids', 'Apache-2.0',
+      'Lanka Data Foundation. Raids, 2020. https://github.com/LDFLK/datasets/tree/main/data/statistics/2020/datasets/Raids.'],
+    ['curated table read from the publisher', { id: 'poverty-by-district', source: 'local', secondarySource: 'Central Bank of Sri Lanka — ESS 2026', citationUrl: 'https://www.cbsl.gov.lk/en/statistics/chapter-2', name: 'Poverty', path: 'local:poverty', years: [2019], fetchedAt: at }, 'Central Bank of Sri Lanka',
+      'https://www.cbsl.gov.lk/en/statistics/chapter-2', null, 'Not stated',
+      'Central Bank of Sri Lanka. Poverty, 2019. Retrieved 25 Nov 2026: https://www.cbsl.gov.lk/en/statistics/chapter-2.'],
+    ['curated table read from a copy', { id: 'census-x', source: 'local', secondarySource: 'Dept. of Census & Statistics — Census 2024', citationUrl: 'https://github.com/nuuuwan/lk_census_2024/tree/abc', name: 'Population', path: 'local:pop', years: [2024, 2012] }, 'Dept. of Census & Statistics',
+      'https://www.statistics.gov.lk/', 'https://github.com/nuuuwan/lk_census_2024/tree/abc', 'Not stated',
+      'Dept. of Census & Statistics. Population, 2012–2024. https://github.com/nuuuwan/lk_census_2024/tree/abc.'],
+  ])('%s', (_label, dataset, carrier, official, copy, licence, citeAs) => {
+    const c = datasetCitation(dataset, carrier, CITE_SUMMARY)
+    expect([c.official?.url ?? null, c.copy?.url ?? null, c.licence?.label ?? null, c.citeAs]).toEqual([official, copy, licence, citeAs])
+  })
+
+  it.each<[string, string]>([
+    ['Accommodations by District from LDFLK.', ''],
+    ['Tourism-Tourist Arrivals by national.', ''],
+    ['Electricity Sales by province. CEB sales regions are reported separately.', 'CEB sales regions are reported separately.'],
+  ])('description %j keeps %j', (description, kept) => {
+    const source = description.includes('LDFLK') ? 'ldflk' : 'nuuuwan'
+    expect(readerDescription({ id: 'x', source, name: 'Accommodations by District', path: 'x', years: [], description }) ?? '').toBe(kept)
   })
 })
 

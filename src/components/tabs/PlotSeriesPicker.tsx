@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import CheckIcon from '@mui/icons-material/Check'
 import { assignSeriesColors, MAX_SERIES_COLORS, seriesPalette } from '@/lib/seriesPalette'
-import { orderSeriesByMagnitude } from '@/lib/seriesOrder'
+import { nextLargestSeries, orderSeriesByMagnitude } from '@/lib/seriesOrder'
 
 interface PlotSeriesPickerProps {
   seriesNames: string[]
@@ -46,6 +46,10 @@ export default function PlotSeriesPicker({ seriesNames, selected, seriesData, pr
   }, [orderedAll, query])
 
   const allOn = seriesNames.length > 0 && seriesNames.every((n) => selectedSet.has(n))
+  const nextLargest = useMemo(() => {
+    const next = nextLargestSeries(seriesData, selected)
+    return next && seriesNames.includes(next) ? next : null
+  }, [seriesData, selected, seriesNames])
 
   const toggle = (name: string) => {
     if (selectedSet.has(name)) {
@@ -69,6 +73,17 @@ export default function PlotSeriesPicker({ seriesNames, selected, seriesData, pr
           </span>
         </div>
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              if (nextLargest) onChange([...selected, nextLargest])
+            }}
+            disabled={!nextLargest}
+            title={nextLargest ? `Add ${nextLargest}, the largest series not yet drawn` : 'Every series is drawn'}
+            className="min-h-[26px] rounded border border-rule-strong bg-surface px-2 text-s font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule disabled:cursor-not-allowed disabled:border-rule disabled:text-ink-3 disabled:hover:bg-surface"
+          >
+            Add highest
+          </button>
           <button
             type="button"
             onClick={() => {

@@ -41,9 +41,11 @@ export function orderSeriesByMagnitude(
 export const DEFAULT_PLOT_SERIES = 4
 
 /**
- * The Plots tab's opening selection: the largest series by the values drawn
- * (the rate when the view shows a rate, so the most populous districts do not
- * win by size alone), then the selected and compared regions.
+ * The Plots tab's opening selection. With a selected or pinned region, exactly
+ * those (the reader's choice is never flattened by larger lines they did not
+ * ask for); otherwise the largest series by the values drawn (the rate when
+ * the view shows a rate, so the most populous districts do not win by size
+ * alone).
  */
 export function defaultPlotSeries(
   seriesData: Record<string, Record<number, number>>,
@@ -51,12 +53,22 @@ export function defaultPlotSeries(
   count: number = DEFAULT_PLOT_SERIES,
 ): string[] {
   const names = Object.keys(seriesData)
-  const picked = orderSeriesByMagnitude(seriesData, names).slice(0, count)
+  const chosen: string[] = []
   for (const name of focus) {
     if (!name) continue
     const lowered = name.toLowerCase()
     const key = names.find((n) => n.toLowerCase() === lowered)
-    if (key && !picked.includes(key)) picked.push(key)
+    if (key && !chosen.includes(key)) chosen.push(key)
   }
-  return picked
+  if (chosen.length > 0) return chosen
+  return orderSeriesByMagnitude(seriesData, names).slice(0, count)
+}
+
+/** The largest series not yet drawn, for the picker's "Add highest" action; null when every series is drawn. */
+export function nextLargestSeries(
+  seriesData: Record<string, Record<number, number>>,
+  drawn: readonly string[],
+): string | null {
+  const on = new Set(drawn)
+  return orderSeriesByMagnitude(seriesData, Object.keys(seriesData)).find((n) => !on.has(n)) ?? null
 }

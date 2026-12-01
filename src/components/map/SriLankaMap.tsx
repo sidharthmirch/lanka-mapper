@@ -920,8 +920,9 @@ export default function SriLankaMap({
           const { x, y } = clampPoint(event)
           // The province for provincial data.
           const owner = isProvinceData ? (row?.region ?? labels.province) : labels.district
+          // A local area has no value of its own: the tooltip leads with the region whose value it shows, then names the area.
           const subtitle = renderLevel === 'city'
-            ? [labels.district, row !== undefined ? `${labels.district ?? 'District'} value` : null].filter(Boolean).join(' · ')
+            ? (labels.city ? `${labels.city} area` : null)
             : renderLevel === 'province' ? 'Province' : labels.province
           setHoverTooltip({
             centroid: false,
@@ -1006,6 +1007,53 @@ export default function SriLankaMap({
     if (held.length === 0) return hovered
     return [...held, ...hovered.filter((f) => !held.includes(f))]
   }, [mapHover, heldRegion, hoveredElsewhere, activeChoroplethGeojson, isProvinceData, renderLevel])
+
+  // A region hovered or focused in another view (a Top Regions row, by mouse or keyboard) shows its value
+  // on the map as well as lifting there: the keyboard's way to read a region on the map.
+  const [viewTick, setViewTick] = useState(0)
+  useEffect(() => {
+    if (!mapInstance || !hoveredElsewhere) return undefined
+    const bump = () => setViewTick((n) => n + 1)
+    mapInstance.on('moveend zoomend', bump)
+    return () => {
+      mapInstance.off('moveend zoomend', bump)
+    }
+  }, [mapInstance, hoveredElsewhere])
+  const echoPoint = useMemo(() => {
+    if (!hoveredElsewhere || mapHover || !mapInstance || !activeChoroplethGeojson) return null
+    const features = (activeChoroplethGeojson.features as RegionFeature[]).filter((f) => {
+      const p = f.properties ?? {}
+      const keys = renderLevel === 'city'
+        ? [p.district, p.province]
+        : [p.name, isProvinceData ? DISTRICT_TO_PROVINCE[p.name ?? ''] : undefined]
+      return keys.some((k) => k && k.toLowerCase() === hoveredElsewhere)
+    })
+    if (features.length === 0) return null
+    const point = mapInstance.latLngToContainerPoint(L.geoJSON(features as Feature[]).getBounds().getCenter())
+    const size = mapInstance.getSize()
+    return {
+      x: Math.max(0, Math.min(point.x, size.x - TOOLTIP_MAX_W)),
+      y: Math.max(0, Math.min(point.y, size.y - TOOLTIP_MAX_H)),
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- viewTick re-reads the point after the reader pans or zooms
+  }, [hoveredElsewhere, mapHover, mapInstance, activeChoroplethGeojson, renderLevel, isProvinceData, viewTick])
+  const echoTooltip: HoverTooltipState | null = (() => {
+    if (!echoPoint || !hoveredElsewhere || hoverTooltip) return null
+    const row = rowsByName.get(hoveredElsewhere)
+    const name = row?.region ?? model?.byName.get(hoveredElsewhere)?.name ?? null
+    if (!name) return null
+    const province = isProvinceData ? name : DISTRICT_TO_PROVINCE[name] ?? null
+    return {
+      centroid: false,
+      provinceName: province,
+      districtName: isProvinceData ? null : name,
+      cityName: null,
+      subtitle: isProvinceData ? 'Province' : province,
+      ...describeHover(name, row),
+      ...echoPoint,
+    }
+  })()
+  const shownTooltip = hoverTooltip ?? echoTooltip
 
   // A click on the sea or anywhere off the regions lets the held region down.
   useEffect(() => {
@@ -1373,7 +1421,7 @@ export default function SriLankaMap({
           className="pointer-events-none absolute inset-0 z-[var(--layer-map-overlay)] flex items-center justify-center"
         >
           <span className="rounded border border-rule bg-surface px-3 py-2 text-s font-semibold text-ink-2 shadow-float">
-            Loading city boundaries…
+            Loading local area boundaries…
           </span>
         </div>
       )}
@@ -1381,7 +1429,7 @@ export default function SriLankaMap({
       {boundaryError === renderLevel && !activeChoroplethGeojson && (
         <div className="pointer-events-none absolute inset-0 z-[var(--layer-map-overlay)] flex items-center justify-center p-4">
           <div role="alert" className="pointer-events-auto max-w-xs rounded border border-rule bg-surface px-4 py-3 text-s text-ink-2 shadow-float">
-            <p className="font-semibold text-ink">Couldn&apos;t load the {renderLevel} boundaries, so the map has nothing to shade.</p>
+            <p className="font-semibold text-ink">Couldn&apos;t load the {renderLevel === 'city' ? 'local area' : renderLevel} boundaries, so the map has nothing to shade.</p>
             <p className="mt-1">The rankings, table and plots still work.</p>
             <button
               type="button"
@@ -1410,7 +1458,9 @@ export default function SriLankaMap({
         </button>
       )}
 
-      {hoverTooltip && (
+      {shownTooltip && (() => {
+        const hoverTooltip = shownTooltip
+        return (
         <div
           data-testid="map-tooltip"
           role="tooltip"
@@ -1421,7 +1471,7 @@ export default function SriLankaMap({
             <span className="truncate text-m font-semibold">
               {hoverTooltip.centroid
                 ? hoverTooltip.districtName
-                : hoverTooltip.cityName ?? (isProvinceData ? hoverTooltip.provinceName : hoverTooltip.districtName) ?? hoverTooltip.provinceName}
+                : (isProvinceData ? hoverTooltip.provinceName : hoverTooltip.districtName) ?? hoverTooltip.provinceName ?? hoverTooltip.cityName}
             </span>
             {hoverTooltip.subtitle && <span className="truncate text-s text-ink-3">{hoverTooltip.subtitle}</span>}
           </div>
@@ -1442,7 +1492,8 @@ export default function SriLankaMap({
             <div className="mt-1 text-s text-ink-2">{hoverTooltip.empty}</div>
           )}
         </div>
-      )}
+        )
+      })()}
     </div>
   )
 }

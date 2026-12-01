@@ -24,6 +24,11 @@ function studyUrl(s: NadaStudy): string {
   return s.url && /^https?:/.test(s.url) ? s.url : `${NADA_BASE}/catalog/${s.id}`
 }
 
+/** The archive writes the department several ways; the app writes it one way. */
+function producerName(raw: string): string {
+  return /^(the )?department of census (and|&) statistics\b/i.test(raw.trim()) ? 'Dept. of Census & Statistics' : raw
+}
+
 function studyYears(s: NadaStudy): string {
   const a = s.year_start
   const b = s.year_end
@@ -84,8 +89,8 @@ export default function NadaArchive() {
 
   const header = (
     <div className="flex items-baseline justify-between gap-3">
-      <h3 className="font-semi text-l font-bold text-ink">National Data Archive (DCS)</h3>
-      <span className="text-s">{portalLink('Open NADA')}</span>
+      <h3 className="font-semi text-l font-bold text-ink">Studies in the National Data Archive</h3>
+      <span className="text-s">{portalLink('Open the archive')}</span>
     </div>
   )
 
@@ -105,9 +110,8 @@ export default function NadaArchive() {
     <section className="mt-8">
       {header}
       <p className="mt-1 max-w-[70ch] text-s text-ink-2">
-        Survey and census studies from the DCS National Data Archive, from several agencies (Census &amp; Statistics,
-        Customs, Labour, Police, Registrar General and more). These are microdata and report studies; each opens on
-        NADA, where the data and documentation live.
+        Survey and census studies kept by the Dept. of Census &amp; Statistics for several agencies (Customs, Labour,
+        Police, the Registrar General and more). Each study opens on the archive, where its data and documents are.
       </p>
 
       <div className="mt-2 overflow-hidden rounded border border-rule bg-surface">
@@ -144,7 +148,7 @@ export default function NadaArchive() {
                       {s.title}
                     </span>
                     {s.authoring_entity && (
-                      <span className="block truncate text-s text-ink-3">{s.authoring_entity}</span>
+                      <span className="block truncate text-s text-ink-3">{producerName(s.authoring_entity)}</span>
                     )}
                   </span>
                   {studyYears(s) && (

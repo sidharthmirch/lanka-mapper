@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildPlaybackSchedule,
-  getMapPlaybackFrameIntervalMs,
+  getMapPlaybackStepMs,
   getPlaybackStartFrameIndex,
   getTimelinePositionForYear,
   getTimelineYearFromPosition,
@@ -55,12 +55,15 @@ describe('timeline slider', () => {
   })
 })
 
-describe('getMapPlaybackFrameIntervalMs', () => {
-  it('shortens the frame interval in proportion to speed, floored at 150ms', () => {
-    const base = getMapPlaybackFrameIntervalMs(1)
-
-    expect(getMapPlaybackFrameIntervalMs(0.5)).toBe(base * 2)
-    expect(getMapPlaybackFrameIntervalMs(2)).toBe(base / 2)
-    expect(getMapPlaybackFrameIntervalMs(100)).toBe(150)
+describe('playback speed', () => {
+  // One data year to the next, as the reader sees it; the frame interval floors at 100ms.
+  it.each([
+    [0.5, 4800],
+    [1, 2400],
+    [1.5, 1596],
+    [2, 1200],
+    [100, 1200],
+  ])('at %s× a year step takes %i ms', (speed, ms) => {
+    expect(getMapPlaybackStepMs(speed)).toBe(ms)
   })
 })

@@ -13,6 +13,7 @@ import type { ValueQuality } from '@/lib/qualityRegister'
 import { hoverEnter, hoverLeave, useHoveredElsewhere } from '@/store/hover'
 import { useAnimatedScalar } from '@/hooks/useAnimatedScalar'
 import SuspectMark, { WithheldLine } from '@/components/ui/SuspectMark'
+import { FloatingPanelControls } from '@/components/map/FloatingPanel'
 
 interface RankingsChartProps {
   model: RegionModel
@@ -233,26 +234,30 @@ export default function RankingsChart({
       data-testid="rankings-panel"
       className="flex max-h-[calc(100dvh-var(--command-rail-top)-var(--map-timeline-clearance)-4.5rem)] flex-col overflow-hidden rounded border border-rule bg-surface p-1.5 text-ink shadow-float"
     >
-      <button
-        type="button"
-        className="mb-1 flex w-full items-center justify-between gap-2 rounded px-1.5 py-1 text-left hover:bg-fill active:bg-rule"
-        onClick={handleToggleCollapsed}
-        aria-expanded={!effectiveCollapsed}
-      >
-        <span className="min-w-0">
-          <span className="flex items-baseline gap-2">
-            <span className="font-semi text-m font-bold text-ink">Top Regions</span>
-            <span className="num text-s text-ink-2">{model.year}</span>
+      {/* The heading is the card's first line; a floating card's move and close buttons end it. */}
+      <div className="mb-1 flex items-start gap-0.5">
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded px-1.5 py-1 text-left hover:bg-fill active:bg-rule"
+          onClick={handleToggleCollapsed}
+          aria-expanded={!effectiveCollapsed}
+        >
+          <span className="min-w-0">
+            <span className="flex items-baseline gap-2">
+              <span className="font-semi text-m font-bold text-ink">Top Regions</span>
+              <span className="num text-s text-ink-2">{model.year}</span>
+            </span>
+            {/* The rail names the dataset and how it is shown; the card repeats only the unit. */}
+            <span className="block text-s text-ink-3 line-clamp-2" title={shown}>{unit || shown}</span>
           </span>
-          {/* The rail names the dataset and how it is shown; the card repeats only the unit. */}
-          <span className="block text-s text-ink-3 line-clamp-2" title={shown}>{unit === '%' ? 'Percent' : unit || shown}</span>
-        </span>
-        {effectiveCollapsed ? (
-          <KeyboardArrowDownIcon fontSize="small" sx={{ color: 'var(--ink-2)' }} />
-        ) : (
-          <KeyboardArrowUpIcon fontSize="small" sx={{ color: 'var(--ink-2)' }} />
-        )}
-      </button>
+          {effectiveCollapsed ? (
+            <KeyboardArrowDownIcon fontSize="small" sx={{ color: 'var(--ink-2)' }} />
+          ) : (
+            <KeyboardArrowUpIcon fontSize="small" sx={{ color: 'var(--ink-2)' }} />
+          )}
+        </button>
+        <FloatingPanelControls />
+      </div>
       <p id={summaryId} data-testid="view-summary" className="sr-only">{summary}</p>
       {!effectiveCollapsed && (
         <Box

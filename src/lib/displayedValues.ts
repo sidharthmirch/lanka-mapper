@@ -109,7 +109,19 @@ export function showAsChoices(
   if (rates.length === 0) return []
   const rec = decision.option?.id
   const ordered = rec ? [...rates.filter((o) => o.id === rec), ...rates.filter((o) => o.id !== rec)] : rates
-  return [...ordered.map((o) => ({ id: o.id, label: sentenceCase(o.label) })), { id: 'total' as const, label: 'Total' }]
+  return [...ordered.map((o) => ({ id: o.id, label: sentenceCase(personWording(o.label)) })), { id: 'total' as const, label: WHOLE_REGION_LABEL }]
+}
+
+/**
+ * The "Show as" choice that draws each region's own figure, not a rate. Never
+ * "Total": many datasets have a metric called Total, and one screen must not
+ * use one word for two things.
+ */
+export const WHOLE_REGION_LABEL = 'Whole region'
+
+/** One wording for people in rates: "per resident" reads "per person" everywhere. */
+export function personWording(text: string): string {
+  return text.replace(/\b([Pp])er resident\b(?!s)/g, '$1er person')
 }
 
 /**
@@ -120,8 +132,8 @@ export function showAsChoices(
 export function compactShowAsLabels(choices: readonly ShowAsChoice[]): { noun: string | null; labels: Record<string, string>; stacked: boolean } {
   const labels: Record<string, string> = Object.fromEntries(choices.map((c) => [c.id, c.label]))
   const rates = choices.filter((c) => c.id !== 'total')
-  const tails = rates.map((c) => c.label.match(/^(.*?)\s+(?:of\s+)?(residents?|households?|land(?: area)?)$/i))
-  const group = (m: RegExpMatchArray | null) => (m ? (/^resident/i.test(m[2]) ? 'residents' : /^household/i.test(m[2]) ? 'households' : 'land area') : null)
+  const tails = rates.map((c) => c.label.match(/^(.*?)\s+(?:of\s+)?(residents?|persons?|households?|land(?: area)?)$/i))
+  const group = (m: RegExpMatchArray | null) => (m ? (/^(resident|person)/i.test(m[2]) ? 'residents' : /^household/i.test(m[2]) ? 'households' : 'land area') : null)
   const noun = rates.length > 0 && tails.every((m) => m && group(m) === group(tails[0])) ? group(tails[0]) : null
   if (noun) {
     rates.forEach((c, i) => {
@@ -150,10 +162,10 @@ export function showAsHelp(resolved: ResolvedDisplay, reason: string): string {
   const why = plainReason(reason)
   if (resolved.display === 'symbols' && !resolved.recommended) return why
   if (resolved.display === 'symbols') {
-    return 'Circles sized by each region’s total. Totals are not shaded, because larger regions would always look darker.'
+    return 'Circles sized by each region’s own figure. These are not shaded, because larger regions would always look darker.'
   }
   if (resolved.option && resolved.recommended && resolved.option.id !== resolved.recommended.id) {
-    return `Shaded ${resolved.option.label}. The recommended view is ${resolved.recommended.label}.`
+    return `Shaded ${personWording(resolved.option.label)}. The recommended view is ${personWording(resolved.recommended.label)}.`
   }
   return why
 }
@@ -167,12 +179,33 @@ export function displayTitle(name: string, option: NormalizationOption | null): 
     const stem = option.noun.replace(/s$/, '').toLowerCase()
     if (name.toLowerCase().includes(stem)) label = label.slice(option.noun.length).trim()
   }
+  label = personWording(label)
   return /^per\b/.test(label) ? `${name} ${label}` : `${name}, ${label}`
 }
 
-/** The suffix shown beside a dataset title: "per 10,000 residents". */
+/**
+ * The measure on screen for summaries and card titles: the display title, then
+ * the metric when the dataset has more than one ("NCD Prevalence by District:
+ * Diabetes"), so no view reads as the dataset's headline number.
+ */
+export function measureTitle(name: string, option: NormalizationOption | null, metric: string | null): string {
+  const title = displayTitle(name, option)
+  return metric ? `${title}: ${metric}` : title
+}
+
+/** The suffix shown beside a dataset title: "per 10,000 residents", "per person". */
 export function shownAsSuffix(option: NormalizationOption | null): string | null {
-  return option ? option.label : null
+  return option ? personWording(option.label) : null
+}
+
+/**
+ * The rail's line under the dataset title: the metric when the dataset has
+ * more than one, then how the values are shown or their unit, symbol first
+ * ("Diabetes · %", "Total · per person", "persons").
+ */
+export function shownSubtitle(metric: string | null, shownAs: string | null): string | null {
+  const parts = [metric, shownAs].filter((p): p is string => Boolean(p && p.trim()))
+  return parts.length > 0 ? parts.join(' · ') : null
 }
 
 const POPULATION_MEASURE: MeasureSpec = { kind: 'count', unit: 'residents', scale: 1, additive: true }
@@ -188,7 +221,8 @@ const span = (b: [number, number] | undefined) => (b ? `${b[0]}–${b[1]}` : '')
 export function denominatorText(info: DenominatorInfo): string {
   if (info.kind === 'land-area') return formatValue(info.value, AREA_MEASURE, 'tooltip')
   if (info.kind === 'households') return householdText(info)
-  const people = formatValue(info.value, POPULATION_MEASURE, 'inline')
+  // Full digits, as the table shows them: a labelled figure is never compacted.
+  const people = formatValue(info.value, POPULATION_MEASURE, 'tooltip')
   const b = info.bracket
   switch (info.basis) {
     case 'census':

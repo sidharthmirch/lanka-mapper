@@ -26,7 +26,7 @@ import type { AppTab, MapAdminLevel } from '@/types'
 import { useAppStore } from '@/store'
 import { useActiveDataset, useActiveMeasure, usePlotSeriesSelection, useRegionModel, useSelectedRegion } from '@/hooks/useAnalysis'
 import { useDisplayedValues } from '@/hooks/useDisplayedValues'
-import { compactShowAsLabels, showAsHelp, valueModeForChoice, type ShowAsChoice } from '@/lib/displayedValues'
+import { compactShowAsLabels, showAsHelp, valueModeForChoice, WHOLE_REGION_LABEL, type ShowAsChoice } from '@/lib/displayedValues'
 import { GRADIENT_PRESETS, REGION_SHADING_GRADIENT_CSS, swatchStops } from '@/lib/uiThemePresets'
 import { REFERENCE_LAYER_STYLE } from '@/lib/mapLayerPalette'
 import type { MapViewportPlacement } from '@/lib/mapViewport'
@@ -172,7 +172,7 @@ function ShowAsControl({ choices, selected, help, disabled, onChoose }: {
   // Short segment labels: the shared denominator noun moves to the heading, so no label wraps.
   const short = compactShowAsLabels(choices)
   const segments: ShowAsChoice[] = compact
-    ? [{ id: isRate ? selected : (rates.some((r) => r.id === lastRate) ? lastRate : rates[0].id), label: 'Rate' }, { id: 'total', label: 'Total' }]
+    ? [{ id: isRate ? selected : (rates.some((r) => r.id === lastRate) ? lastRate : rates[0].id), label: 'Rate' }, { id: 'total', label: WHOLE_REGION_LABEL }]
     : choices.map((c) => ({ ...c, label: short.labels[c.id] ?? c.label }))
   const rows = !compact && short.stacked
   return (
@@ -290,6 +290,8 @@ export default function Sidebar({
   const dialogRef = useRef<HTMLDivElement | null>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
   const [layersOpen, setLayersOpen] = useState(false)
+  const [mapOptionsOpen, setMapOptionsOpen] = useState(false)
+  const [datasetOpenInCompare, setDatasetOpenInCompare] = useState(false)
 
   const active = useActiveDataset()
   const rawMeasure = useActiveMeasure()
@@ -364,7 +366,7 @@ export default function Sidebar({
   const levelNoun = displayed.level === 'province' ? 'province' : 'district'
   /** The markers row: totals over a rate (rate = colour, total = size), or why it does not apply. */
   const markers = displayed.display === 'normalized-choropleth' && displayed.rawMeasure.additive
-    ? { label: 'Totals as circles', hint: 'Circle area shows the published total; colour shows the rate', disabled: false }
+    ? { label: 'Totals as circles', hint: 'The shading shows the rate; circle area shows the published total', disabled: false }
     : displayed.display === 'symbols'
       ? { label: 'Totals as circles', hint: 'The map already sizes circles by the total', disabled: true }
       : { label: 'Totals as circles', hint: 'These values are rates or averages, so there is no total to size', disabled: true }
@@ -419,7 +421,7 @@ export default function Sidebar({
       cancelAnimationFrame(frame)
       userOpenedRef.current = false
       requestAnimationFrame(() => {
-        const fallback = document.querySelector<HTMLElement>('[aria-label="Expand sidebar"]')
+        const fallback = document.querySelector<HTMLElement>('[aria-label="Expand inspector"]')
         ;(isMobile ? fallback : previousFocusRef.current)?.focus()
       })
     }
@@ -443,6 +445,17 @@ export default function Sidebar({
       first.focus()
     }
   }
+
+  // "Show as" changes what every view means (map colours, plot lines, the table's ranked column), so it sits under the picker.
+  const showAs = currentTab !== 'sources' && displayed.choices.length > 0 ? (
+    <ShowAsControl
+      choices={displayed.choices}
+      selected={selectedChoice}
+      help={showAsText}
+      disabled={loading}
+      onChoose={(id) => setValueMode(valueModeForChoice(id, displayed.resolved.recommended))}
+    />
+  ) : null
 
   const analysis = loading && !model ? (
     <Box className="space-y-2">
@@ -492,7 +505,7 @@ export default function Sidebar({
   ) : active ? (
     <p className="rounded border border-dashed border-rule-strong px-3 py-3 text-m text-ink-2">
       {active.level === 'national'
-        ? 'This is a national series with no regional breakdown. The Plots and Table tabs show it in full.'
+        ? 'This dataset has one figure for the whole country. Plots shows it over time and Table as numbers.'
         : 'No regional values for this year.'}
     </p>
   ) : null
@@ -503,7 +516,7 @@ export default function Sidebar({
         <button
           type="button"
           data-testid="inspector-backdrop"
-          aria-label="Dismiss dataset inspector"
+          aria-label="Close inspector"
           onClick={onClose}
           className="fixed inset-0 z-[var(--layer-sheet-backdrop)] cursor-default bg-ink/40 md:hidden"
         />
@@ -517,7 +530,7 @@ export default function Sidebar({
         transition={{ layout: { type: 'tween', duration: prefersReducedMotion ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] } }}
         role={isMobile && open ? 'dialog' : undefined}
         aria-modal={isMobile && open ? true : undefined}
-        aria-label={isMobile && open ? 'Dataset inspector' : undefined}
+        aria-label={isMobile && open ? 'Inspector' : undefined}
         onKeyDown={trapMobileDialogFocus}
         style={open && compareMode && !isMobile ? { width: compareWidth } : undefined}
         onKeyDownCapture={(event) => {
@@ -537,7 +550,7 @@ export default function Sidebar({
                   onClose()
                 }}
                 size="small"
-                aria-label="Expand sidebar"
+                aria-label="Expand inspector"
                 className="bg-fill hover:bg-rule active:bg-rule-strong"
                 sx={{ width: { xs: 44, sm: 36 }, height: { xs: 44, sm: 36 } }}
               >
@@ -582,7 +595,7 @@ export default function Sidebar({
                   type="button"
                   data-touch-target
                   aria-pressed={layersPanelOpen}
-                  aria-label="Map layers panel"
+                  aria-label="Map layers"
                   onClick={() => setLayersPanelOpen(!layersPanelOpen)}
                   className={`flex h-11 w-11 items-center justify-center gap-0.5 rounded border sm:h-9 sm:w-9 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${
                     layersPanelOpen ? 'plate-ink' : 'border-rule-strong bg-surface text-ink-2 hover:border-ink hover:text-ink'
@@ -599,7 +612,7 @@ export default function Sidebar({
               <h2 className="font-semi text-l font-bold text-ink">Inspector</h2>
               {canCompare && (
                 <span className="ml-auto flex items-stretch">
-                  <Tooltip title={compareMode ? 'Back to one region' : 'Selection and pinned regions side by side'}>
+                  <Tooltip title={compareMode ? 'Close Compare' : 'Show the selection and pinned regions side by side'}>
                     <button
                       type="button"
                       aria-pressed={compareMode}
@@ -608,13 +621,13 @@ export default function Sidebar({
                       className={`flex min-h-[30px] items-center gap-1 rounded-l border px-2 text-s font-semibold ${compareMode ? 'toggle-on' : 'border-rule-strong bg-surface text-ink hover:border-ink hover:bg-fill'}`}
                     >
                       <ViewColumnIcon aria-hidden sx={{ fontSize: 16 }} />
-                      Compare {compareNames.length}
+                      Compare
                     </button>
                   </Tooltip>
-                  <Tooltip title="Unpin every region">
+                  <Tooltip title="Clear Compare: unpin every region">
                     <button
                       type="button"
-                      aria-label="Unpin every region"
+                      aria-label="Clear Compare"
                       data-testid="inspector-compare-clear"
                       onClick={clearComparisonRegions}
                       className="flex min-h-[30px] min-w-[30px] items-center justify-center rounded-r border border-l-0 border-rule-strong bg-surface text-ink hover:bg-fill active:bg-rule"
@@ -624,51 +637,63 @@ export default function Sidebar({
                   </Tooltip>
                 </span>
               )}
-              <IconButton data-sidebar-close onClick={onClose} size="small" aria-label="Collapse sidebar" className="shrink-0 bg-fill hover:bg-rule active:bg-rule-strong">
+              <IconButton data-sidebar-close onClick={onClose} size="small" aria-label="Collapse inspector" className="shrink-0 bg-fill hover:bg-rule active:bg-rule-strong">
                 <ChevronRightIcon />
               </IconButton>
             </Box>
 
             <Box className="flex-1 space-y-4 overflow-y-auto px-3 pb-4 pt-3">
-              <DatasetSummary
-                manifest={manifest}
-                active={active}
-                year={year}
-                measure={measure}
-                currentTab={currentTab}
-                metric={metric}
-                metrics={metrics}
-                onDatasetChange={onDatasetChange}
-                onMetricChange={onMetricChange}
-                onRandomPick={showRandom ? onRandomPick : undefined}
-                randomDisabled={randomDisabled}
-                onViewSource={() => onOpenTab('sources')}
-              />
+              {/* In Compare the comparison leads; the dataset block folds to one line above it. */}
+              {compareMode && (
+                <div className="space-y-2" aria-live={mapPlaybackActive ? 'off' : 'polite'}>{analysis}</div>
+              )}
+              {compareMode && (
+                <button
+                  type="button"
+                  aria-expanded={datasetOpenInCompare}
+                  onClick={() => setDatasetOpenInCompare((v) => !v)}
+                  className="flex min-h-[32px] w-full items-center justify-between gap-2 rounded border-t border-rule px-1 pt-1 text-left hover:bg-fill active:bg-rule"
+                >
+                  <span className="min-w-0 truncate text-s"><span className="label">Dataset</span> <span className="text-ink">{active?.name ?? ''}</span></span>
+                  <ExpandMoreIcon aria-hidden sx={{ fontSize: 18, color: 'var(--ink-3)', transition: 'transform 0.2s ease', transform: datasetOpenInCompare ? 'rotate(180deg)' : 'none' }} />
+                </button>
+              )}
+              {(!compareMode || datasetOpenInCompare) && (
+                <>
+                  <DatasetSummary
+                    manifest={manifest}
+                    active={active}
+                    year={year}
+                    measure={measure}
+                    currentTab={currentTab}
+                    metric={metric}
+                    metrics={metrics}
+                    onDatasetChange={onDatasetChange}
+                    onMetricChange={onMetricChange}
+                    onRandomPick={showRandom ? onRandomPick : undefined}
+                    randomDisabled={randomDisabled}
+                    onViewSource={() => onOpenTab('sources')}
+                    afterPicker={showAs}
+                  />
+                </>
+              )}
 
-              <div className="space-y-2" aria-live={mapPlaybackActive ? 'off' : 'polite'}>{analysis}</div>
+              {!compareMode && (
+                <div className="space-y-2" aria-live={mapPlaybackActive ? 'off' : 'polite'}>{analysis}</div>
+              )}
 
-              {comparison.length > 0 && (
+              {/* Pinned regions waiting for a partner; once Compare can open, its header button and clear control take over. */}
+              {comparison.length > 0 && !compareMode && (
                 <section aria-labelledby="pinned-heading" className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 id="pinned-heading" className="label">Pinned for comparison</h3>
-                    <span className="flex items-center gap-2">
-                      {canCompare && (
-                        <button
-                          type="button"
-                          aria-pressed={inspectorCompare}
-                          onClick={() => setInspectorCompare(!inspectorCompare)}
-                          className={`flex min-h-[28px] items-center gap-1 rounded border px-2 text-s font-semibold ${inspectorCompare ? 'toggle-on' : 'border-rule-strong bg-surface text-ink hover:border-ink hover:bg-fill'}`}
-                        >
-                          <ViewColumnIcon aria-hidden sx={{ fontSize: 15 }} />
-                          Side by side
-                        </button>
-                      )}
+                    <h3 id="pinned-heading" className="label">Pinned for Compare</h3>
+                    {!canCompare && (
                       <button type="button" onClick={clearComparisonRegions} className="min-h-[28px] text-s text-link underline hover:text-ink">
-                        Clear
+                        Clear Compare
                       </button>
-                    </span>
+                    )}
                   </div>
-                  {!canCompare && <p className="text-s text-ink-3">Select a region or Shift+click another to compare them side by side.</p>}
+                  {!canCompare && <p className="text-s text-ink-3">Select a region or Shift+click another to open Compare.</p>}
                   <ul className="flex flex-wrap gap-1.5">
                     {comparison.map((name) => {
                       const row = model?.byName.get(name.toLowerCase()) ?? null
@@ -727,37 +752,6 @@ export default function Sidebar({
 
               {currentTab === 'map' && (
                 <>
-                  <section aria-labelledby="framing-heading" className="border-t border-rule pt-2">
-                    <h3 id="framing-heading" className="label mb-1.5">Map framing</h3>
-                    <Box role="radiogroup" aria-label="Map framing" onKeyDown={onRadioGroupKeyDown} className="grid grid-cols-4 gap-1">
-                      {(['auto', 'left', 'center', 'right'] as const).map((placement) => {
-                        const checked = mapViewportPlacement === placement
-                        return (
-                          <ButtonBase
-                            key={placement}
-                            role="radio"
-                            aria-checked={checked}
-                            onClick={() => onMapViewportPlacementChange(placement)}
-                            className="min-h-8 rounded px-1 text-s capitalize"
-                            sx={segmentSx(checked)}
-                          >
-                            {placement}
-                          </ButtonBase>
-                        )
-                      })}
-                    </Box>
-                  </section>
-
-                  {displayed.choices.length > 0 && (
-                    <ShowAsControl
-                      choices={displayed.choices}
-                      selected={selectedChoice}
-                      help={showAsText}
-                      disabled={loading}
-                      onChoose={(id) => setValueMode(valueModeForChoice(id, displayed.resolved.recommended))}
-                    />
-                  )}
-
                   <Disclosure
                     title="Layers"
                     meta={<span className="num text-s text-ink-3">{enabledLayerCount} on</span>}
@@ -778,17 +772,17 @@ export default function Sidebar({
                                 className="min-h-7 flex-1 rounded px-1 text-s capitalize"
                                 sx={segmentSx(pressed)}
                               >
-                                {level === 'city' ? 'Cities' : `${level}s`}
+                                {level === 'city' ? 'Local areas' : `${level}s`}
                               </ButtonBase>
                             )
                           })}
                         </div>
-                        <p className="mt-1 text-s text-ink-3">Finer areas inherit their parent region’s value.</p>
+                        <p className="mt-1 text-s text-ink-3">A finer area shows its parent region’s value; it has no figure of its own.</p>
                       </div>
                     )}
                     <LayerRow swatch={<span className="h-3 w-4 rounded border border-rule-strong" style={{ background: REGION_SHADING_GRADIENT_CSS }} />} label="Region shading" hint="Colours regions by the selected year’s value" checked={showChoropleth} onChange={onToggleChoropleth} />
                     <div className="mb-1 px-2 pl-8">
-                      <span className="label mb-1 block" id="ramp-label">Colour scheme (ColorBrewer)</span>
+                      <span className="label mb-1 block" id="ramp-label">Colour scheme</span>
                       <div role="radiogroup" aria-labelledby="ramp-label" onKeyDown={onRadioGroupKeyDown} className="flex gap-1">
                         {GRADIENT_PRESETS.map((preset) => {
                           const checked = gradientPresetId === preset.id
@@ -832,6 +826,31 @@ export default function Sidebar({
                       </span>
                       <LayersIcon fontSize="small" aria-hidden />
                     </button>
+                  </Disclosure>
+
+                  {/* Framing only moves the island in the frame, so it waits behind a disclosure. */}
+                  <Disclosure title="Map options" open={mapOptionsOpen} onToggle={() => setMapOptionsOpen((v) => !v)}>
+                    <section aria-labelledby="framing-heading" className="px-1">
+                      <h3 id="framing-heading" className="label mb-1.5">Map framing</h3>
+                      <Box role="radiogroup" aria-labelledby="framing-heading" onKeyDown={onRadioGroupKeyDown} className="grid grid-cols-4 gap-1">
+                        {(['auto', 'left', 'center', 'right'] as const).map((placement) => {
+                          const checked = mapViewportPlacement === placement
+                          return (
+                            <ButtonBase
+                              key={placement}
+                              role="radio"
+                              aria-checked={checked}
+                              onClick={() => onMapViewportPlacementChange(placement)}
+                              className="min-h-8 rounded px-1 text-s capitalize"
+                              sx={segmentSx(checked)}
+                            >
+                              {placement}
+                            </ButtonBase>
+                          )
+                        })}
+                      </Box>
+                      <p className="mt-1 text-s text-ink-3">Where the island sits in the map area; the data does not change.</p>
+                    </section>
                   </Disclosure>
                 </>
               )}

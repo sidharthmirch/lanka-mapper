@@ -5,7 +5,7 @@
     "public/data/snapshots/nuuuwan-all.json": "fab7f6d19be11e5a",
     "public/data/snapshots/cbsl-mid-year-population.json": "6aa826387fe6ee50",
     "public/data/local/manifest.json": "5a84a93a1c7a2310",
-    "src/data/source-notes.json": "9547da23637e0953",
+    "src/data/source-notes.json": "490bb15a053600cc",
     "public/data/nada-catalog.json": "e3b61c53dd2d8c4d",
     "src/data/denominators.json": "85832a927f612e91",
     "src/data/data-quality.json#entries": "bed5969f20229c3e",
@@ -41,19 +41,109 @@
     "census-2024-living-abroad": "dcs-census",
     "census-2024-age-at-marriage": "dcs-census"
   },
+  "publishers": [
+    {
+      "id": "adb",
+      "name": "Asian Development Bank",
+      "url": "https://www.adb.org/countries/sri-lanka/main",
+      "about": "Development finance, projects and economic indicators.",
+      "nuuuwan": [
+        "adb"
+      ]
+    },
+    {
+      "id": "cbsl",
+      "name": "Central Bank of Sri Lanka",
+      "url": "https://www.cbsl.gov.lk/",
+      "about": "Monetary, financial and economic statistics, and population estimates.",
+      "nuuuwan": [
+        "cbsl"
+      ]
+    },
+    {
+      "id": "dcs",
+      "name": "Dept. of Census & Statistics",
+      "url": "https://www.statistics.gov.lk/",
+      "about": "The census, labour force and household surveys, and official land areas."
+    },
+    {
+      "id": "immigration",
+      "name": "Dept. of Immigration & Emigration",
+      "url": "https://www.immigration.gov.lk/",
+      "about": "Arrivals, departures, asylum seekers, deportations and refused entries."
+    },
+    {
+      "id": "dmt",
+      "name": "Dept. of Motor Traffic",
+      "url": "https://dmt.gov.lk/",
+      "about": "Vehicle registrations.",
+      "nuuuwan": [
+        "dmtlk",
+        "dmt"
+      ]
+    },
+    {
+      "id": "imf",
+      "name": "International Monetary Fund",
+      "url": "https://www.imf.org/en/Countries/LKA",
+      "about": "Macroeconomic and financial data for Sri Lanka.",
+      "nuuuwan": [
+        "imf"
+      ]
+    },
+    {
+      "id": "mfa",
+      "name": "Ministry of Foreign Affairs",
+      "url": "https://mfa.gov.lk/",
+      "about": "Staff of the ministry and its missions, and legal division work."
+    },
+    {
+      "id": "slbfe",
+      "name": "Sri Lanka Bureau of Foreign Employment",
+      "url": "https://www.slbfe.lk/",
+      "about": "Foreign employment registrations and workers' remittances."
+    },
+    {
+      "id": "police",
+      "name": "Sri Lanka Police",
+      "url": "https://www.police.lk/",
+      "about": "Crime and road accidents."
+    },
+    {
+      "id": "sltda",
+      "name": "Sri Lanka Tourism Development Authority",
+      "url": "https://www.sltda.gov.lk/",
+      "about": "Tourist arrivals, accommodation, occupancy and tourism receipts.",
+      "nuuuwan": [
+        "sltda"
+      ]
+    },
+    {
+      "id": "world-bank",
+      "name": "World Bank",
+      "url": "https://www.worldbank.org/en/country/srilanka",
+      "about": "Development indicators.",
+      "nuuuwan": [
+        "world_bank",
+        "worldbank",
+        "wb"
+      ]
+    }
+  ],
   "sources": [
     {
       "id": "ldflk",
-      "name": "Lanka Data Foundation datasets (LDFLK)",
-      "publisher": "Lanka Data Foundation; tables compiled from SLTDA, SLBFE, the Department of Immigration and Emigration and the Ministry of Foreign Affairs",
+      "name": "Lanka Data Foundation",
+      "publisher": "Lanka Data Foundation, which compiles tables from the Sri Lanka Tourism Development Authority, the Sri Lanka Bureau of Foreign Employment, the Dept. of Immigration & Emigration and the Ministry of Foreign Affairs",
       "homepage": "https://github.com/LDFLK/datasets",
       "licence": {
         "label": "Apache-2.0",
         "url": "https://github.com/LDFLK/datasets/blob/main/LICENSE",
-        "basis": "GitHub license API"
+        "basis": "The licence of Lanka Data Foundation's collection; the original publishers state no licence."
       },
       "fetch": {
-        "method": "The pipeline snapshots the repository's git tree daily. The catalogue lists every data/statistics/<year>/<path>/data.json; the browser fetches a table from raw.githubusercontent.com when it is opened.",
+        "method": "The site checks Lanka Data Foundation's collection for new tables every day. A table is downloaded from the collection when you open it.",
+        "technical": "The pipeline snapshots the repository's git tree daily. The catalog lists every data/statistics/<year>/<path>/data.json; the browser fetches a table from raw.githubusercontent.com when it is opened.",
         "upstream": [
           "https://api.github.com/repos/LDFLK/datasets/git/trees/main?recursive=1",
           "https://raw.githubusercontent.com/LDFLK/datasets/main/data/statistics/"
@@ -68,7 +158,8 @@
         "pipelineJob": "catalog-ldflk"
       },
       "upstreamListing": "complete",
-      "listingNote": "The full git tree of LDFLK/datasets@main (683 files, not truncated) is snapshotted daily. Every data/statistics/<year>/<path>/data.json is in the catalogue (223 files merged into 61 datasets across years and renames); the not-pulled list is every other data file. 104 repository files outside data/ (website, scripts, workflows) and metadata/hierarchy files are not tables and are not listed. Parser drops (totals rows, unrecognised region labels) were checked on 2026-11-25 by parsing every year of the district and province tables with the app's rules: none found.",
+      "listingNote": "The site reads Lanka Data Foundation's whole collection every day. Every statistics table in it is used: 223 yearly files make 61 tables, of which 4 were removed after review. Its other data files are listed under Left out.",
+      "listingDetail": "The full git tree of LDFLK/datasets@main (683 files, not truncated) is snapshotted daily. Every data/statistics/<year>/<path>/data.json is in the catalog (223 files merged into 61 datasets across years and renames); the not-pulled list is every other data file. 104 repository files outside data/ (website, scripts, workflows) and metadata/hierarchy files are not tables and are not listed. Parser drops (totals rows, unrecognised region labels) were checked on 2026-11-25 by parsing every year of the district and province tables with the app's rules: none found.",
       "listingAsOf": "2026-10-20T08:37:47.000Z",
       "counts": {
         "pulled": 57,
@@ -89,16 +180,17 @@
     },
     {
       "id": "nuuuwan",
-      "name": "Lanka Data Search time series (nuuuwan/lanka_data_timeseries)",
-      "publisher": "Nuwan I. Senaratna (nuuuwan); series scraped from CBSL, the World Bank, ADB, IMF, the Department of Motor Traffic and SLTDA",
-      "homepage": "https://github.com/nuuuwan/lanka_data_timeseries",
+      "name": "Lanka Data Search",
+      "publisher": "Nuwan I. Senaratna, who collects series published by the Central Bank of Sri Lanka, the World Bank, the Asian Development Bank, the IMF, the Dept. of Motor Traffic and the Sri Lanka Tourism Development Authority",
+      "homepage": "https://nuuuwan.github.io/lanka_data_search/",
       "licence": {
         "label": "MIT",
         "url": "https://github.com/nuuuwan/lanka_data_timeseries/blob/main/LICENSE",
-        "basis": "GitHub license API"
+        "basis": "The licence of Lanka Data Search's collection; the original publishers' terms are on their own sites."
       },
       "fetch": {
-        "method": "The pipeline snapshots all.json daily. The catalogue groups its series into datasets: one per region group (a category whose sub-series name districts or provinces) and one per national category and measure.",
+        "method": "The site checks Lanka Data Search's index of series every day. Series about the same topic are combined into one table: one per set of districts or provinces, and one per national topic and unit.",
+        "technical": "The pipeline snapshots all.json from nuuuwan/lanka_data_timeseries daily. The catalog groups its series into datasets: one per region group (a category whose sub-series name districts or provinces) and one per national category and measure.",
         "upstream": [
           "https://raw.githubusercontent.com/nuuuwan/lanka_data_timeseries/data/all.json"
         ],
@@ -112,10 +204,11 @@
         "pipelineJob": "catalog-nuuuwan"
       },
       "upstreamListing": "complete",
-      "listingNote": "all.json is the repository's complete series index (4,346 rows at commit c3adb49). Not pulled = rows the catalogue grouping leaves out (rule named per entry) plus the 160 rows the snapshot drops for having no usable point (listed from the upstream file at the same commit).",
+      "listingNote": "Lanka Data Search's index lists 4,346 series, and the site reads every one. 159 are left out, each with its reason (160 series: a name that appears more than once is listed once).",
+      "listingDetail": "all.json is the repository's complete series index (4,346 rows at commit c3adb49). Not pulled = rows the catalogue grouping leaves out (rule named per entry) plus the 160 rows the snapshot drops for having no usable point (listed from the upstream file at the same commit).",
       "listingAsOf": "2026-11-21T18:16:24.000Z",
       "counts": {
-        "pulled": 348,
+        "pulled": 345,
         "withheld": 131,
         "notPulled": 159
       },
@@ -133,15 +226,16 @@
     },
     {
       "id": "data-gov-lk",
-      "name": "Sri Lanka Open Data portal (data.gov.lk)",
-      "publisher": "Information and Communication Technology Agency of Sri Lanka; tables from the Department of Census and Statistics and Sri Lanka Police",
+      "name": "data.gov.lk (Sri Lanka Open Data)",
+      "publisher": "Information and Communication Technology Agency of Sri Lanka, publishing tables from the Dept. of Census & Statistics and Sri Lanka Police",
       "homepage": "https://data.gov.lk/",
       "licence": {
-        "label": "Not specified by the publisher",
-        "basis": "dataset pages read \"License not specified\" (docs/data/population-sources.md)"
+        "label": "Not stated",
+        "basis": "The dataset pages read \"License not specified\"."
       },
       "fetch": {
-        "method": "scripts/build-local-datasets.mjs downloads named CSV and XLSX files once, writes district or province tables to public/data/local/, and the files are committed. Nothing is fetched at runtime.",
+        "method": "Each table was downloaded once and is stored with the site. It does not change unless the site is rebuilt.",
+        "technical": "scripts/build-local-datasets.mjs downloads named CSV and XLSX files once, writes district or province tables to public/data/local/, and the files are committed. Nothing is fetched at runtime. Licence: docs/data/population-sources.md.",
         "upstream": [
           "https://data.gov.lk/"
         ],
@@ -153,7 +247,8 @@
         ]
       },
       "upstreamListing": "unavailable",
-      "listingNote": "The catalogue could not be listed (last attempt 2026-11-25: CERT_HAS_EXPIRED): the site's TLS certificate is expired and we do not bypass it for listings. Only tables named in project documents are listed as not pulled.",
+      "listingNote": "data.gov.lk's list of datasets could not be read safely, because the site's security certificate has expired. Only tables known from other documents are listed under Left out.",
+      "listingDetail": "The catalog could not be listed (last attempt 2026-11-25: CERT_HAS_EXPIRED); TLS verification is not bypassed for listings.",
       "listingAsOf": null,
       "counts": {
         "pulled": 7,
@@ -170,15 +265,16 @@
     },
     {
       "id": "cbsl-ess",
-      "name": "CBSL Economic and Social Statistics of Sri Lanka",
+      "name": "Central Bank: Economic and Social Statistics",
       "publisher": "Central Bank of Sri Lanka",
       "homepage": "https://www.cbsl.gov.lk/en/statistics/economic-and-social-statistics",
       "licence": {
         "label": "Not stated",
-        "basis": "no licence on the pages fetched; we cite the source (docs/data/population-sources.md)"
+        "basis": "No licence on the Central Bank's pages; the site cites the source."
       },
       "fetch": {
-        "method": "Table 3.21 (mid-year population by district) is snapshotted daily by the pipeline and feeds the population denominators. Table 2.13 (poverty by district) is read from the 2026 edition by scripts/build-local-datasets.mjs, including its 2019 figures at the updated poverty line; the 2026 figures are identical to the 2025 edition.",
+        "method": "Table 3.21 (mid-year population by district) is checked every day and is used to turn totals into rates per person. Table 2.13 (poverty by district) was taken once from the 2026 edition, including its 2019 figures at the updated poverty line.",
+        "technical": "Table 3.21 is snapshotted daily by the pipeline and feeds the population denominators. Table 2.13 is read from the 2026 edition by scripts/build-local-datasets.mjs; the 2026 figures are identical to the 2025 edition. Licence: docs/data/population-sources.md.",
         "upstream": [
           "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/"
         ],
@@ -193,7 +289,8 @@
         "pipelineJob": "population-cbsl"
       },
       "upstreamListing": "partial",
-      "listingNote": "Tables of the 2026 edition listed from chapter pages 1-8 (174 tables, fetched 2026-11-25). Partial: the Key Economic Indicators page and earlier editions are not enumerated, and CBSL series published elsewhere reach the app through the nuuuwan source.",
+      "listingNote": "All 174 tables in chapters 1-8 of the 2026 edition were listed. Earlier editions and the Key Economic Indicators page were not, and other Central Bank series reach the site through Lanka Data Search.",
+      "listingDetail": "Tables of the 2026 edition listed from chapter pages 1-8 (fetched 2026-11-25).",
       "listingAsOf": "2026-11-25T22:30:26.104Z",
       "counts": {
         "pulled": 2,
@@ -211,15 +308,16 @@
     },
     {
       "id": "dcs-census",
-      "name": "DCS Census of Population and Housing",
-      "publisher": "Department of Census and Statistics; the 2001 and 2024 tables as structured by nuuuwan/lk_census_2001 and nuuuwan/lk_census_2024",
+      "name": "Census of Population and Housing",
+      "publisher": "Dept. of Census & Statistics. The 2001 and 2024 tables are read from copies typed up by Nuwan I. Senaratna",
       "homepage": "https://www.statistics.gov.lk/",
       "licence": {
-        "label": "Government publication, no licence stated",
-        "basis": "docs/data/population-sources.md; repository licences in the upstream listing"
+        "label": "Not stated",
+        "basis": "A government publication; no licence is stated."
       },
       "fetch": {
-        "method": "scripts/build-local-datasets.mjs reads pinned commits of the nuuuwan census repositories and the data.gov.lk census-years CSV, and commits the result to public/data/local/. The Census 2024 district tables it pulls are listed in scripts/lib/census-2024-tables.mjs; where DCS published a percentage distribution, the shares are kept and the counts back-calculated from them are not.",
+        "method": "Each census table was taken once from a fixed version of the typed-up copies (and, for 1871-1981, from data.gov.lk) and is stored with the site. Where the census published percentages, the percentages are shown, not counts worked back from them.",
+        "technical": "scripts/build-local-datasets.mjs reads pinned commits of nuuuwan/lk_census_2024, nuuuwan/lk_census_2001 and the data.gov.lk census-years CSV, and commits the result to public/data/local/. The Census 2024 district tables it pulls are listed in scripts/lib/census-2024-tables.mjs. Licence: docs/data/population-sources.md.",
         "upstream": [
           "https://github.com/nuuuwan/lk_census_2024",
           "https://github.com/nuuuwan/lk_census_2001",
@@ -252,7 +350,8 @@
         ]
       },
       "upstreamListing": "partial",
-      "listingNote": "Table folders of nuuuwan/lk_census_2024 (155) and nuuuwan/lk_census_2001 (45) listed from their git trees (fetched 2026-11-25). Partial: these repositories structure part of the DCS census reports; DCS's own publication list (statistics.gov.lk) was not enumerated.",
+      "listingNote": "All 155 Census 2024 tables and 45 Census 2001 tables in the typed-up copies were listed. The copies hold only part of the census reports, and the Dept. of Census & Statistics' own list of publications was not checked.",
+      "listingDetail": "Table folders of nuuuwan/lk_census_2024 and nuuuwan/lk_census_2001 listed from their git trees (fetched 2026-11-25); statistics.gov.lk was not enumerated.",
       "listingAsOf": "2026-11-25T22:30:26.865Z",
       "counts": {
         "pulled": 20,
@@ -270,15 +369,16 @@
     },
     {
       "id": "denominators",
-      "name": "Population and land-area denominators",
-      "publisher": "Derived in this repository from DCS census counts, CBSL Table 3.21, older CBSL series in the nuuuwan snapshot and the DCS Statistical Abstract",
-      "homepage": "docs/data/population-sources.md",
+      "name": "Population and land area, for rates",
+      "publisher": "Worked out by this site from census counts and mid-year estimates (Dept. of Census & Statistics, Central Bank of Sri Lanka) and the official land areas in the Dept. of Census & Statistics Statistical Abstract",
+      "homepage": "",
       "licence": {
-        "label": "Follows its inputs",
-        "basis": "derived table"
+        "label": "As its sources",
+        "basis": "Worked out from the sources named above."
       },
       "fetch": {
-        "method": "scripts/build-denominators.mjs combines committed inputs into src/data/denominators.json, which src/lib/normalize.ts divides additive totals by to show rates.",
+        "method": "Totals are divided by these figures to show rates, such as per 1,000 residents or per km² of land.",
+        "technical": "scripts/build-denominators.mjs combines committed inputs into src/data/denominators.json, which src/lib/normalize.ts divides additive totals by to show rates. Method: docs/data/population-sources.md.",
         "upstream": [],
         "scripts": [
           "scripts/build-denominators.mjs",
@@ -289,7 +389,8 @@
         ]
       },
       "upstreamListing": "partial",
-      "listingNote": "Not an upstream index: the candidates are the population series checked by hand on 2026-11-25 and written up in docs/data/population-sources.md.",
+      "listingNote": "Left out lists the other population figures that were checked by hand on 25 Nov 2026 and why they are not used.",
+      "listingDetail": "Not an upstream index: the candidates are written up in docs/data/population-sources.md.",
       "listingAsOf": null,
       "counts": {
         "pulled": 4,
@@ -309,15 +410,16 @@
     },
     {
       "id": "ceb",
-      "name": "CEB / EDL generation summary",
-      "publisher": "Ceylon Electricity Board (edlcare.edl.lk)",
+      "name": "Electricity generation (CEB)",
+      "publisher": "Ceylon Electricity Board",
       "homepage": "https://edlcare.edl.lk/gensum",
       "licence": {
         "label": "Not stated",
-        "basis": "no terms found on the generation summary page"
+        "basis": "No terms on the generation summary page."
       },
       "fetch": {
-        "method": "The pipeline calls the load-curve endpoint every 3 hours and commits the latest generation mix to public/data/ceb-generation.json, shown in the live power panel.",
+        "method": "The site reads the Ceylon Electricity Board's latest generation mix every 3 hours and shows it in the generation mix panel on the map.",
+        "technical": "The pipeline calls the load-curve endpoint every 3 hours and commits the latest generation mix to public/data/ceb-generation.json.",
         "upstream": [
           "https://edlcare.edl.lk/api/gensum/load-curve"
         ],
@@ -331,7 +433,8 @@
         "pipelineJob": "ceb-generation"
       },
       "upstreamListing": "unavailable",
-      "listingNote": "The API has no public index of endpoints; we know only the load-curve endpoint the pipeline calls. Other CEB publications (statistical digests, plant lists) were not enumerated.",
+      "listingNote": "The Ceylon Electricity Board publishes no list of its data, so nothing is listed as left out. Its other publications (statistical digests, plant lists) were not checked.",
+      "listingDetail": "The API has no public index of endpoints; only the load-curve endpoint the pipeline calls is known.",
       "listingAsOf": null,
       "counts": {
         "pulled": 1,
@@ -344,15 +447,16 @@
     },
     {
       "id": "nada",
-      "name": "DCS National Data Archive (NADA)",
-      "publisher": "Department of Census and Statistics",
+      "name": "National Data Archive",
+      "publisher": "Dept. of Census & Statistics",
       "homepage": "https://nada.statistics.gov.lk/",
       "licence": {
-        "label": "Per study, set by the archive",
-        "basis": "access terms are shown on each study page"
+        "label": "Per study",
+        "basis": "The access terms are on each study's page."
       },
       "fetch": {
-        "method": "scripts/build-nada-catalog.mjs snapshots the archive's study list (catalog search API, page size 2000) to public/data/nada-catalog.json; the Sources tab lists the studies and links to each one.",
+        "method": "The site keeps a copy of the archive's list of studies and links each study to its page on the archive. The studies' own files stay on the archive.",
+        "technical": "scripts/build-nada-catalog.mjs snapshots the archive's study list (catalog search API, page size 2000) to public/data/nada-catalog.json.",
         "upstream": [
           "https://nada.statistics.gov.lk/index.php/api/catalog/search?ps=2000"
         ],
@@ -364,7 +468,8 @@
         ]
       },
       "upstreamListing": "complete",
-      "listingNote": "The catalogue search API was asked for 2000 studies per page and returned 400, fewer than the page size, so the study list is complete as of 2026-06-21.",
+      "listingNote": "The archive's whole list of 400 studies was read.",
+      "listingDetail": "The catalog search API was asked for 2000 studies per page and returned 400, fewer than the page size, so the study list is complete as of 2026-06-21.",
       "listingAsOf": "2026-06-21T19:51:36.758Z",
       "counts": {
         "pulled": 1,
@@ -380,20 +485,22 @@
     {
       "id": "map-layers",
       "name": "Boundaries and map overlays",
-      "publisher": "Various: district polygons of unrecorded origin, nuuuwan/lk_admin_regions, Survey Department rivers via nuuuwan/rivers_lk, HydroSHEDS/HydroBASINS with Irrigation Department basin names, OpenStreetMap, CSE listings, Global Energy Monitor wiki links",
-      "homepage": "https://github.com/nuuuwan/lk_admin_regions",
+      "publisher": "Several: the Survey Department of Sri Lanka (rivers), HydroSHEDS and the Irrigation Department (river basins), OpenStreetMap (power lines), the Ceylon Electricity Board and others (power plants), and Lanka Data Search's boundary files (local-government areas)",
+      "homepage": "",
       "licence": {
         "label": "Per layer",
-        "basis": "See each layer's note.",
+        "basis": "Each layer's terms are listed here.",
         "terms": [
           "Rivers: Survey Department of Sri Lanka (1:250,000).",
-          "River basins: HydroSHEDS/HydroBASINS © World Wildlife Fund, Inc.",
+          "River basins: HydroSHEDS © World Wildlife Fund, Inc. (2006-2022), used under licence.",
           "Basin names: Irrigation Department of Sri Lanka.",
-          "HydroSHEDS notice: This product (lanka-mapper) incorporates data from the HydroSHEDS version 1 database which is © World Wildlife Fund, Inc. (2006-2022) and has been used herein under license. WWF has not evaluated the data as altered and incorporated within lanka-mapper, and therefore gives no warranty regarding its accuracy, completeness, currency or suitability for any particular purpose. Portions of the HydroSHEDS v1 database incorporate data which are the intellectual property rights of © USGS (2006-2008), NASA (2000-2005), ESRI (1992-1998), CIAT (2004-2006), UNEP-WCMC (1993), WWF (2004), Commonwealth of Australia (2007), and Her Royal Majesty and the British Crown and are used under license. The HydroSHEDS v1 database and more information are available at https://www.hydrosheds.org."
-        ]
+          "Power lines: © OpenStreetMap contributors (Open Database License)."
+        ],
+        "notice": "This product (lanka-mapper) incorporates data from the HydroSHEDS version 1 database which is © World Wildlife Fund, Inc. (2006-2022) and has been used herein under license. WWF has not evaluated the data as altered and incorporated within lanka-mapper, and therefore gives no warranty regarding its accuracy, completeness, currency or suitability for any particular purpose. Portions of the HydroSHEDS v1 database incorporate data which are the intellectual property rights of © USGS (2006-2008), NASA (2000-2005), ESRI (1992-1998), CIAT (2004-2006), UNEP-WCMC (1993), WWF (2004), Commonwealth of Australia (2007), and Her Royal Majesty and the British Crown and are used under license. The HydroSHEDS v1 database and more information are available at https://www.hydrosheds.org."
       },
       "fetch": {
-        "method": "One-off build scripts turn downloaded files into the committed GeoJSON layers under public/data/.",
+        "method": "Each layer was prepared once from downloaded files and is stored with the site.",
+        "technical": "One-off build scripts turn downloaded files into the committed GeoJSON layers under public/data/.",
         "upstream": [],
         "scripts": [
           "scripts/build-province-geojson.mjs",
@@ -410,7 +517,8 @@
         ]
       },
       "upstreamListing": "partial",
-      "listingNote": "Not-pulled entries come from the build scripts' own filters and, when the upstream listing is present, from the nuuuwan/lk_admin_regions layer list. HydroSHEDS, OpenStreetMap and the CSE power map were not enumerated. lk_admin_regions listed 2026-11-25 (33 layers).",
+      "listingNote": "Left out lists the parts of each layer the site drops, and the other boundary files Lanka Data Search publishes. The full HydroSHEDS, OpenStreetMap and power-plant collections were not checked.",
+      "listingDetail": "Not-pulled entries come from the build scripts' own filters and, when the upstream listing is present, from the nuuuwan/lk_admin_regions layer list. lk_admin_regions listed 2026-11-25 (33 layers).",
       "listingAsOf": "2026-11-25T22:30:28.704Z",
       "counts": {
         "pulled": 7,

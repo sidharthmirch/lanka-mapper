@@ -93,7 +93,8 @@ function enrichDatasetName(entry: DatasetManifestEntry): DatasetManifestEntry {
     ...entry,
     name: displayName,
     unit: resolvedUnit,
-    originalName: entry.name,
+    // A provider that kept the upstream heading (nuuuwan tables) passes it on; otherwise the name it gave is the original.
+    originalName: entry.originalName ?? entry.name,
     category,
     searchHints,
     ...(presentationChanges.length > 0 ? { presentationChanges } : {}),

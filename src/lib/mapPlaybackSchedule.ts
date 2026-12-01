@@ -1,12 +1,19 @@
 /** Frames between each consecutive pair of data years (linear interpolation). */
 export const FRAMES_PER_GAP = 12
 
-/** Base ms per animation frame at 1× speed. Tuned with FRAMES_PER_GAP. */
-const MAP_PLAYBACK_BASE_MS = 450
+/** Base ms per animation frame at 1× speed: 12 frames × 200 ms = 2.4 s from one data year to the next. */
+const MAP_PLAYBACK_BASE_MS = 200
+/** Shortest frame: below this the map restyles faster than it can paint. */
+const MAP_PLAYBACK_MIN_MS = 100
 
 /** Playback speed multiplier to a setInterval duration (ms). */
 export function getMapPlaybackFrameIntervalMs(speed: number): number {
-  return Math.max(150, Math.round(MAP_PLAYBACK_BASE_MS / speed))
+  return Math.max(MAP_PLAYBACK_MIN_MS, Math.round(MAP_PLAYBACK_BASE_MS / speed))
+}
+
+/** Time from one data year to the next at a speed (ms), as the reader sees it. */
+export function getMapPlaybackStepMs(speed: number): number {
+  return getMapPlaybackFrameIntervalMs(speed) * FRAMES_PER_GAP
 }
 
 export type PlaybackFrame = { y0: number; y1: number; t: number }

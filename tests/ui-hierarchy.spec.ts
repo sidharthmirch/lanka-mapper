@@ -21,11 +21,12 @@ test('command surface is a single header above the map canvas', async ({ page })
   }
 
   await expect(page.getByRole('combobox', { name: 'Search all datasets' })).toBeVisible()
-  // Catalog health has one home: the header's status control, which holds the only Sync.
+  // Catalog health has one home: the header's status control. It reports when data was last updated and offers no refresh.
   await expect(page.getByRole('button', { name: /Catalog status/ })).toHaveCount(1)
-  await expect(page.getByRole('button', { name: 'Sync dataset catalog' })).toHaveCount(0)
   await page.getByRole('button', { name: /Catalog status/ }).click()
-  await expect(page.getByRole('button', { name: 'Sync dataset catalog' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: /Catalog/ })).toContainText('Last updated')
+  await expect(page.getByRole('button', { name: /sync/i })).toHaveCount(0)
+  await page.keyboard.press('Escape')
 
   const hierarchy = await page.evaluate(() => {
     const title = document.querySelector<HTMLElement>('[data-testid="active-dataset-title"]')
@@ -56,7 +57,7 @@ test('mobile first load keeps inspector collapsed and map visible', async ({ pag
   await page.evaluate(() => localStorage.clear())
   await page.reload()
 
-  await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible({ timeout: 15000 })
+  await expect(page.getByRole('button', { name: 'Expand inspector' })).toBeVisible({ timeout: 15000 })
   await expect(page.locator('.leaflet-container')).toBeVisible()
 
   const mapBox = await page.locator('.leaflet-container').boundingBox()

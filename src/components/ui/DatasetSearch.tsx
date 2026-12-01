@@ -1,14 +1,27 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import Fuse from 'fuse.js'
 import { Autocomplete, TextField } from '@mui/material'
 import SearchIcon from '@mui/icons-material/Search'
 import type { DatasetManifestEntry } from '@/types'
 import { useAppStore } from '@/store'
-import { activeFilterCount, matchesFilters, publisherOf } from '@/lib/datasetFilters'
-import { datasetRecency } from '@/lib/datasetRecency'
+import { activeFilterCount, matchesFilters, publisherOf, searchDatasets } from '@/lib/datasetFilters'
+import { datasetDomainIds, domainsForQuery, primaryDomain } from '@/lib/datasetDomains'
+import { datasetRecency, datasetYearRange } from '@/lib/datasetRecency'
 import { formatCount } from '@/lib/formatDataValue'
+
+/** A result row that applies a topic filter instead of opening a dataset. */
+interface TopicOption {
+  kind: 'topic'
+  id: string
+  label: string
+  count: number
+}
+
+type SearchOption = DatasetManifestEntry | TopicOption
+
+const isTopic = (o: SearchOption): o is TopicOption => 'kind' in o && o.kind === 'topic'
 
 interface DatasetSearchProps {
   datasetManifest: DatasetManifestEntry[]
@@ -28,7 +41,12 @@ function Tag({ children }: { children: string }) {
 /** Finds any dataset and applies it to the current view; lives on the rail. */
 export default function DatasetSearch({ datasetManifest, onSelectDataset, className }: DatasetSearchProps) {
   const [inputValue, setInputValue] = useState('')
+  const [open, setOpen] = useState(false)
+  // A topic row narrows the list in place, so the list stays open after it.
+  const keepOpen = useRef(false)
+  const inputRef = useRef<HTMLInputElement>(null)
   const filters = useAppStore((s) => s.datasetFilters)
+  const setFilters = useAppStore((s) => s.setDatasetFilters)
   const filtering = activeFilterCount(filters) > 0
   // Search covers the filtered catalog; the filter button beside it says what is filtered.
   const pool = useMemo(
@@ -58,59 +76,92 @@ export default function DatasetSearch({ datasetManifest, onSelectDataset, classN
     [pool],
   )
 
-  const searchOptions = useMemo(() => {
+  const searchOptions = useMemo((): SearchOption[] => {
     const q = inputValue.trim()
     if (!q) return sortedManifest.slice(0, BROWSE_PREVIEW)
-    return fuse.search(q).map((r) => r.item).slice(0, MAX_FUSE_RESULTS)
-  }, [fuse, inputValue, sortedManifest])
+    // A query that names a topic offers the topic itself first, counted as the Filters panel counts it.
+    const topics: TopicOption[] = domainsForQuery(q)
+      .filter((d) => !filters.domains.includes(d.id))
+      .map((d) => ({ kind: 'topic' as const, id: d.id, label: d.label, count: pool.filter((e) => datasetDomainIds(e).includes(d.id)).length }))
+      .filter((t) => t.count > 0)
+    const results = searchDatasets(q, pool, (text) => fuse.search(text).map((r) => r.item))
+    return [...topics, ...results.slice(0, MAX_FUSE_RESULTS)]
+  }, [fuse, inputValue, sortedManifest, pool, filters.domains])
 
   return (
-    <Autocomplete
+    <Autocomplete<SearchOption, false, true, false>
       className={className}
       size="small"
       options={searchOptions}
-      value={undefined}
-      inputValue={inputValue}
-      onInputChange={(_, value) => setInputValue(value)}
-      onChange={(_, value) => {
-        if (value) {
-          onSelectDataset(value)
-          setInputValue('')
-        }
+      // Never holds a selection: the rail names the active dataset, and a held value would
+      // write its name back into the field on blur.
+      value={null as unknown as SearchOption}
+      open={open}
+      onOpen={() => setOpen(true)}
+      onClose={() => {
+        if (keepOpen.current) { keepOpen.current = false; return }
+        setOpen(false)
       }}
-      blurOnSelect
+      inputValue={inputValue}
+      onInputChange={(_, value, reason) => { if (reason !== 'reset') setInputValue(value) }}
+      onChange={(_, value) => {
+        if (!value) return
+        setInputValue('')
+        if (isTopic(value)) {
+          keepOpen.current = true
+          setFilters({ domains: [...filters.domains, value.id] })
+          return
+        }
+        onSelectDataset(value)
+        setOpen(false)
+        inputRef.current?.blur()
+      }}
       disableClearable
       forcePopupIcon={false}
       filterOptions={(options) => options}
       isOptionEqualToValue={(a, b) => a.id === b.id}
-      getOptionLabel={(option) => option.name}
+      getOptionLabel={(option) => (isTopic(option) ? option.label : option.name)}
       componentsProps={{ popper: { sx: { zIndex: 1400 } } }}
       ListboxProps={{ sx: { maxHeight: 360, p: 0 } }}
       noOptionsText={filtering ? 'No dataset matches the search and the filters' : 'No dataset matches'}
       renderOption={(props, option) => {
+        if (isTopic(option)) {
+          return (
+            <li {...props} key={`topic-${option.id}`} className={`${props.className ?? ''} !border-b !border-rule !px-3 !py-2`}>
+              <div className="flex w-full min-w-0 items-baseline justify-between gap-3">
+                <span className="min-w-0 text-m text-ink">
+                  <span className="text-ink-2">Topic: </span>
+                  <span className="font-semibold">{option.label}</span>
+                </span>
+                <span className="shrink-0 text-s text-ink-3">
+                  Show <span className="num">{formatCount(option.count)}</span> {option.count === 1 ? 'dataset' : 'datasets'}
+                </span>
+              </div>
+            </li>
+          )
+        }
         const recency = datasetRecency(option)
         return (
         <li {...props} key={option.id} className={`${props.className ?? ''} !border-b !border-rule !px-3 !py-2`}>
           <div className="flex w-full min-w-0 items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <div className="line-clamp-2 text-m font-semibold text-ink" title={option.originalName ?? option.name}>{option.name}</div>
+              {/* Years first: the line truncates from the end, and when the data ends matters most. */}
               <div className="truncate text-s text-ink-3">
-                {option.category ? `${option.category} · ` : ''}
-                {publisherOf(option).label}
+                <span className="num">{datasetYearRange(option)}</span>
+                {recency.overdue && recency.latestYear !== null && (
+                  <>{' · '}Data ends <span className="num">{recency.latestYear}</span></>
+                )}
                 {' · '}
-                <span className="num">
-                  {option.years[0]}
-                  {option.years.length > 1 ? ` to ${option.years[option.years.length - 1]}` : ''}
-                </span>
+                {primaryDomain(option).label}
+                {' · '}
+                {publisherOf(option).label}
               </div>
             </div>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
               <Tag>{LEVEL_LABEL[option.level]}</Tag>
               {option.hasGeo && <Tag>Map</Tag>}
               {option.hasTime && <Tag>Plot</Tag>}
-              {recency.overdue && recency.latestYear !== null && (
-                <span title={`Newest data is from ${recency.latestYear}`} className="rounded border border-warn px-1 text-s font-semibold text-warn">Old data</span>
-              )}
             </div>
           </div>
         </li>
@@ -119,9 +170,10 @@ export default function DatasetSearch({ datasetManifest, onSelectDataset, classN
       renderInput={(params) => (
         <TextField
           {...params}
-          placeholder={filtering ? `Search ${formatCount(pool.length)} filtered datasets` : 'Search all datasets'}
+          inputRef={inputRef}
+          placeholder={filtering ? `Search ${formatCount(pool.length)} filtered ${pool.length === 1 ? 'dataset' : 'datasets'}` : 'Search all datasets'}
           variant="outlined"
-          inputProps={{ ...params.inputProps, 'aria-label': filtering ? `Search ${pool.length} filtered datasets` : 'Search all datasets' }}
+          inputProps={{ ...params.inputProps, 'aria-label': filtering ? `Search ${formatCount(pool.length)} filtered ${pool.length === 1 ? 'dataset' : 'datasets'}` : 'Search all datasets' }}
           InputProps={{
             ...params.InputProps,
             startAdornment: <SearchIcon aria-hidden sx={{ fontSize: 18, color: 'var(--rail-ink-2)', ml: 0.25 }} />,

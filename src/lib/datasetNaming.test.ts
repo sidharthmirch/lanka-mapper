@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { prettifyDatasetName, cleanDatasetName } from './datasetNaming'
+import { prettifyDatasetName, cleanDatasetName, explainAbbreviations } from './datasetNaming'
 
 describe('prettifyDatasetName', () => {
   it.each([
@@ -21,6 +21,10 @@ describe('prettifyDatasetName', () => {
       { displayName: 'Provincial Council Expenditure - Total', category: 'Provincial Council Finance' },
     ],
     ['Revenue and Expenditure of Provincial Councils-Expenditure of Provincial Councils', { displayName: 'Provincial Council Expenditure', category: 'Provincial Council Finance' }],
+    // A council table named by its sub-table reads like the regional ones.
+    ['Revenue of Provincial Councils', { displayName: 'Provincial Council Revenue', category: 'Provincial Council Revenue' }],
+    // A publisher's name is not a banking topic.
+    ['World Bank Indicators for Sri Lanka (137 Index Series)', { displayName: 'World Bank Indicators for Sri Lanka (137 Index Series)' }],
     [
       'Analysis of Revenue Collection of Provincial Councils-Total Revenue (Revenue and Expenditure of Provincial Councils-Revenue of Provincial Councils)',
       { displayName: 'Provincial Council Revenue - Total', category: 'Provincial Council Revenue' },
@@ -46,7 +50,31 @@ describe('cleanDatasetName', () => {
     // ADB headings glue footnote letters onto the last capitalised word.
     ['BALANCE OF PAYMENTSw Calendar Year', 'Balance of Payments Calendar Year'],
     ['Automated Teller Machines (ATMs)', 'Automated Teller Machines (ATMs)'],
+    // Capitalised runs are shouting; a lone acronym, or a three-letter one in a run, stays.
+    ['LABOR FORCEb Calendar Year', 'Labor Force Calendar Year'],
+    ['MONEY AND INTEREST RATES As of End of Period', 'Money and Interest Rates As of End of Period'],
+    ['SLTB Buses Operated', 'SLTB Buses Operated'],
+    // A lone capital is a label, not an article.
+    ['Road Kilometerage - Class A', 'Road Kilometerage - Class A'],
   ])('%j → %j', (raw, expected) => {
     expect(cleanDatasetName(raw)).toBe(expected)
+  })
+})
+
+describe('a split table keeps its unit label; only a worded unit moves out of the title', () => {
+  it.each([
+    ['Central Government Finance - Debt Statistics, US$ Mn', 'Central Government Finance - Debt Statistics, US$ Mn'],
+    ['Inflow of workers Remittances by country US Million', 'Inflow of Workers Remittances by Country'],
+  ])('%j → %j', (raw, expected) => {
+    expect(prettifyDatasetName(raw).displayName).toBe(expected)
+  })
+})
+
+describe('explainAbbreviations', () => {
+  it.each([
+    ['SLBFE Registration by Country', 'SLBFE is the Sri Lanka Bureau of Foreign Employment.'],
+    ['Tourist Arrivals by Country', ''],
+  ])('%j → %j', (title, expected) => {
+    expect(explainAbbreviations(title)).toBe(expected)
   })
 })

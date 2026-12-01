@@ -79,12 +79,13 @@ const RULES: readonly DomainRule[] = [
   {
     id: 'trade',
     label: 'Trade and the external sector',
-    pattern: /import|export|\btrade\b|balance of payments|\bbop\b|reserve|remittance|foreign direct|\bfdi\b|external debt|external indebtedness|foreign exchange earnings|investment position|\biip\b|\beds\b|current account|capital account|financial account|tariff/i,
+    pattern: /import|export|\btrade\b|balance of payments|\bbop\b|reserve|remittance|foreign direct|\bfdi\b|external debt|external indebtedness|foreign exchange earnings|investment position|(?<!industrial production \()\biip\b|\beds\b|current account|capital account|financial account|tariff/i,
   },
   {
     id: 'prices',
     label: 'Prices and inflation',
-    pattern: /price|\bcpi\b|ccpi|ncpi|inflation|deflator/i,
+    // Not "GDP at constant prices" (a way of measuring output) or CBSL's "Prices and Indices" heading over industrial production.
+    pattern: /(?<!(?:constant|current|market) )\bprices?\b(?! and indices)|\bcpi\b|ccpi|ncpi|inflation|deflator/i,
   },
   {
     id: 'money',
@@ -124,10 +125,13 @@ export function datasetDomainIds(d: DomainInput): string[] {
   const hit = cache.get(d)
   if (hit) return hit
   // Name first: it says what is measured. Category and tags only break ties.
-  const own = [d.name, d.originalName].filter(Boolean).join(' · ')
+  // A publisher named in a title ("World Bank indicators …") is not the subject "banking".
+  const publishers = /world[ _]bank|asian development bank/gi
+  const own = [d.name, d.originalName].filter(Boolean).join(' · ').replace(publishers, '')
   const context = [d.category, ...(d.tags ?? []).filter((t) => !['local', 'live-catalog', 'national', 'district', 'province', 'timeseries'].includes(t))]
     .filter(Boolean)
     .join(' · ')
+    .replace(publishers, '')
   // The category only decides when the name says nothing: census tables all carry
   // the category "Population", and would otherwise all join that topic.
   const match = (text: string) => RULES.filter((rule) => rule.pattern.test(text)).map((rule) => rule.id)
@@ -136,6 +140,19 @@ export function datasetDomainIds(d: DomainInput): string[] {
   const result = ids.length ? ids : [OTHER_DOMAIN.id]
   cache.set(d, result)
   return result
+}
+
+/**
+ * Topics a search names: the query fits the topic's own rule ("inflation",
+ * "exports", "electricity") or starts a word of its label ("jobs", "bank").
+ * Shorter than three letters names nothing.
+ */
+export function domainsForQuery(query: string): DatasetDomain[] {
+  const q = query.trim().toLowerCase()
+  if (q.length < 3) return []
+  return RULES
+    .filter((rule) => rule.pattern.test(q) || rule.label.toLowerCase().split(/[^a-z]+/).some((w) => w.length >= 3 && w !== 'and' && w !== 'the' && w.startsWith(q)))
+    .map(({ id, label }) => ({ id, label }))
 }
 
 export function primaryDomain(d: DomainInput): DatasetDomain {

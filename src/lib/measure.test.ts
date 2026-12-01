@@ -130,6 +130,8 @@ describe('inferMeasure', () => {
     ['Million', 'Estimated Tea Production - Central', [160], 'Agriculture-Tea', { kind: 'quantity', unit: 'kg', scale: 1e6 }],
     ['', 'Accommodations by District', [], '', { kind: 'count', unit: 'rooms', additive: true }],
     ['', 'Total Vehicle Population - MOTOR TRICYCLES', [1184337], 'Total Vehicle Population', { kind: 'count', unit: 'vehicles', annualRollup: 'last' }],
+    // The first count noun in the title names the unit.
+    ['', 'Employed - Wholesale and Retail Trade, Repair of Motor Vehicles and Motorcycles', [1200], 'Labour Force', { kind: 'count', unit: 'persons' }],
     ['Numbers', 'Total Tourist Arrivals', [174608], 'Tourism-Tourist Arrivals', { kind: 'count', unit: 'persons', annualRollup: 'sum' }],
     ['Number', 'Port Services - Vessels arrived', [380], 'Transport-Port Services', { annualRollup: 'sum' }],
     [' ', 'Foreign Employment-Departures for Foreign Employment', [311056], 'Labour Force and Employment-Foreign Employment', { annualRollup: 'sum' }],

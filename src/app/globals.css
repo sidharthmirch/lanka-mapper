@@ -316,7 +316,8 @@ a {
   overflow: hidden !important;
   color: var(--ink) !important;
   font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif !important;
-  transition: opacity 0.15s ease, transform 0.15s ease !important;
+  /* Opacity only: Leaflet places tooltips by transform, so easing it would slide one in from its last spot and spoil the measured placement (MapDataLayers, placeTooltip). */
+  transition: opacity 0.15s ease !important;
 }
 
 .custom-leaflet-tooltip::before {
@@ -372,6 +373,20 @@ a {
 
 .plant-popup .leaflet-popup-content {
   padding: 0;
+}
+
+/* A popup opens on the side of its point that no panel covers (MapDataLayers, placePopup); its pointer turns to face the point. */
+.map-popup-bottom .leaflet-popup-tip-container {
+  top: -20px;
+  transform: rotate(180deg);
+}
+
+.map-popup-right .leaflet-popup-tip-container {
+  transform: rotate(90deg);
+}
+
+.map-popup-left .leaflet-popup-tip-container {
+  transform: rotate(-90deg);
 }
 
 .leaflet-bar {

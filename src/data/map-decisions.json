@@ -712,146 +712,146 @@
       "normalization": "per-km2",
       "note": "Per km² of all land, not of coconut land",
       "reason": "Nuts per km² of land shows where coconut growing is concentrated, independent of province size.",
-      "signature": "feda5a3a"
+      "signature": "39cef888"
     },
     "nuuuwan-group-cbsl-agriculture-paddy-paddy-net-extent-harvested-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "pct-area",
       "note": "Both seasons combined: land harvested twice counts twice",
       "reason": "Harvested paddy land as a share of all land shows how much of each province is under rice.",
-      "signature": "c8712995"
+      "signature": "e89ca4f8"
     },
     "nuuuwan-group-cbsl-agriculture-paddy-paddy-production-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-km2",
       "note": "Per km² of all land, not of paddy land; see paddy yield for productivity",
       "reason": "Rice output per km² of land shows where production is concentrated; the paddy yield maps show productivity.",
-      "signature": "e1a86f3b"
+      "signature": "6cc35fb9"
     },
     "nuuuwan-group-cbsl-agriculture-paddy-paddy-yield-bushels-per-acre-province::Value": {
       "display": "choropleth",
       "reason": "Already a yield per unit of paddy land, so provinces compare directly.",
-      "signature": "8df053b6"
+      "signature": "173f6a1f"
     },
     "nuuuwan-group-cbsl-agriculture-paddy-paddy-yield-kg-per-hectare-province::Value": {
       "display": "choropleth",
       "reason": "Already a yield per unit of paddy land, so provinces compare directly.",
-      "signature": "8f89c2ea"
+      "signature": "bab7e57b"
     },
     "nuuuwan-group-cbsl-agriculture-rubber-estimated-rubber-production-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-km2",
       "note": "Per km² of all land, not of planted land",
       "reason": "Output per km² of land shows where the crop is concentrated, independent of province size.",
-      "signature": "563cc822"
+      "signature": "a38bb367"
     },
     "nuuuwan-group-cbsl-agriculture-tea-estimated-tea-production-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-km2",
       "note": "Per km² of all land, not of planted land",
       "reason": "Output per km² of land shows where the crop is concentrated, independent of province size.",
-      "signature": "c11a3710"
+      "signature": "09cb09d1"
     },
     "nuuuwan-group-cbsl-agriculture-tea-no-of-tea-factories-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100km2",
       "reason": "Factories per 100 km² of land show how densely tea processing covers each province.",
-      "signature": "3b0f4544"
+      "signature": "7ee7f5ce"
     },
     "nuuuwan-group-cbsl-banking-sector-all-banks-banking-sector-number-of-banks-district::Value": {
       "display": "symbols",
       "note": "A bank with branches in many districts counts once in each",
       "reason": "A count of different banks present cannot be added up or divided by residents in a meaningful way, so circles show it.",
-      "signature": "45150a5d"
+      "signature": "ef75a475"
     },
     "nuuuwan-group-cbsl-banking-sector-all-banks-banking-sector-number-of-branches-district::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100k",
       "reason": "Bank outlets per 100,000 residents show how well each district is served, regardless of its size.",
-      "signature": "4683cfca"
+      "signature": "005d2f2a"
     },
     "nuuuwan-group-cbsl-banking-sector-all-banks-banking-sector-number-of-other-banking-outlets-district::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100k",
       "reason": "Bank outlets per 100,000 residents show how well each district is served, regardless of its size.",
-      "signature": "dd85dd74"
+      "signature": "42da7fc4"
     },
     "nuuuwan-group-cbsl-banking-sector-licensed-commercial-banks-licensed-commercial-banks-number-of-banks-district::Value": {
       "display": "symbols",
       "note": "A bank with branches in many districts counts once in each",
       "reason": "A count of different banks present cannot be added up or divided by residents in a meaningful way, so circles show it.",
-      "signature": "e9f01af1"
+      "signature": "de4fa1eb"
     },
     "nuuuwan-group-cbsl-banking-sector-licensed-commercial-banks-licensed-commercial-banks-number-of-branches-district::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100k",
       "reason": "Bank outlets per 100,000 residents show how well each district is served, regardless of its size.",
-      "signature": "66869514"
+      "signature": "35a833a6"
     },
     "nuuuwan-group-cbsl-banking-sector-licensed-commercial-banks-licensed-commercial-banks-number-of-other-banking-outlets-district::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100k",
       "reason": "Bank outlets per 100,000 residents show how well each district is served, regardless of its size.",
-      "signature": "9deb8e32"
+      "signature": "a7e44898"
     },
     "nuuuwan-group-cbsl-banking-sector-licensed-specialised-banks-licensed-specialised-banks-number-of-banks-district::Value": {
       "display": "symbols",
       "note": "A bank with branches in many districts counts once in each",
       "reason": "A count of different banks present cannot be added up or divided by residents in a meaningful way, so circles show it.",
-      "signature": "563c08ed"
+      "signature": "8cfc1213"
     },
     "nuuuwan-group-cbsl-industry-and-housing-electricity-sales-electricity-sales-no-of-consumer-accounts-total-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100-households",
       "note": "Includes business accounts; Western excludes Colombo City and LECO areas",
       "reason": "Electricity accounts per 100 households show how widely supply reaches homes; business accounts can take it above 100.",
-      "signature": "0e1f9262"
+      "signature": "8a85dc53"
     },
     "nuuuwan-group-cbsl-industry-and-housing-electricity-sales-electricity-sales-revenue-total-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-capita",
       "note": "Western excludes Colombo City and LECO areas, so it reads low",
       "reason": "Electricity sales revenue per resident compares provinces of different sizes.",
-      "signature": "040a9b63"
+      "signature": "32ae10b6"
     },
     "nuuuwan-group-cbsl-industry-and-housing-electricity-sales-electricity-sales-units-total-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-capita",
       "note": "Western excludes Colombo City and LECO areas, so it reads low",
       "reason": "Electricity sold per resident (kWh) compares use between provinces of different sizes.",
-      "signature": "51b32be7"
+      "signature": "08086066"
     },
     "nuuuwan-group-cbsl-industry-and-housing-water-consumption-water-consumption-no-of-consumers-total-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100-households",
       "note": "Water board accounts only, including businesses",
       "reason": "Piped-water accounts per 100 households show how widely the water board's supply reaches homes.",
-      "signature": "48dc0e0d"
+      "signature": "4cdd608f"
     },
     "nuuuwan-group-cbsl-industry-and-housing-water-consumption-water-consumption-quantity-of-water-total-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-capita",
       "note": "Water board supply only",
       "reason": "Piped water supplied per resident compares use between provinces of different sizes.",
-      "signature": "e76d00c4"
+      "signature": "b9ae3386"
     },
     "nuuuwan-group-cbsl-industry-and-housing-water-consumption-water-consumption-revenue-billed-total-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-capita",
       "reason": "Water revenue per resident compares provinces of different sizes.",
-      "signature": "514cbc10"
+      "signature": "d98fd9d0"
     },
     "nuuuwan-group-cbsl-industry-and-housing-water-consumption-water-consumption-revenue-collected-total-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-capita",
       "reason": "Water revenue per resident compares provinces of different sizes.",
-      "signature": "3e83de46"
+      "signature": "22b1ae4a"
     },
     "nuuuwan-group-cbsl-population-statistics-mid-year-population-by-province-mid-year-population-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-km2",
       "reason": "Population density (people per km² of land) compares crowding between provinces of very different sizes.",
-      "signature": "6bc2b358"
+      "signature": "a529b63e"
     },
     "nuuuwan-group-cbsl-revenue-and-expenditure-of-provincial-councils-expenditure-of-provincial-councils-revenue-and-expenditure-of-provincial-councils-expenditure-capital-expenditure-province::Value": {
       "display": "normalized-choropleth",
@@ -954,109 +954,109 @@
       "normalization": "per-1000",
       "note": "Counted where registered, not where driven",
       "reason": "Vehicles per 1,000 residents is the usual measure of how motorised a province is.",
-      "signature": "78ce0522"
+      "signature": "a0cf518d"
     },
     "nuuuwan-group-cbsl-transport-motor-vehicles-motor-vehicles-by-goods-transport-vehicles-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-1000",
       "note": "Counted where registered, not where driven",
       "reason": "Vehicles per 1,000 residents is the usual measure of how motorised a province is.",
-      "signature": "7dfc0d92"
+      "signature": "8f88081d"
     },
     "nuuuwan-group-cbsl-transport-motor-vehicles-motor-vehicles-by-land-vehicles-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-1000",
       "note": "Counted where registered, not where driven",
       "reason": "Vehicles per 1,000 residents is the usual measure of how motorised a province is.",
-      "signature": "bd20ef33"
+      "signature": "6a27c89a"
     },
     "nuuuwan-group-cbsl-transport-motor-vehicles-motor-vehicles-by-motor-cycles-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-1000",
       "note": "Counted where registered, not where driven",
       "reason": "Vehicles per 1,000 residents is the usual measure of how motorised a province is.",
-      "signature": "0fb83651"
+      "signature": "518034f0"
     },
     "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-a-district::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100km2",
       "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
-      "signature": "f27f3e58"
+      "signature": "aa974324"
     },
     "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-a-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100km2",
       "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
-      "signature": "8f9f7fc8"
+      "signature": "0f4cc572"
     },
     "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-b-district::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100km2",
       "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
-      "signature": "7940e78a"
+      "signature": "f4bb638a"
     },
     "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-b-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100km2",
       "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
-      "signature": "66f164c6"
+      "signature": "a6e2809c"
     },
     "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-c-district::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100km2",
       "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
-      "signature": "527a96b8"
+      "signature": "cbec6e64"
     },
     "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-c-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100km2",
       "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
-      "signature": "917e391c"
+      "signature": "76c5d4fe"
     },
     "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-d-district::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100km2",
       "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
-      "signature": "75f56616"
+      "signature": "5a7618b6"
     },
     "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-d-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100km2",
       "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
-      "signature": "20e1ca06"
+      "signature": "1c45b95c"
     },
     "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-class-e-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100km2",
       "note": "Reported 2002–2005 only; the zeros upstream reports from 2006 are withheld",
       "reason": "Road km per 100 km² of land (road density), as for the other road classes; the 2006–2021 zeros are a reporting gap (src/data/data-quality.json), not roads removed.",
-      "signature": "b97ddf20"
+      "signature": "7fa9e60a"
     },
     "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-expressways-district::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100km2",
       "note": "Most regions have no expressway",
       "reason": "Expressway km per 100 km² of land shows where the network runs, independent of region size.",
-      "signature": "3d7c1aa1"
+      "signature": "aa29ac7f"
     },
     "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-expressways-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100km2",
       "note": "Most regions have no expressway",
       "reason": "Expressway km per 100 km² of land shows where the network runs, independent of region size.",
-      "signature": "7bba06f9"
+      "signature": "f8abb495"
     },
     "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-total-district::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100km2",
       "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
-      "signature": "108e8105"
+      "signature": "39d1d583"
     },
     "nuuuwan-group-cbsl-transport-road-network-road-kilometerage-total-province::Value": {
       "display": "normalized-choropleth",
       "normalization": "per-100km2",
       "reason": "Road km per 100 km² of land (road density) shows how well each area is covered, independent of its size.",
-      "signature": "19a43925"
+      "signature": "f46a1169"
     },
     "population-by-district-census::Value": {
       "display": "normalized-choropleth",

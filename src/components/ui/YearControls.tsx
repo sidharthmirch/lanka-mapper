@@ -174,7 +174,7 @@ export function YearSlider({ years, value, disabled = false, fine = false, compa
 const STEP_BUTTON = 'flex h-8 w-8 items-center justify-center rounded border border-rule-strong bg-surface text-ink-2 hover:border-ink hover:bg-fill hover:text-ink active:bg-rule disabled:cursor-not-allowed disabled:text-ink-3 disabled:opacity-50 disabled:hover:border-rule-strong disabled:hover:bg-surface'
 
 /** Year steps, a jump list on the year plate, and (for three or more years) the same scrubber as the map. One bar for the Table and Plots tabs; `children` trail it. */
-export function YearBar({ label, testId, year, years, disabled = false, compact = false, onChange, children }: {
+export function YearBar({ label, testId, year, years, disabled = false, compact = false, scrubber = true, onChange, children }: {
   /** Names the view in accessible labels: "Table year", "Plot year scrubber". */
   label: string
   testId: string
@@ -182,6 +182,8 @@ export function YearBar({ label, testId, year, years, disabled = false, compact 
   years: number[]
   disabled?: boolean
   compact?: boolean
+  /** False above a chart with its own time axis: an evenly spaced scrubber would not line up with it. */
+  scrubber?: boolean
   onChange: (y: number) => void
   children?: ReactNode
 }) {
@@ -205,7 +207,7 @@ export function YearBar({ label, testId, year, years, disabled = false, compact 
           <ChevronRightIcon sx={{ fontSize: 18 }} />
         </button>
       </div>
-      {years.length >= 3 && (
+      {scrubber && years.length >= 3 && (
         <YearSlider years={years} value={year} compact={compact} disabled={disabled} ariaLabel={`${label} year scrubber`} onChange={onChange} className="min-w-[12rem] flex-1 px-2" />
       )}
       {children}

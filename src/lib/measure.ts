@@ -253,7 +253,7 @@ const INDEX_TITLE_RE =
   /\bindex\b|\bindices\b|\(\s*\d{4}\s*=\s*100\s*\)|\b\d{4}\s*=\s*100\b|\bscale\s*\d|\b\d\s*=\s*low\b|\bgpi\b|\bscore\b|governance estimate/i
 const COUNT_LEAD_RE = /\b(?:number|no\.|nos\.|volume|count)\s+of\b|\btotal number\b|\bnumber\b\s*$/i
 const MONEY_TITLE_RE =
-  /\b(?:revenue|expenditures?|income|earnings|receipts|gdp|gnp|gni|gross domestic|gross national|value added|value of|values of|deposits?|loans?|advances|credit(?! cards?\b)|capital(?! ratio| adequacy)|profit|dividends?|tax(?:es)?|duty|duties|fees?|levy|salar(?:y|ies)|wages?(?! rate)|compensation|remittances?|debt|borrowings?|liabilities|assets|balance|investments?|savings|budget|cost|spending|consumption expenditure|grants?|subsid(?:y|ies)|turnover|exports?|imports?|reserves|financing|deficit|surplus|outstanding|payments?|transfers?|premium|price|prices)\b/i
+  /\b(?:revenue|expenditures?|purchases|income|earnings|receipts|gdp|gnp|gni|gross domestic|gross national|value added|value of|values of|deposits?|loans?|advances|credit(?! cards?\b)|capital(?! ratio| adequacy)|profit|dividends?|tax(?:es)?|duty|duties|fees?|levy|salar(?:y|ies)|wages?(?! rate)|compensation|remittances?|debt|borrowings?|liabilities|assets|balance|investments?|savings|budget|cost|spending|consumption expenditure|grants?|subsid(?:y|ies)|turnover|exports?|imports?|reserves|financing|deficit|surplus|outstanding|payments?|transfers?|premium|price|prices)\b/i
 const RATE_TITLE_RE =
   /\bper\b|\/\s*(?:capita|ha|acre|month|day|year|person|household|1,?000)\b|\bper capita\b|\byield\b|\bexchange rates?\b|\bratio\b|\bdensity\b|\bbirth rate\b|\bdeath rate\b|\bmortality\b|\bfertility\b|\blife expectancy\b|\baverage\b|\bmean\b|\bmedian\b|\brate\b|\brates\b/i
 const COUNT_NOUNS: Array<[RegExp, string]> = [
@@ -330,9 +330,21 @@ function rateUnitFrom(text: string): string {
   return ''
 }
 
+/**
+ * The count noun that comes first in the title: "Employed, … repair of motor vehicles" counts
+ * persons, not vehicles. A noun that names a unit beats one that only marks a count
+ * ("University students graduated" counts students, not universities).
+ */
 function countNounFrom(text: string): string | null {
-  for (const [re, label] of COUNT_NOUNS) if (re.test(text)) return label
-  return null
+  let named: { at: number; label: string } | null = null
+  let unnamed = false
+  for (const [re, label] of COUNT_NOUNS) {
+    const at = text.search(re)
+    if (at < 0) continue
+    if (!label) unnamed = true
+    else if (named === null || at < named.at) named = { at, label }
+  }
+  return named ? named.label : unnamed ? '' : null
 }
 
 const POINT_IN_TIME_RE = /\bmonth[- ]end\b|\bend[- ](?:of[- ])?(?:period|month|year)\b|\bas at\b/i

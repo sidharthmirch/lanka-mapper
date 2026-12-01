@@ -6,10 +6,11 @@ import type { AppTab } from '@/types'
 import { parseValueMode, type ValueMode } from '@/lib/displayedValues'
 import { parsePlotLens, type PlotLensId } from '@/lib/plotLens'
 import { parseSourceView, type SourceView } from '@/lib/sourceInventory'
+import { canonicalProvinceName } from '@/lib/regionNames'
 
 const TABS: readonly AppTab[] = ['map', 'plots', 'table', 'sources']
 
-/** Parse `?dataset=&metric=&year=&region=&tab=&norm=&lens=`. Unknown or malformed values are dropped. */
+/** Parse `?dataset=&metric=&year=&region=&pins=&tab=&norm=&lens=`. Unknown or malformed values are dropped. */
 export function readUrlState(search: string): UrlAnalysisState {
   const params = new URLSearchParams(search)
   const state: UrlAnalysisState = {}
@@ -20,6 +21,8 @@ export function readUrlState(search: string): UrlAnalysisState {
   const year = Number(params.get('year'))
   if (params.has('year') && Number.isInteger(year) && year > 1000 && year < 3000) state.year = year
   if (params.has('region')) state.region = params.get('region')?.trim() ?? ''
+  const pins = (params.get('pins') ?? '').split(',').map((p) => p.trim()).filter(Boolean)
+  if (pins.length > 0) state.pins = pins
   const tab = params.get('tab') as AppTab | null
   if (tab && TABS.includes(tab)) state.tab = tab
   const norm = parseValueMode(params.get('norm'))
@@ -39,6 +42,8 @@ interface SyncedSlice {
   defaultMetric: string | null
   year: number
   region: string | null
+  /** Regions pinned for comparison, written `pins=Kegalle,Kandy`; omitted when none. */
+  pins?: readonly string[]
   tab: AppTab
   norm: ValueMode
   /** Written only on the Plots tab, and only when chosen (null = automatic). */
@@ -59,13 +64,15 @@ export function buildUrlSearch(slice: SyncedSlice): string {
     if (slice.base) params.set('base', String(slice.base))
   }
   if (slice.region) params.set('region', slice.region)
+  if (slice.pins && slice.pins.length > 0) params.set('pins', slice.pins.join(','))
   if (slice.tab !== 'map') params.set('tab', slice.tab)
   if (slice.tab === 'plots' && slice.dataset && slice.lens) params.set('lens', slice.lens)
   if (slice.tab === 'sources' && slice.source) {
     params.set('source', slice.source.id)
     if (slice.source.section) params.set('section', slice.source.section)
   }
-  const text = params.toString()
+  // Commas separate pins; left unescaped so a shared link stays readable (region names never contain one).
+  const text = params.toString().replace(/%2C/gi, ',')
   return text ? `?${text}` : ''
 }
 
@@ -77,6 +84,7 @@ function sliceOf(state: ReturnType<typeof useAppStore.getState>): SyncedSlice {
     defaultMetric: dataset?.defaultMetric ?? null,
     year: state.currentYear,
     region: state.selectedProvince ?? state.selectedDistrict,
+    pins: state.comparisonRegions,
     tab: state.currentTab,
     norm: state.valueMode,
     lens: state.plotLens,
@@ -89,6 +97,8 @@ const sourceKey = (v: SourceView | null | undefined) => (v ? `${v.id}#${v.sectio
 
 /** True while a Back/Forward URL is being applied: the store's intermediate updates must not write history. */
 let applyingUrl = 0
+/** A history entry was pushed while a dataset was still loading. */
+let pushedWhilePending = false
 
 /** Apply a URL (back/forward) to the store. The URL leaves out the map tab and a dataset's default metric, so their absence means exactly those. */
 async function applyUrlState(url: UrlAnalysisState): Promise<void> {
@@ -99,13 +109,21 @@ async function applyUrlState(url: UrlAnalysisState): Promise<void> {
   const metric = url.metric ?? store.datasetManifest.find((d) => d.id === url.dataset)?.defaultMetric ?? undefined
   const metricChanged = metric !== undefined && metric !== store.selectedMetric
   if (url.dataset && (datasetChanged || metricChanged)) {
-    await store.loadDataset(url.dataset, url.year ?? store.currentYear, metric)
+    // The entry's regions were written at its dataset's level: seed them as written, so the load fits nothing and says nothing.
+    useAppStore.setState({
+      selectedProvince: url.region ? canonicalProvinceName(url.region) : null,
+      selectedDistrict: url.region && !canonicalProvinceName(url.region) ? url.region : null,
+    })
+    store.setComparisonRegions(url.pins ?? [])
+    await store.loadDataset(url.dataset, url.year ?? store.currentYear, metric, { fromUrl: true })
     useAppStore.getState().setValueMode(url.norm ?? 'auto')
     useAppStore.getState().setPlotLens(url.lens ?? null)
     useAppStore.getState().setChangeBase(url.base ?? null)
     useAppStore.getState().selectRegion(url.region || null)
     return
   }
+  const pinsKey = (pins: readonly string[] | undefined) => (pins ?? []).join(',').toLowerCase()
+  if (pinsKey(url.pins) !== pinsKey(store.comparisonRegions)) store.setComparisonRegions(url.pins ?? [])
   if ((url.lens ?? null) !== store.plotLens) store.setPlotLens(url.lens ?? null)
   if ((url.base ?? null) !== store.changeBase) store.setChangeBase(url.base ?? null)
   if (url.tab === 'sources' && sourceKey(url.source) !== sourceKey(store.sourceView)) store.setSourceView(url.source ?? null)
@@ -128,10 +146,21 @@ export function useUrlSync(enabled: boolean) {
       const a = sliceOf(state)
       const b = sliceOf(prev)
       const navigational = a.dataset !== b.dataset || a.metric !== b.metric || a.region !== b.region || a.tab !== b.tab || a.norm !== b.norm || a.lens !== b.lens || a.base !== b.base
-        || sourceKey(a.source) !== sourceKey(b.source)
+        || sourceKey(a.source) !== sourceKey(b.source) || (a.pins ?? []).join(',') !== (b.pins ?? []).join(',')
       const url = `${window.location.pathname}${next}${window.location.hash}`
-      if (navigational) window.history.pushState(null, '', url)
-      else window.history.replaceState(null, '', url)
+      // A dataset lands when its fetch completes. If the reader already moved (a tab switch) while it
+      // was on its way, that entry takes the dataset: one step, so Back skips the half-way state.
+      const landed = prev.pendingLoad !== null && state.pendingLoad === null
+      if (landed && pushedWhilePending) {
+        pushedWhilePending = false
+        window.history.replaceState(null, '', url)
+        return
+      }
+      if (navigational) {
+        window.history.pushState(null, '', url)
+        if (state.pendingLoad) pushedWhilePending = true
+      } else window.history.replaceState(null, '', url)
+      if (!state.pendingLoad) pushedWhilePending = false
     }
 
     // Normalize whatever the app settled on (e.g. a persisted dataset) into the URL.

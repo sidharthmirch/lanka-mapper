@@ -1,118 +1,50 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import ExternalLink from '@/components/ui/ExternalLink'
-import { yearCoverage, yearSpan } from '@/lib/timelineLabels'
+import { yearCoverage } from '@/lib/timelineLabels'
+import { datasetYearRange } from '@/lib/datasetRecency'
+import { primaryDomain } from '@/lib/datasetDomains'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
-import {
-  CatalogProviderPills,
-  type CatalogUpstreamProvider,
-} from '@/components/ui/CatalogProviderPills'
 import { SourceDetailView, SourceList } from './SourceInventory'
 import { useAppStore } from '@/store'
 import type { AppTab, DatasetManifestEntry, MeasureSpec } from '@/types'
 import { PRESENTATION_TEXT_RULES } from '@/lib/presentationText'
-import { sourceLine } from '@/lib/sourceLabels'
-import { measureUnitLabel } from '@/lib/formatDataValue'
+import { sourceCarrier, sourceLine } from '@/lib/sourceLabels'
+import { formatCount, measureUnitLabel } from '@/lib/formatDataValue'
 import { formatDataTime, formatObservationPeriod, parseDataTime } from '@/lib/freshness'
+import { datasetCitation, listPublishers, publisherOf, readerDescription, type Publisher } from '@/lib/sourceInventory'
 
-interface UpstreamSource {
+/** A publisher row: the agency, or the compiler when the table names none. */
+interface PublisherRow {
+  id: string
   name: string
-  description: string
-  provider: CatalogUpstreamProvider
-  /** Official agency / institution site. */
-  url: string
-  /** Links catalog datasets to this agency: `sourceIds` matches nuuuwan/LDS `secondarySource` (e.g. CBSL, IMF); `keywords` matches LDFLK dataset names, which encode the agency. */
-  sourceIds?: string[]
-  keywords?: string[]
-  /** Matches every curated `source: 'local'` dataset (data.gov.lk / CBSL). */
-  matchLocal?: boolean
+  about: string
+  url: string | null
+  datasets: DatasetManifestEntry[]
 }
 
-const UPSTREAM_SOURCES: UpstreamSource[] = ([
-  {
-    name: 'Asian Development Bank',
-    description: 'Multilateral development finance, projects, and economic indicators.',
-    provider: 'lds',
-    url: 'https://www.adb.org/countries/sri-lanka/main',
-    sourceIds: ['adb'],
-  },
-  {
-    name: 'Central Bank of Sri Lanka',
-    description: 'Monetary and financial statistics, reserves, and macroeconomic series.',
-    provider: 'lds',
-    url: 'https://www.cbsl.gov.lk/',
-    sourceIds: ['cbsl'],
-  },
-  {
-    name: 'Department of Immigration and Emigration',
-    description:
-      'Immigration statistics including asylum seekers, deportations, and visa-related data.',
-    provider: 'ldflk',
-    url: 'https://www.immigration.gov.lk/',
-    keywords: ['asylum', 'deportation', 'refugee', 'refused entry', 'immigration', 'emigration'],
-  },
-  {
-    name: 'Department of Motor Traffic, Sri Lanka',
-    description: 'Vehicle registrations and motor traffic administrative data.',
-    provider: 'lds',
-    url: 'https://dmt.gov.lk/',
-    sourceIds: ['dmtlk', 'dmt'],
-    keywords: ['motor traffic', 'vehicle'],
-  },
-  {
-    name: 'Government Gazette, Sri Lanka',
-    description: 'Official government documents, acts, and legal notices.',
-    provider: 'ldflk',
-    url: 'https://documents.gov.lk/',
-    keywords: ['gazette'],
-  },
-  {
-    name: 'International Monetary Fund',
-    description: 'Cross-country macroeconomic and financial data relevant to Sri Lanka.',
-    provider: 'lds',
-    url: 'https://www.imf.org/en/Countries/LKA',
-    sourceIds: ['imf'],
-  },
-  {
-    name: 'Ministry of Foreign Affairs',
-    description: 'Diplomatic communications, media releases, and cadre management data.',
-    provider: 'ldflk',
-    url: 'https://mfa.gov.lk/',
-    keywords: ['ministry', 'mission', 'foreign affairs', 'cadre', 'legal division', 'staff of', 'president ', 'prime minister', 'news from other'],
-  },
-  {
-    name: 'Sri Lanka Open Data (data.gov.lk)',
-    description:
-      'National open-data portal (and CBSL ESS tables): district and provincial census, labour, poverty, crime and economic series curated into this catalog.',
-    provider: 'gov',
-    url: 'https://data.gov.lk/',
-    matchLocal: true,
-  },
-  {
-    name: 'Sri Lanka Bureau of Foreign Employment',
-    description:
-      'Foreign employment registrations, departures, remittances, and complaints data.',
-    provider: 'ldflk',
-    url: 'https://www.slbfe.lk/',
-    keywords: ['slbfe', 'remittance', 'foreign exchange earnings', 'complaints'],
-  },
-  {
-    name: 'Sri Lanka Tourism Development Authority',
-    description: 'Tourism statistics, arrivals, accommodations, and revenue data.',
-    provider: 'both',
-    url: 'https://www.sltda.gov.lk/',
-    sourceIds: ['sltda'],
-    keywords: ['accommodation', 'tourist', 'tourism', 'occupancy', 'arrival', 'resort', 'source market', 'receipts', 'attraction', 'visitors'],
-  },
-  {
-    name: 'World Bank',
-    description: 'Development indicators and series published by the World Bank.',
-    provider: 'lds',
-    url: 'https://www.worldbank.org/en/country/srilanka',
-    sourceIds: ['world_bank', 'worldbank', 'wb'],
-  },
-] as UpstreamSource[]).sort((a, b) => a.name.localeCompare(b.name))
+/** Datasets by publisher (publisherOf, recorded fields only). Publishers with no dataset are left out. */
+function publisherRows(manifest: DatasetManifestEntry[], publishers: Publisher[]): PublisherRow[] {
+  const byId = new Map<string, DatasetManifestEntry[]>()
+  const unnamed: DatasetManifestEntry[] = []
+  for (const d of manifest) {
+    const p = publisherOf(d)
+    if (p) byId.set(p.id, [...(byId.get(p.id) ?? []), d])
+    else unnamed.push(d)
+  }
+  const rows: PublisherRow[] = publishers
+    .filter((p) => byId.has(p.id))
+    .map((p) => ({ id: p.id, name: p.name, about: p.about, url: p.url, datasets: byId.get(p.id)! }))
+  // Tables a collection carries without naming who published them, under the collection.
+  const byCarrier = new Map<string, DatasetManifestEntry[]>()
+  for (const d of unnamed) byCarrier.set(sourceCarrier(d), [...(byCarrier.get(sourceCarrier(d)) ?? []), d])
+  for (const [carrier, datasets] of Array.from(byCarrier.entries())) {
+    rows.push({ id: `unnamed-${carrier}`, name: `${carrier} (publisher not named)`, about: `Tables ${carrier} carries without naming the agency that published them.`, url: null, datasets })
+  }
+  for (const r of rows) r.datasets.sort((a, b) => a.name.localeCompare(b.name))
+  return rows.sort((a, b) => (a.url ? 0 : 1) - (b.url ? 0 : 1) || a.name.localeCompare(b.name))
+}
 
 function hostLabel(url: string): string {
   try {
@@ -122,22 +54,6 @@ function hostLabel(url: string): string {
   }
 }
 
-/** Datasets in the catalog attributable to this agency. */
-function datasetsForAgency(manifest: DatasetManifestEntry[], agency: UpstreamSource): DatasetManifestEntry[] {
-  return manifest.filter((d) => {
-    if (agency.matchLocal && d.source === 'local') return true
-    if (d.secondarySource && agency.sourceIds?.includes(d.secondarySource.toLowerCase())) return true
-    if (agency.keywords && d.source === 'ldflk') {
-      const hay = `${d.name} ${d.description ?? ''} ${d.path}`.toLowerCase()
-      if (agency.keywords.some((k) => hay.includes(k))) return true
-    }
-    return false
-  })
-}
-
-function yearLabel(years: number[]): string {
-  return years.length === 0 ? '' : yearSpan(years[0], years[years.length - 1])
-}
 
 const BUTTON = 'min-h-[30px] rounded border border-rule-strong bg-surface px-2.5 text-s font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule'
 
@@ -158,25 +74,36 @@ const KIND_LABEL: Record<MeasureSpec['kind'], string> = {
   index: 'Index',
 }
 
-/** Provenance for the dataset on screen: who publishes it, what it measures, how fresh it is. */
-function ActiveDatasetSource({ dataset, measure, agencyName, onOpenTab }: {
+/** Provenance for the dataset on screen: who publishes it, where to find it, how to cite it. */
+function ActiveDatasetSource({ dataset, measure, onOpenTab }: {
   dataset: DatasetManifestEntry
   measure: MeasureSpec
-  agencyName: string | null
   onOpenTab: (tab: AppTab) => void
 }) {
   const latest = formatObservationPeriod(dataset.latestObservation)
-  const fetched = parseDataTime(dataset.fetchedAt)
+  const retrieved = parseDataTime(dataset.fetchedAt)
   const unit = measureUnitLabel(measure, 'table')
   const sorted = [...dataset.years].sort((a, b) => a - b)
-  const facts: Array<[string, string]> = [
-    ['Source', sourceLine(dataset, dataset.secondarySource || agencyName)],
-    ['Coverage', yearCoverage(sorted)],
-    ['Geography', dataset.level === 'national' ? 'National' : `By ${dataset.level}`],
-    ['Measures', `${KIND_LABEL[measure.kind]}${unit ? `, ${unit}` : ''}${measure.additive ? '' : '; regions are not summed'}`],
+  const citation = datasetCitation(dataset, sourceCarrier(dataset))
+  const description = readerDescription(dataset)
+  const facts: Array<[string, ReactNode]> = [
+    ['Source', sourceLine(dataset)],
+    ['Official page', citation.official
+      ? <ExternalLink href={citation.official.url}>{citation.official.label}</ExternalLink>
+      : <span className="text-ink-2">No official page recorded</span>],
   ]
-  if (latest) facts.push(['Latest observation', latest])
-  if (fetched) facts.push(['Fetched', formatDataTime(fetched)])
+  if (citation.copy) facts.push(['Copy used', <ExternalLink key="copy" href={citation.copy.url}>{citation.copy.label}</ExternalLink>])
+  facts.push(
+    // The count of years, then the span as every view writes it (projections marked).
+    ['Coverage', sorted.length > 1 ? `${formatCount(sorted.length)} years, ${datasetYearRange(dataset)}` : datasetYearRange(dataset) || yearCoverage(sorted)],
+    ['Licence', citation.licence
+      ? <>{citation.licence.url ? <ExternalLink href={citation.licence.url}>{citation.licence.label}</ExternalLink> : citation.licence.label}{citation.licence.ofCopy ? <span className="text-ink-3"> (of the copy used by this site)</span> : null}</>
+      : <span className="text-ink-2">Not recorded</span>],
+    ['Geography', dataset.level === 'national' ? 'National' : `By ${dataset.level}`],
+    ['Measures', `${KIND_LABEL[measure.kind]}${unit ? `, ${unit}` : ''}${measure.additive ? '' : '; regions are not added up'}`],
+  )
+  if (latest) facts.push(['Latest figure', latest])
+  if (retrieved) facts.push(['Retrieved', formatDataTime(retrieved)])
   const qualityChanges = (dataset.presentationChanges ?? []).filter((c) => c.field === 'value')
   const displayChanges = (dataset.presentationChanges ?? []).filter((c) => c.field !== 'value')
 
@@ -196,28 +123,33 @@ function ActiveDatasetSource({ dataset, measure, agencyName, onOpenTab }: {
           <button type="button" onClick={() => onOpenTab('table')} className={BUTTON}>Table</button>
         </nav>
       </div>
-      {dataset.description && (
-        <p className="mt-2 max-w-[72ch] text-m text-ink-2">{dataset.description}</p>
+      {description && (
+        <p className="mt-2 max-w-[72ch] text-m text-ink-2">{description}</p>
       )}
       <dl className="mt-3 grid gap-x-6 gap-y-1 text-s sm:grid-cols-2">
         {facts.map(([label, value]) => (
           <div key={label} className="flex gap-2 border-b border-rule pb-1">
             <dt className="w-32 shrink-0 text-ink-2">{label}</dt>
-            <dd className="min-w-0 text-ink">{value}</dd>
+            <dd className="min-w-0 text-ink [overflow-wrap:anywhere]">{value}</dd>
           </div>
         ))}
       </dl>
+      <div className="mt-3 text-s">
+        <p className="label">Cite as</p>
+        <p data-testid="cite-as" className="max-w-[90ch] text-ink [overflow-wrap:anywhere]">{citation.citeAs}</p>
+      </div>
       {dataset.citation && (
-        <p className="mt-3 text-s text-ink-2">
-          Cite as{' '}
-          {dataset.citationUrl
-            ? <ExternalLink href={dataset.citationUrl}>{dataset.citation}</ExternalLink>
-            : <span className="text-ink">{dataset.citation}</span>}
-        </p>
+        <details className="mt-1 text-s text-ink-3">
+          <summary className="cursor-pointer text-ink-2 hover:text-ink hover:underline">Technical detail</summary>
+          <div className="mt-1 space-y-0.5 border-l border-rule pl-2 [overflow-wrap:anywhere]">
+            <p>Tables used: {dataset.citation}</p>
+            {dataset.citationUrl && <p>{dataset.citationUrl}</p>}
+          </div>
+        </details>
       )}
       {qualityChanges.length > 0 && (
         <div data-testid="data-quality-findings" className="mt-3 border-t border-rule pt-2">
-          <h3 className="label">Reviewed upstream data issues (source files unchanged)</h3>
+          <h3 className="label">Corrections after review (the source&apos;s files are unchanged)</h3>
           <ul className="mt-1 space-y-0.5 text-s text-ink-2">
             {qualityChanges.map((change) => (
               <li key={`${change.from}-${change.to}`}>
@@ -230,7 +162,7 @@ function ActiveDatasetSource({ dataset, measure, agencyName, onOpenTab }: {
       )}
       {displayChanges.length > 0 && (
         <div className="mt-3 border-t border-rule pt-2">
-          <h3 className="label">Display adjustments (source values unchanged)</h3>
+          <h3 className="label">Display adjustments (the source&apos;s figures are unchanged)</h3>
           <ul className="mt-1 space-y-0.5 text-s text-ink-2">
             {displayChanges.map((change) => (
               <li key={`${change.field}-${change.from}-${change.to}`}>
@@ -248,31 +180,21 @@ function ActiveDatasetSource({ dataset, measure, agencyName, onOpenTab }: {
 export default function SourcesContent({ datasetManifest, activeDataset, measure, onSelectDataset, onOpenTab }: SourcesContentProps) {
   // The open source (URL `?tab=sources&source=`); null shows the source list.
   const sourceView = useAppStore((s) => s.sourceView)
-  const activeAgency = useMemo(
-    () => (activeDataset ? UPSTREAM_SOURCES.find((agency) => datasetsForAgency([activeDataset], agency).length > 0) ?? null : null),
-    [activeDataset],
+  const rows = useMemo(() => publisherRows(datasetManifest, listPublishers()), [datasetManifest])
+  const activeRow = useMemo(
+    () => (activeDataset ? rows.find((r) => r.datasets.some((d) => d.id === activeDataset.id)) ?? null : null),
+    [rows, activeDataset],
   )
-  // Open on the active dataset: its agency starts expanded.
-  const [expanded, setExpanded] = useState<string | null>(activeAgency?.name ?? null)
+  // Open on the active dataset: its publisher starts expanded.
+  const [expanded, setExpanded] = useState<string | null>(activeRow?.id ?? null)
   const topRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
-    if (activeAgency) setExpanded(activeAgency.name)
+    if (activeRow) setExpanded(activeRow.id)
     topRef.current?.scrollTo({ top: 0 })
-  }, [activeAgency])
+  }, [activeRow])
   useEffect(() => {
     if (!sourceView?.section) topRef.current?.scrollTo({ top: 0 })
   }, [sourceView?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const connectedByAgency = useMemo(() => {
-    const map = new Map<string, DatasetManifestEntry[]>()
-    for (const agency of UPSTREAM_SOURCES) {
-      map.set(
-        agency.name,
-        datasetsForAgency(datasetManifest, agency).sort((a, b) => a.name.localeCompare(b.name)),
-      )
-    }
-    return map
-  }, [datasetManifest])
 
   return (
     <div ref={topRef} className="h-full min-h-0 overflow-y-auto overscroll-contain px-3 py-4 text-ink sm:px-6">
@@ -288,77 +210,60 @@ export default function SourcesContent({ datasetManifest, activeDataset, measure
         ) : (
         <>
         {activeDataset && (
-          <ActiveDatasetSource dataset={activeDataset} measure={measure} agencyName={activeAgency?.name ?? null} onOpenTab={onOpenTab} />
+          <ActiveDatasetSource dataset={activeDataset} measure={measure} onOpenTab={onOpenTab} />
         )}
 
         <SourceList />
 
-        <section aria-labelledby="adjustments-heading" className="mt-8">
-          <h2 id="adjustments-heading" className="font-semi text-l font-bold text-ink">Presentation adjustments</h2>
-          <p className="mt-1 max-w-[72ch] text-s text-ink-2">
-            To keep maps, charts and tables readable, the corrections below are applied at presentation time, only where
-            they occur. Source values are not rewritten; catalog-title and unit changes are listed beneath each affected
-            dataset when you expand its source.
-          </p>
-          <ul className="mt-2 grid gap-x-5 gap-y-1 border-y border-rule py-2 text-s text-ink-2 sm:grid-cols-2 xl:grid-cols-3">
-            {PRESENTATION_TEXT_RULES.map((rule) => (
-              <li key={rule.from} className="flex min-w-0 items-baseline gap-1.5">
-                <span className="shrink-0 text-ink-3">{rule.from}</span>
-                <span aria-hidden="true" className="text-ink-3">→</span>
-                <span className="font-semibold text-ink">{rule.to}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section aria-labelledby="agencies-heading" className="mt-8">
+        <section aria-labelledby="publishers-heading" className="mt-8">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 id="agencies-heading" className="font-semi text-l font-bold text-ink">Upstream agencies and institutions</h2>
-            <span className="num text-s text-ink-3">{UPSTREAM_SOURCES.length} sources</span>
+            <h2 id="publishers-heading" className="font-semi text-l font-bold text-ink">Publishers</h2>
+            <span className="num text-s text-ink-3">{formatCount(rows.length)}</span>
           </div>
           <p className="mt-1 max-w-[72ch] text-s text-ink-2">
-            Expand an agency to list the catalog datasets it feeds, and select one to open it. Attribution is inferred
-            from each catalog&apos;s source tags and dataset names.
+            The agencies and institutions that publish the figures, whichever collection the site reads them from.
+            Expand one to list its datasets, and select a dataset to open it.
           </p>
 
           <ul className="mt-2 divide-y divide-rule border-y border-rule">
-            {UPSTREAM_SOURCES.map((row) => {
-              const connected = connectedByAgency.get(row.name) ?? []
-              const isOpen = expanded === row.name
-              const panelId = `agency-${row.name.replace(/\W+/g, '-').toLowerCase()}`
+            {rows.map((row) => {
+              const connected = row.datasets
+              const isOpen = expanded === row.id
+              const panelId = `publisher-${row.id.replace(/\W+/g, '-').toLowerCase()}`
+              const carriers = Array.from(new Set(connected.map((d) => sourceCarrier(d)))).filter((c) => c !== row.name)
               return (
-                <li key={row.name} className="py-2">
+                <li key={row.id} className="py-2">
                   <div className="grid gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_auto] sm:items-baseline">
                     <div className="min-w-0">
-                      <ExternalLink href={row.url} className="text-m">{row.name}</ExternalLink>
-                      <span className="block truncate text-s text-ink-3">{hostLabel(row.url)}</span>
+                      {row.url
+                        ? <ExternalLink href={row.url} className="text-m">{row.name}</ExternalLink>
+                        : <span className="text-m font-semibold text-ink">{row.name}</span>}
+                      {row.url && <span className="block truncate text-s text-ink-3">{hostLabel(row.url)}</span>}
                     </div>
-                    <p className="text-s text-ink-2">{row.description}</p>
+                    <p className="text-s text-ink-2">
+                      {row.about}
+                      {carriers.length > 0 && <span className="block text-ink-3">Read through {carriers.join(' and ')}.</span>}
+                    </p>
                     <div className="flex items-center gap-2 sm:justify-end">
-                      <CatalogProviderPills provider={row.provider} />
-                      {connected.length > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => setExpanded(isOpen ? null : row.name)}
-                          aria-expanded={isOpen}
-                          aria-controls={panelId}
-                          className="flex min-h-[28px] shrink-0 items-center gap-1 rounded border border-rule-strong bg-surface px-2 text-s font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule aria-expanded:border-ink"
-                        >
-                          <span className="num">{connected.length}</span>
-                          <span>{connected.length === 1 ? 'dataset' : 'datasets'}</span>
-                          <ExpandMoreIcon sx={{ fontSize: 16, transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 150ms ease' }} />
-                        </button>
-                      ) : (
-                        <span className="shrink-0 text-s text-ink-3">No catalog datasets</span>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => setExpanded(isOpen ? null : row.id)}
+                        aria-expanded={isOpen}
+                        aria-controls={panelId}
+                        className="flex min-h-[28px] shrink-0 items-center gap-1 rounded border border-rule-strong bg-surface px-2 text-s font-semibold text-ink hover:border-ink hover:bg-fill active:bg-rule aria-expanded:border-ink"
+                      >
+                        <span className="num">{formatCount(connected.length)}</span>
+                        <span>{connected.length === 1 ? 'dataset' : 'datasets'}</span>
+                        <ExpandMoreIcon sx={{ fontSize: 16, transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 150ms ease' }} />
+                      </button>
                     </div>
                   </div>
 
-                  {isOpen && connected.length > 0 && (() => {
-                    // Group an agency's datasets under their parent category; ungrouped ones go last under "Other".
+                  {isOpen && (() => {
+                    // Group a publisher's datasets by topic (the catalog's one topic vocabulary); "Other" goes last.
                     const groups = new Map<string, typeof connected>()
                     for (const d of connected) {
-                      const key = d.category ?? 'Other'
+                      const key = primaryDomain(d).label || 'Other'
                       const list = groups.get(key)
                       if (list) list.push(d)
                       else groups.set(key, [d])
@@ -374,7 +279,7 @@ export default function SourcesContent({ datasetManifest, activeDataset, measure
                             {showHeadings && (
                               <h3 className="label mb-0.5 flex items-baseline gap-1.5 px-1.5">
                                 <span>{cat}</span>
-                                <span className="num font-normal text-ink-3">{items.length}</span>
+                                <span className="num font-normal text-ink-3">{formatCount(items.length)}</span>
                               </h3>
                             )}
                             <ul className="space-y-0.5">
@@ -392,22 +297,11 @@ export default function SourcesContent({ datasetManifest, activeDataset, measure
                                         <span className={`block truncate text-s text-ink group-hover:underline ${current ? 'font-semibold' : ''}`} title={d.name}>
                                           {d.name}{current ? <span className="font-normal text-ink-3"> (on screen)</span> : null}
                                         </span>
-                                        {d.originalName && d.originalName !== d.name && (
-                                          <span className="block truncate text-s text-ink-3" title={d.originalName}>{d.originalName}</span>
-                                        )}
-                                        {d.presentationChanges && d.presentationChanges.length > 0 && (
-                                          <span className="mt-1 block rounded border border-rule bg-fill px-1.5 py-1 text-s text-ink-2">
-                                            {d.presentationChanges.map((change) => (
-                                              <span key={`${change.field}-${change.from}-${change.to}`} className="block">
-                                                <span className="capitalize">{change.field}</span>: {change.from} → {change.to}
-                                              </span>
-                                            ))}
-                                          </span>
-                                        )}
+                                        {sourceCarrier(d) !== row.name && <span className="block truncate text-s text-ink-3">Via {sourceCarrier(d)}</span>}
                                       </span>
                                       <span className="shrink-0 text-s capitalize text-ink-3">{d.level}</span>
                                       {d.years.length > 0 && (
-                                        <span className="num shrink-0 text-s text-ink-3">{yearLabel(d.years)}</span>
+                                        <span className="num shrink-0 text-s text-ink-3">{datasetYearRange(d)}</span>
                                       )}
                                     </button>
                                   </li>
@@ -425,8 +319,29 @@ export default function SourcesContent({ datasetManifest, activeDataset, measure
           </ul>
         </section>
 
-        <p className="mt-8 text-s text-ink-3">
-          Agency and catalog links open the publisher&apos;s site in a new tab. The DCS National Data Archive is listed under its source above.
+        <details aria-label="Spelling corrections" className="group/spell mt-8 text-s text-ink-2">
+          <summary className="cursor-pointer">
+            <span className="num">{formatCount(PRESENTATION_TEXT_RULES.length)}</span> spellings corrected
+            <span className="text-link group-open/spell:hidden"> · Show</span>
+            <span className="hidden text-link group-open/spell:inline"> · Hide</span>
+          </summary>
+          <p className="mt-1 max-w-[72ch]">
+            Recurring misspellings in the sources are corrected where they are shown. The sources&apos; own files are
+            not changed; title and unit changes for a dataset are listed in its record above.
+          </p>
+          <ul className="mt-2 grid gap-x-5 gap-y-1 border-y border-rule py-2 sm:grid-cols-2 xl:grid-cols-3">
+            {PRESENTATION_TEXT_RULES.map((rule) => (
+              <li key={rule.from} className="flex min-w-0 items-baseline gap-1.5">
+                <span className="shrink-0 text-ink-3">{rule.from}</span>
+                <span aria-hidden="true" className="text-ink-3">→</span>
+                <span className="font-semibold text-ink">{rule.to}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+
+        <p className="mt-6 text-s text-ink-3">
+          Publisher and source links open in a new tab. The National Data Archive&apos;s studies are listed on its source page.
         </p>
         </>
         )}

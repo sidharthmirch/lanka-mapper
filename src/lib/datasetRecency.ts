@@ -1,4 +1,5 @@
 import type { DatasetManifestEntry } from '@/types'
+import { yearSpan } from '@/lib/timelineLabels'
 
 /**
  * How current a dataset is, judged by its latest observation rather than by
@@ -45,6 +46,20 @@ export function datasetRecency(d: RecencyInput, nowYear = new Date().getFullYear
   // Projections (a 2031 target) are not "newer" than now.
   const ageYears = latestYear === null ? null : Math.max(0, nowYear - latestYear)
   return { latestYear, ageYears, cadenceYears, overdue: ageYears !== null && ageYears > cadenceYears + PUBLICATION_LAG }
+}
+
+/**
+ * A dataset's year range as written everywhere: "2009–2014", or with years past
+ * the current one, which can only be projections, said so: "1963–2031,
+ * projections after 2026". Read from the dataset's own years.
+ */
+export function datasetYearRange(d: Pick<DatasetManifestEntry, 'years'>, nowYear = new Date().getFullYear()): string {
+  const years = d.years.filter(Number.isFinite)
+  if (years.length === 0) return ''
+  const first = Math.min(...years)
+  const last = Math.max(...years)
+  const span = yearSpan(first, last)
+  return last > nowYear ? `${span}, projections after ${nowYear}` : span
 }
 
 /** "updated yearly", "updated every 2 years", "a census every 10 years". */

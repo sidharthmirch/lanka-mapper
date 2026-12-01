@@ -9,9 +9,13 @@ import {
   denominatorCaption,
   denominatorText,
   legendFormatter,
+  measureTitle,
   resolveDisplay,
   showAsChoices,
+  shownAsSuffix,
+  shownSubtitle,
   valueModeForChoice,
+  WHOLE_REGION_LABEL,
   type ValueMode,
 } from './displayedValues'
 import { normalizationOption, type DenominatorInfo } from './normalize'
@@ -193,17 +197,34 @@ describe('flagged values and the colour scale', () => {
 })
 
 describe('"Show as" labels fit their segments', () => {
-  const total = { id: 'total' as const, label: 'Total' }
+  const total = { id: 'total' as const, label: WHOLE_REGION_LABEL }
   it.each<[string, Array<{ id: never; label: string }>, string | null, string[], boolean]>([
-    ['rates per residents share the noun', [{ id: 'per-100k', label: 'Per 100,000 residents' }, { id: 'per-1000', label: 'Per 1,000 residents' }] as never, 'residents', ['Per 100,000', 'Per 1,000', 'Total'], false],
-    ['per resident becomes per person', [{ id: 'per-capita', label: 'Per resident' }] as never, 'residents', ['Per person', 'Total'], false],
-    ['land and residents mixed keep full labels, stacked', [{ id: 'per-1000', label: 'Per 1,000 residents' }, { id: 'per-km2', label: 'Per km² of land' }] as never, null, ['Per 1,000 residents', 'Per km² of land', 'Total'], true],
-    ['a long numerator noun stacks the rows', [{ id: 'per-1000', label: 'Arrivals per 1,000 residents' }] as never, 'residents', ['Arrivals per 1,000', 'Total'], true],
-    ['rates per households share the noun', [{ id: 'per-100-households', label: 'Per 100 households' }, { id: 'per-1000-households', label: 'Per 1,000 households' }] as never, 'households', ['Per 100', 'Per 1,000', 'Total'], false],
-    ['residents and households mixed keep full labels, stacked', [{ id: 'per-100-households', label: 'Per 100 households' }, { id: 'per-1000', label: 'Per 1,000 residents' }] as never, null, ['Per 100 households', 'Per 1,000 residents', 'Total'], true],
+    ['rates per residents share the noun', [{ id: 'per-100k', label: 'Per 100,000 residents' }, { id: 'per-1000', label: 'Per 1,000 residents' }] as never, 'residents', ['Per 100,000', 'Per 1,000', WHOLE_REGION_LABEL], false],
+    ['per resident becomes per person', [{ id: 'per-capita', label: 'Per resident' }] as never, 'residents', ['Per person', WHOLE_REGION_LABEL], false],
+    ['per person keeps the residents noun', [{ id: 'per-capita', label: 'Per person' }, { id: 'per-1000', label: 'Per 1,000 residents' }] as never, 'residents', ['Per person', 'Per 1,000', WHOLE_REGION_LABEL], false],
+    ['land and residents mixed keep full labels, stacked', [{ id: 'per-1000', label: 'Per 1,000 residents' }, { id: 'per-km2', label: 'Per km² of land' }] as never, null, ['Per 1,000 residents', 'Per km² of land', WHOLE_REGION_LABEL], true],
+    ['a long numerator noun stacks the rows', [{ id: 'per-1000', label: 'Arrivals per 1,000 residents' }] as never, 'residents', ['Arrivals per 1,000', WHOLE_REGION_LABEL], true],
+    ['rates per households share the noun', [{ id: 'per-100-households', label: 'Per 100 households' }, { id: 'per-1000-households', label: 'Per 1,000 households' }] as never, 'households', ['Per 100', 'Per 1,000', WHOLE_REGION_LABEL], false],
+    ['residents and households mixed keep full labels, stacked', [{ id: 'per-100-households', label: 'Per 100 households' }, { id: 'per-1000', label: 'Per 1,000 residents' }] as never, null, ['Per 100 households', 'Per 1,000 residents', WHOLE_REGION_LABEL], true],
   ])('%s', (_label, rates, noun, labels, stacked) => {
     const choices = [...rates, total]
     const r = compactShowAsLabels(choices)
     expect([r.noun, choices.map((c) => r.labels[c.id]), r.stacked]).toEqual([noun, labels, stacked])
+  })
+})
+
+describe('the measure on screen is named the same way everywhere', () => {
+  // One rule: a dataset with several metrics names the metric in the title and the rail line, "per resident"
+  // reads "per person", and the whole-region choice never says "Total" (a metric name in many datasets).
+  const perCapita = { id: 'per-capita', label: 'per resident' } as never
+  it.each<[string, string, unknown, string | null, string, string | null]>([
+    ['one metric: the dataset name and its unit', 'Population by District', null, null, 'Population by District', 'persons'],
+    ['several metrics: the metric is named', 'NCD Prevalence by District', null, 'Diabetes', 'NCD Prevalence by District: Diabetes', 'Diabetes · %'],
+    ['a per-resident rate reads per person', 'Provincial GDP by Sector', perCapita, 'Total', 'Provincial GDP by Sector per person: Total', 'Total · per person'],
+  ])('%s', (_label, name, option, metric, title, subtitle) => {
+    const unit = option ? shownAsSuffix(option as never) : metric ? '%' : 'persons'
+    expect(measureTitle(name, option as never, metric)).toBe(title)
+    expect(shownSubtitle(metric, unit)).toBe(subtitle)
+    expect(WHOLE_REGION_LABEL.toLowerCase()).not.toContain('total')
   })
 })

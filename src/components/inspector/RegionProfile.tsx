@@ -178,7 +178,7 @@ export default function RegionProfile({
                 {comparisonText(row.value, model.mean, measure, domain)}
               </Row>
               {provinceMean !== undefined && provinceSize > 1 && row.province && (
-                <Row label={`vs ${row.province.replace(/ Province$/, '')} mean`} hint={provinceSize <= 2 ? `only ${provinceSize} districts: a small group` : `${provinceSize} districts`}>
+                <Row label={`vs ${row.province} mean`} hint={provinceSize <= 2 ? `only ${provinceSize} districts: a small group` : `${provinceSize} districts`}>
                   {comparisonText(row.value, provinceMean, measure, domain)}
                 </Row>
               )}
@@ -188,7 +188,7 @@ export default function RegionProfile({
                   footnote={/boundar/i.test(datasetNote ?? '') ? 'Boundaries can differ between observations. The dataset note lists where they do.' : undefined}
                 >
                   <span style={{ color: changeColor(changeToneOf(row.value, row.previous.value, measure.kind) ?? 0, toneMax) }}>
-                    {formatValue(row.value - row.previous.value, measure, 'delta', { domain })}
+                    {formatValue(row.value - row.previous.value, measure, 'delta', { domain, withUnit: true })}
                     {measure.kind !== 'percent' && row.previous.value !== 0 && (
                       <span className="ml-1.5 font-normal">{formatRelativeChange(row.value / row.previous.value - 1)}</span>
                     )}
@@ -214,7 +214,7 @@ export default function RegionProfile({
           {currentTab !== 'map' && <ActionButton onClick={() => onOpenTab('map')}>Show on map</ActionButton>}
           {currentTab !== 'plots' && <ActionButton onClick={() => onOpenTab('plots')}>Plot this {levelLabel.toLowerCase()}</ActionButton>}
           {currentTab !== 'table' && <ActionButton onClick={() => onOpenTab('table')}>Find in table</ActionButton>}
-          <ActionButton onClick={() => onTogglePin(name)} pressed={pinned}>{pinned ? 'Pinned' : 'Pin to compare'}</ActionButton>
+          <ActionButton onClick={() => onTogglePin(name)} pressed={pinned}>{pinned ? 'In Compare' : 'Add to Compare'}</ActionButton>
         </div>
       </div>
 

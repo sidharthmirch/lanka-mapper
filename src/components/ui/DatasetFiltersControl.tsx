@@ -135,7 +135,7 @@ export default function DatasetFiltersControl({ manifest, currentTab }: { manife
             </button>
           </div>
           <p className="text-s text-ink-2" aria-live="polite">
-            <span className="num font-semibold text-ink">{formatCount(counts.matching)}</span> of <span className="num">{formatCount(manifest.length)}</span> datasets match
+            <span className="num font-semibold text-ink">{formatCount(counts.matching)}</span> of <span className="num">{formatCount(manifest.length)}</span> datasets {counts.matching === 1 ? 'matches' : 'match'}
             {viewNoun && <>, <span className="num font-semibold text-ink">{formatCount(counts.inView)}</span> {viewNoun}</>}.
             Search, the inspector’s list and Random dataset use the same filter.
           </p>

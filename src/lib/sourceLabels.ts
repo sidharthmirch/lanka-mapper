@@ -1,5 +1,6 @@
 import type { DatasetManifestEntry, DatasetSource } from '@/types'
 import { sourceIdForDataset } from '@/lib/sourceInventory'
+import { publisherOf } from '@/lib/datasetFilters'
 
 /** The one name for each catalogue the app reads, used in every view. */
 const CATALOG_NAME: Record<DatasetSource, string> = {
@@ -15,7 +16,7 @@ const CURATED_CARRIER: Record<string, string> = {
   'cbsl-ess': 'Central Bank of Sri Lanka',
 }
 
-type Sourced = Pick<DatasetManifestEntry, 'id' | 'source'> & Partial<Pick<DatasetManifestEntry, 'secondarySource'>>
+type Sourced = Pick<DatasetManifestEntry, 'id' | 'source'> & Partial<Pick<DatasetManifestEntry, 'secondarySource' | 'name' | 'originalName'>>
 
 /** Where the app got the dataset: the catalogue, or for curated tables the site they were taken from. */
 export function sourceCarrier(d: Sourced): string {
@@ -30,7 +31,10 @@ export function sourceCarrier(d: Sourced): string {
  */
 export function sourceLine(d: Sourced, publisher?: string | null): string {
   const carrier = sourceCarrier(d)
-  const named = (publisher ?? d.secondarySource)?.trim()
+  // Collections tag publishers with ids ("WORLD_BANK") or not at all; the shared publisher rule gives the name the filters use.
+  const known = publisherOf(d)
+  const resolved = d.source !== 'local' && !['other', 'ldflk', 'data-gov-lk'].includes(known.id) ? known.label : d.secondarySource
+  const named = (publisher ?? resolved)?.trim()
   if (!named) return carrier
   return named.toLowerCase().includes(carrier.toLowerCase()) ? named : `${named} via ${carrier}`
 }
