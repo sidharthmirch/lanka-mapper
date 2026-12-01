@@ -23,3 +23,7 @@ out/
 AGENTS.md
 .agents/
 .claude/
+
+# Design and slop audit tool output (kept locally)
+anti-slop/
+.impeccable/
