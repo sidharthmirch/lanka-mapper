@@ -1,12 +1,9 @@
 # Lanka Mapper
 
-Lanka Mapper puts Sri Lanka's open district and provincial statistics on a map, in time-series plots
-and in tables. All views share one state (dataset, metric, year, region), which is mirrored to the URL.
-Totals are mapped as rates, class breaks stay fixed across years, and suspect upstream values are
-marked or withheld with the reason shown.
+This project puts Sri Lanka's open district and provincial statistics on a map, in time-series plots
+and in tables. Totals are mapped as rates and suspect values are marked or withheld with the reason shown.
 
-It is a static Next.js 14 export, deployed to GitHub Pages. Data is snapshotted in `public/data` and
-refreshed by a scheduled workflow.
+Data is snapshotted in `public/data` and refreshed by a scheduled workflow (see below)
 
 ## Data sources
 
@@ -18,6 +15,16 @@ refreshed by a scheduled workflow.
 
 The Sources tab in the app lists the upstream agencies behind each dataset. Population denominators
 are documented in [docs/data/population-sources.md](docs/data/population-sources.md).
+
+## Documentation
+
+- [docs/cartography/axis-maps-digest.md](docs/cartography/axis-maps-digest.md): cartography rules (R ids).
+- [docs/cartography/map-decisions.md](docs/cartography/map-decisions.md): how each dataset is mapped.
+- [docs/design/dsci320-principles.md](docs/design/dsci320-principles.md): chart and table rules (D ids).
+- [docs/design/colour.md](docs/design/colour.md): shell colours and data palettes.
+- [docs/comparison-viewer.md](docs/comparison-viewer.md): the region comparison model.
+- [scripts/pipeline/README.md](scripts/pipeline/README.md): data pipelines and freshness.
+
 
 ## Running it
 
@@ -50,14 +57,3 @@ Scheduled pipelines (CEB generation, the two catalogs and CBSL population) run t
 - `npm run build-provinces`: rebuild the province GeoJSON from the districts.
 - `npm run review:datasets`: review map decisions for new or changed datasets.
 - `npm run audit:data`: audit upstream data quality.
-
-## Documentation
-
-- [PRODUCT.md](PRODUCT.md): who the app is for and what it must do.
-- [AGENTS.md](AGENTS.md): working notes and owner preferences.
-- [docs/cartography/axis-maps-digest.md](docs/cartography/axis-maps-digest.md): cartography rules (R ids).
-- [docs/cartography/map-decisions.md](docs/cartography/map-decisions.md): how each dataset is mapped.
-- [docs/design/dsci320-principles.md](docs/design/dsci320-principles.md): chart and table rules (D ids).
-- [docs/design/colour.md](docs/design/colour.md): shell colours and data palettes.
-- [docs/comparison-viewer.md](docs/comparison-viewer.md): the region comparison model.
-- [scripts/pipeline/README.md](scripts/pipeline/README.md): data pipelines and freshness.
