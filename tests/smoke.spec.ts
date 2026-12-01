@@ -80,6 +80,21 @@ test('a deep link restores dataset, year, region and tab, and Back walks the sel
   await expect(table.locator('tr[aria-selected="true"]')).toContainText('Kandy')
 })
 
+test('the bar under the rail lists the selection and every pin, and Clear all empties both', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`/?dataset=${CENSUS}&region=Kandy&pins=Galle,Matara`)
+  await waitForDataset(page)
+  await expect(page.getByTestId('context-region')).toContainText('Kandy')
+  await expect(page.getByTestId('context-pins').locator('li')).toHaveText(['Galle', 'Matara'])
+
+  await page.getByTestId('context-pins').getByRole('button', { name: 'Unpin Galle' }).click()
+  await expect(page.getByTestId('context-pins').locator('li')).toHaveText(['Matara'])
+  await page.getByTestId('context-clear-all').click()
+  await expect(page.getByTestId('context-region')).toHaveCount(0)
+  await expect(page.getByTestId('context-pins')).toHaveCount(0)
+  await expect(page).not.toHaveURL(/region=|pins=/)
+})
+
 test('a region selected on the map is selected in the plot and the table', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await openTimeMapDataset(page)

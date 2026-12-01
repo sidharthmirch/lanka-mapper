@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, memo, useEffect, useMemo, useState } from 'react'
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react'
 import { CircleMarker, GeoJSON, Marker, Popup, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
 import type { Feature, FeatureCollection, Geometry, LineString, MultiLineString, MultiPolygon, Point, Polygon, Position } from 'geojson'
@@ -448,7 +448,13 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
     () => (liftFeatures ?? []).filter((f): f is Feature<Polygon | MultiPolygon> => f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon'),
     [liftFeatures],
   )
-  const liftPolygons = liftSettled ? liftShapes : NO_SHAPES
+  // A region still lifted keeps its names while the lift settles on another (a held region under a passing hover).
+  const namedShapes = useRef(NO_SHAPES)
+  const liftPolygons = useMemo(() => {
+    const next = liftSettled ? liftShapes : namedShapes.current.filter((shape) => liftShapes.includes(shape))
+    namedShapes.current = next.length > 0 ? next : NO_SHAPES
+    return namedShapes.current
+  }, [liftSettled, liftShapes])
   const liftLabels = useMemo(() => {
     if (liftPolygons.length === 0) return []
     const inside = (p: Position) => liftPolygons.some((poly) => booleanPointInPolygon(p as [number, number], poly))
@@ -570,7 +576,7 @@ const MapDataLayers = memo(function MapDataLayers({ showRivers, showPlants, show
       ))}
 
       {/* Names and plants on the lifted region, drawn on it once it has settled. */}
-      {liftRenderer && lift?.settled && liftLabels.map((l) => (
+      {liftRenderer && liftLabels.map((l) => (
         <Marker key={`lift-label-${l.kind}-${l.name}`} position={l.at} icon={labelIcon(l.name, l.kind, l.angle, 'lift-label')} pane={MAP_PANES.lift.name} interactive={false} keyboard={false} />
       ))}
       {liftRenderer && showPlants && liftedPlants.map((f, i) => {

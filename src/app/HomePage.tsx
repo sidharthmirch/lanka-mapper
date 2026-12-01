@@ -182,6 +182,7 @@ export default function HomePage() {
   const applyMapInterpolatedFrame = useAppStore((s) => s.applyMapInterpolatedFrame)
   const selectRegion = useAppStore((s) => s.selectRegion)
   const toggleComparisonRegion = useAppStore((s) => s.toggleComparisonRegion)
+  const clearComparisonRegions = useAppStore((s) => s.clearComparisonRegions)
   useShiftActivation()
   // Every view reports a region click here: Shift+click pins it for comparison, a plain click selects it.
   const activateRegion = useActivateRegion()
@@ -684,6 +685,12 @@ export default function HomePage() {
               year={activeDataset ? tooltipYear : null}
               regionName={selectedRegionName}
               onClearRegion={() => selectRegion(null)}
+              pins={comparisonRegions}
+              onRemovePin={toggleComparisonRegion}
+              onClearAll={() => {
+                selectRegion(null)
+                clearComparisonRegions()
+              }}
               catalogCounts={catalogCounts}
               catalogLoading={catalogLoading}
               isDark={isDarkMode}

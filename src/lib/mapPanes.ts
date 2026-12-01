@@ -28,7 +28,7 @@ export const MAP_PANES = {
 export const CARD_PANE = 'map-cards'
 
 /** Wait this long after the lift settles on a region before its labels are redrawn on it. */
-export const LIFT_LABEL_DELAY_MS = 300
+export const LIFT_LABEL_DELAY_MS = 90
 
 /** A lifted region narrower than this on screen gets no redrawn names: they would spill off it. */
 export const LIFT_LABEL_MIN_PX = 80

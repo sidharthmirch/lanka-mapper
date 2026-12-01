@@ -23,6 +23,11 @@ export interface CommandSurfaceProps {
   /** The shared selected region, shown as a removable chip. */
   regionName: string | null
   onClearRegion: () => void
+  /** Regions pinned for comparison (Shift+click), oldest first; each is a removable chip beside the selection. */
+  pins?: readonly string[]
+  onRemovePin?: (name: string) => void
+  /** Clears the selection and every pin. */
+  onClearAll?: () => void
   catalogCounts: { total: number; ldflk: number; nuuuwan: number; local: number }
   catalogLoading: boolean
   isDark: boolean
@@ -46,6 +51,9 @@ export default function CommandSurface({
   year,
   regionName,
   onClearRegion,
+  pins = [],
+  onRemovePin,
+  onClearAll,
   catalogCounts,
   catalogLoading,
   isDark,
@@ -58,6 +66,8 @@ export default function CommandSurface({
 }: CommandSurfaceProps) {
   const stale = recency?.overdue && recency.latestYear !== null && recency.ageYears !== null ? recency : null
   const sourceLabel = source
+  const shownPins = pins.filter((name) => name.toLowerCase() !== regionName?.toLowerCase())
+  const chipButton = 'flex h-6 w-6 shrink-0 items-center justify-center rounded text-ink-2 hover:bg-fill hover:text-ink active:bg-rule'
 
   return (
     <header data-testid="command-surface" className="shrink-0">
@@ -135,11 +145,37 @@ export default function CommandSurface({
               onClick={onClearRegion}
               aria-label={`Clear selection: ${regionName}`}
               data-touch-target
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-ink-2 hover:bg-fill hover:text-ink active:bg-rule"
+              className={chipButton}
             >
               <CloseIcon sx={{ fontSize: 14 }} />
             </button>
           </span>
+        )}
+        {shownPins.length > 0 && (
+          <ul data-testid="context-pins" aria-label="Pinned for comparison" className="hidden min-w-0 shrink items-center gap-1 overflow-hidden md:flex">
+            {shownPins.map((name) => (
+              <li
+                key={name}
+                title={`${name}, pinned for comparison`}
+                className="flex min-w-[4.5rem] max-w-[10rem] shrink items-center gap-1 rounded border border-dashed border-ink-2 py-0.5 pl-2 pr-0.5 text-s font-semibold text-ink"
+              >
+                <span className="truncate">{name}</span>
+                <button type="button" onClick={() => onRemovePin?.(name)} aria-label={`Unpin ${name}`} data-touch-target className={chipButton}>
+                  <CloseIcon sx={{ fontSize: 14 }} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {onClearAll && shownPins.length + (regionName ? 1 : 0) > 1 && (
+          <button
+            type="button"
+            data-testid="context-clear-all"
+            onClick={onClearAll}
+            className="hidden shrink-0 rounded px-1.5 py-1 text-s font-semibold text-ink-2 underline decoration-rule underline-offset-2 hover:bg-fill hover:text-ink active:bg-rule sm:block"
+          >
+            Clear all
+          </button>
         )}
         {stale && (
           <Tooltip

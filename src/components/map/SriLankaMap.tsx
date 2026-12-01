@@ -112,7 +112,10 @@ const DWELL_MS = 450
 const DWELL_RELEASE_MS = 200
 
 /** Mirror the lifted outlines into the clip path the line copies use, following every redraw. */
-function useLiftClip(renderer: L.SVG, layers: ReadonlySet<L.GeoJSON>, version: number) {
+/** Class on the lifted fills: the clip path is rebuilt from the ones on the map now, so a region let down never stays in it. */
+const LIFT_FILL = 'region-lift-fill'
+
+function useLiftClip(renderer: L.SVG, liftKey: string) {
   useEffect(() => {
     const svg = (renderer as unknown as { _container?: SVGSVGElement })._container
     if (!svg) return undefined
@@ -129,24 +132,20 @@ function useLiftClip(renderer: L.SVG, layers: ReadonlySet<L.GeoJSON>, version: n
     }
     clip.replaceChildren()
     const observers: MutationObserver[] = []
-    layers.forEach((group) => {
-      group.eachLayer((l: L.Layer) => {
-        const source = (l as unknown as { _path?: SVGPathElement })._path
-        if (!source) return
-        const copy = document.createElementNS('http://www.w3.org/2000/svg', 'path')
-        const sync = () => copy.setAttribute('d', source.getAttribute('d') ?? '')
-        sync()
-        clip!.append(copy)
-        const observer = new MutationObserver(sync)
-        observer.observe(source, { attributes: true, attributeFilter: ['d'] })
-        observers.push(observer)
-      })
+    svg.querySelectorAll<SVGPathElement>(`path.${LIFT_FILL}`).forEach((source) => {
+      const copy = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+      const sync = () => copy.setAttribute('d', source.getAttribute('d') ?? '')
+      sync()
+      clip!.append(copy)
+      const observer = new MutationObserver(sync)
+      observer.observe(source, { attributes: true, attributeFilter: ['d'] })
+      observers.push(observer)
     })
     return () => {
       observers.forEach((o) => o.disconnect())
       clip?.replaceChildren()
     }
-  }, [renderer, layers, version])
+  }, [renderer, liftKey])
 }
 
 type PendingTooltipMove =
@@ -1112,6 +1111,7 @@ export default function SriLankaMap({
   const symbolLayerOptions = { renderer: symbolRenderer } as object
   // Leaflet reads `renderer` when it creates each path, so it must be a layer option.
   const liftLayerOptions = { renderer: liftRenderer } as object
+  const liftFillOptions = { renderer: liftRenderer, className: LIFT_FILL } as object
   // A light edge in both themes; the selection keeps its yellow-over-dark outline (DESIGN.md: yellow = selected).
   const liftEdge = isDarkMode ? themeTokens(true).ink : themeTokens(false).boundary
   const pinIndex = (name: string) => comparisonRegions.findIndex((r) => r.toLowerCase() === name)
@@ -1154,17 +1154,10 @@ export default function SriLankaMap({
     return null
   }
 
-  // Lifted fills feed the clip path; they go to the back so the clipped lines draw over them.
-  const [liftFills, setLiftFills] = useState<ReadonlySet<L.GeoJSON>>(() => new Set())
-  const [liftVersion, setLiftVersion] = useState(0)
-  useLiftClip(liftRenderer, liftFills, liftVersion)
+  // Lifted fills go to the back so the clipped lines draw over them.
   const onLiftFillAdd = useCallback((e: L.LeafletEvent) => {
-    const group = e.target as L.GeoJSON
-    group.eachLayer((l) => (l as L.Path).bringToBack())
-    // react-leaflet drops handlers before it removes a layer, so `remove` never arrives: prune here.
-    setLiftFills((current) => new Set(Array.from(current).filter((g) => mapInstance?.hasLayer(g))).add(group))
-    setLiftVersion((v) => v + 1)
-  }, [mapInstance])
+    (e.target as L.GeoJSON).eachLayer((l) => (l as L.Path).bringToBack())
+  }, [])
   const onLiftOutlineAdd = useCallback((e: L.LeafletEvent) => {
     (e.target as L.GeoJSON).eachLayer((l) => (l as L.Path).bringToFront())
   }, [])
@@ -1176,7 +1169,6 @@ export default function SriLankaMap({
     if (!mapInstance || !pane) return undefined
     if (liftFeatures.length === 0) {
       delete pane.dataset.lifted
-      setLiftFills((current) => (current.size === 0 ? current : new Set()))
       setLiftBoxPx(0)
       return undefined
     }
@@ -1202,6 +1194,8 @@ export default function SriLankaMap({
 
   // Labels redraw on the lifted region after it holds still briefly.
   const liftKey = liftFeatures.map((f) => `${f.properties?.name ?? ''}|${f.properties?.district ?? ''}`).join(',')
+  // The fills are on the map by the time this runs (children's effects first), so the lines are cut in the same frame the region rises.
+  useLiftClip(liftRenderer, `${liftKey}@${geoJsonKey}`)
   const [liftSettled, setLiftSettled] = useState(false)
   const lift = useMemo(() => ({ renderer: liftRenderer, features: liftFeatures, settled: liftSettled && liftBoxPx >= LIFT_LABEL_MIN_PX }), [liftRenderer, liftFeatures, liftSettled, liftBoxPx])
   useEffect(() => {
@@ -1319,7 +1313,7 @@ export default function SriLankaMap({
             const key = `lift-${geoJsonKey}-${name}-${feature.properties?.district ?? ''}`
             return (
               <Fragment key={key}>
-                <GeoJSON data={feature} interactive={false} style={() => liftStyle(feature)} eventHandlers={{ add: onLiftFillAdd }} {...liftLayerOptions} />
+                <GeoJSON data={feature} interactive={false} style={() => liftStyle(feature)} eventHandlers={{ add: onLiftFillAdd }} {...liftFillOptions} />
                 {outline && <GeoJSON data={feature} interactive={false} style={() => outline} eventHandlers={{ add: onLiftOutlineAdd }} {...liftLayerOptions} />}
               </Fragment>
             )
