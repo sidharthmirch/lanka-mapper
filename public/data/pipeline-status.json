@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T03:00:00.673Z",
+  "generatedAt": "2026-12-02T22:51:51.157Z",
   "jobs": [
     {
       "id": "ceb-generation",
@@ -17,33 +17,31 @@
       "label": "nuuuwan time-series catalog",
       "source": "https://github.com/nuuuwan/lanka_data_timeseries/tree/data",
       "cadence": "daily",
-      "status": "stale",
-      "lastSuccessAt": "2026-11-25T04:12:46.075Z",
-      "lastAttemptAt": "2026-11-25T04:12:46.075Z",
-      "dataAsOf": "2026-11-21T18:16:24.000Z",
-      "message": "Not refreshed since 2026-11-25T04:12:46.075Z; the scheduled job may not be running."
+      "status": "ok",
+      "lastSuccessAt": "2026-12-02T22:51:48.486Z",
+      "lastAttemptAt": "2026-12-02T22:51:48.486Z",
+      "dataAsOf": "2026-12-02T18:33:32.000Z"
     },
     {
       "id": "catalog-ldflk",
       "label": "LDFLK datasets catalog",
       "source": "https://github.com/LDFLK/datasets",
       "cadence": "daily",
-      "status": "stale",
-      "lastSuccessAt": "2026-11-25T04:12:46.834Z",
-      "lastAttemptAt": "2026-11-25T04:12:46.834Z",
-      "dataAsOf": "2026-10-20T08:37:47.000Z",
-      "message": "Not refreshed since 2026-11-25T04:12:46.834Z; the scheduled job may not be running."
+      "status": "ok",
+      "lastSuccessAt": "2026-12-02T22:51:49.319Z",
+      "lastAttemptAt": "2026-12-02T22:51:49.319Z",
+      "dataAsOf": "2026-10-20T08:37:47.000Z"
     },
     {
       "id": "population-cbsl",
       "label": "CBSL mid-year population by district",
       "source": "https://www.cbsl.gov.lk/en/statistics/economic-and-social-statistics/chapter-3",
       "cadence": "daily",
-      "status": "stale",
+      "status": "failed",
       "lastSuccessAt": "2026-11-25T20:27:49.123Z",
-      "lastAttemptAt": "2026-11-25T20:27:49.123Z",
+      "lastAttemptAt": "2026-12-02T22:51:51.157Z",
       "dataAsOf": "2026-09-29T12:52:17.000Z",
-      "message": "Not refreshed since 2026-11-25T20:27:49.123Z; the scheduled job may not be running."
+      "message": "CBSL ESS 2027 table 3.21: HTTP 403"
     }
   ]
 }

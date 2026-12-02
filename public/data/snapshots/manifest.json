@@ -25,13 +25,13 @@
     "nuuuwan-all.json": {
       "jobId": "catalog-nuuuwan",
       "upstream": "https://raw.githubusercontent.com/nuuuwan/lanka_data_timeseries/data/all.json",
-      "upstreamCommit": "c3adb4928c0eb7241ddd835d80c985264bd14d6b",
-      "upstreamCommittedAt": "2026-11-21T18:16:24.000Z",
-      "sha256": "fab7f6d19be11e5a4c10416c781b75fbb28f42c34a614b2ffe6de65b867d5307",
-      "bytes": 2767864,
+      "upstreamCommit": "0af41c1368c8e99077953dfbca10dcd3337413a9",
+      "upstreamCommittedAt": "2026-12-02T18:33:32.000Z",
+      "sha256": "62ad8cf14146d83a420f6f4296e835c19f5f42fb9ed26838c80cf9326b9392ab",
+      "bytes": 2768062,
       "records": 4186,
       "droppedRecords": 160,
-      "updatedAt": "2026-11-25T04:12:46.075Z"
+      "updatedAt": "2026-12-02T22:51:48.484Z"
     }
   }
 }
