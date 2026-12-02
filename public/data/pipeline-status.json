@@ -1,45 +1,49 @@
 {
-  "generatedAt": "2026-11-25T20:27:49.123Z",
+  "generatedAt": "2026-12-02T03:00:00.673Z",
   "jobs": [
     {
       "id": "ceb-generation",
       "label": "CEB generation mix",
       "source": "https://edlcare.edl.lk/gensum",
       "cadence": "daily",
-      "status": "ok",
+      "status": "failed",
       "lastSuccessAt": "2026-11-25T04:16:20.326Z",
-      "lastAttemptAt": "2026-11-25T04:16:20.326Z",
-      "dataAsOf": "2026-11-24T18:15:00.000Z"
+      "lastAttemptAt": "2026-12-02T03:00:00.606Z",
+      "dataAsOf": "2026-11-24T18:15:00.000Z",
+      "message": "CEB load-curve: HTTP 403 (HTML block or bot-challenge page)"
     },
     {
       "id": "catalog-nuuuwan",
       "label": "nuuuwan time-series catalog",
       "source": "https://github.com/nuuuwan/lanka_data_timeseries/tree/data",
       "cadence": "daily",
-      "status": "ok",
+      "status": "stale",
       "lastSuccessAt": "2026-11-25T04:12:46.075Z",
       "lastAttemptAt": "2026-11-25T04:12:46.075Z",
-      "dataAsOf": "2026-11-21T18:16:24.000Z"
+      "dataAsOf": "2026-11-21T18:16:24.000Z",
+      "message": "Not refreshed since 2026-11-25T04:12:46.075Z; the scheduled job may not be running."
     },
     {
       "id": "catalog-ldflk",
       "label": "LDFLK datasets catalog",
       "source": "https://github.com/LDFLK/datasets",
       "cadence": "daily",
-      "status": "ok",
+      "status": "stale",
       "lastSuccessAt": "2026-11-25T04:12:46.834Z",
       "lastAttemptAt": "2026-11-25T04:12:46.834Z",
-      "dataAsOf": "2026-10-20T08:37:47.000Z"
+      "dataAsOf": "2026-10-20T08:37:47.000Z",
+      "message": "Not refreshed since 2026-11-25T04:12:46.834Z; the scheduled job may not be running."
     },
     {
       "id": "population-cbsl",
       "label": "CBSL mid-year population by district",
       "source": "https://www.cbsl.gov.lk/en/statistics/economic-and-social-statistics/chapter-3",
       "cadence": "daily",
-      "status": "ok",
+      "status": "stale",
       "lastSuccessAt": "2026-11-25T20:27:49.123Z",
       "lastAttemptAt": "2026-11-25T20:27:49.123Z",
-      "dataAsOf": "2026-09-29T12:52:17.000Z"
+      "dataAsOf": "2026-09-29T12:52:17.000Z",
+      "message": "Not refreshed since 2026-11-25T20:27:49.123Z; the scheduled job may not be running."
     }
   ]
 }
