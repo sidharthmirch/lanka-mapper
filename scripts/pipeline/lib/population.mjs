@@ -5,12 +5,41 @@
  * public/data/snapshots/cbsl-mid-year-population.json that
  * scripts/build-denominators.mjs reads. See docs/data/population-sources.md.
  */
+import { FetchError } from './http.mjs'
 import { rowsOf } from './xlsx.mjs'
 
 export const POPULATION_SNAPSHOT_FILE = 'cbsl-mid-year-population.json'
 
 /** CBSL publishes one workbook per table per annual edition. */
 export const table321Url = (edition) => `https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/sheets/ess_${edition}_table3.21_e.xlsx`
+
+/**
+ * Probe this year + 1 down to this year - 2 for the newest edition (CBSL releases each one around
+ * mid-year). `fetchEdition(edition)` resolves `{ notFound: true }` on a 404, otherwise the file.
+ *
+ * cbsl.gov.lk does not always answer an unpublished workbook with 404: from GitHub's runners it
+ * answers 403. So a fetch failure on an edition newer than `knownEdition` (the one already held)
+ * means "not reachable yet" and the probe moves on. A failure on the held edition or an older one,
+ * or any failure when nothing is held yet, is a real failure and is thrown.
+ */
+export async function findNewestEdition({ now = new Date(), knownEdition = null, fetchEdition, log = console.log }) {
+  const year = now.getUTCFullYear()
+  let skipped = null
+  for (let edition = year + 1; edition >= year - 2; edition -= 1) {
+    try {
+      const res = await fetchEdition(edition)
+      if (!res.notFound) return { edition, ...res }
+    } catch (error) {
+      const isNewerThanHeld = error instanceof FetchError && knownEdition != null && edition > knownEdition
+      if (!isNewerThanHeld) throw error
+      log(`  edition ${edition} not reachable (${error.message}); newer than the held ${knownEdition}, trying older`)
+      skipped ??= error
+    }
+  }
+  const range = `${year - 2}-${year + 1}`
+  if (skipped) throw new FetchError(`CBSL table 3.21: no edition found for ${range} (${skipped.message})`, skipped.diag)
+  throw new Error(`CBSL table 3.21: no edition found for ${range}`)
+}
 
 /** Canonical names as in src/lib/regions.ts (build-denominators checks they still match). */
 export const DISTRICT_PROVINCE = {

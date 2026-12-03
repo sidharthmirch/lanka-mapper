@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Optional macOS host for the CEB generation-mix refresh. The primary schedule
-  is .github/workflows/data-refresh.yml; use this only if GitHub's runners
-  can't reach CEB (see scripts/pipeline/README.md). If you run it, set the
-  repository variable SKIP_PIPELINE_JOBS=ceb so the two hosts don't both own
-  CEB. Runs scripts/ceb-refresh.sh -> scripts/pipeline/refresh.sh ceb. Install:
+  macOS host for the CEB generation-mix and CBSL population refreshes. Since
+  December 2026 both sites answer GitHub's runners with HTTP 403, so these two
+  jobs run here (see scripts/pipeline/README.md). Set the repository variable
+  SKIP_PIPELINE_JOBS=ceb,population so the two hosts don't both own them.
+  Runs scripts/ceb-refresh.sh -> scripts/pipeline/refresh.sh ceb,population. Install:
 
     cp scripts/com.lanka-mapper.ceb-refresh.plist ~/Library/LaunchAgents/
     # edit the two absolute paths below to this checkout, then:
