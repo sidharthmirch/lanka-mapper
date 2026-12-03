@@ -11,7 +11,8 @@ name: Data refresh
 # called explicitly with the commit that was just pushed.
 #
 # Repository variables (Settings > Secrets and variables > Actions > Variables), all optional:
-#   SKIP_PIPELINE_JOBS   "ceb" when a VPS or Mac cron owns the CEB refresh
+#   SKIP_PIPELINE_JOBS   "ceb,population" when a VPS or Mac owns those refreshes
+#                        (both sources answer GitHub's runners with HTTP 403)
 #   DATA_REFRESH_RUNNER  a self-hosted runner label to run the refresh job on
 #                        (read the security note in scripts/pipeline/README.md first)
 

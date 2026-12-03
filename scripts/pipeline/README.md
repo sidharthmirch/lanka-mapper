@@ -47,6 +47,8 @@ Only Node 18 or later and git are needed. The scripts use Node built-ins, so the
 
 **Default: GitHub Actions** (`.github/workflows/data-refresh.yml`). Non-Sri-Lanka IPs got real CEB data in November 2026: from a Canadian residential line (Cloudflare edge YVR) and a US datacenter fetcher. This is why GitHub-hosted runners are the primary host. If GitHub's IPs turn out to be blocked, the CEB job records a `failed` status with the reason (for example "returned no rows for the last 4 days (geo-filtered response ...)" or "HTTP 403 (HTML block or bot-challenge page)"). The catalogs keep working, and you move CEB to a Sri Lanka VPS:
 
+**Update, December 2026:** GitHub's runners now get HTTP 403 from both edlcare.edl.lk (Cloudflare bot challenge, edges MSP, IAD and LAX) and cbsl.gov.lk (11-byte text/plain 403 where other hosts get 404 or the file). A residential line still gets both. Run `ceb,population` on a VPS or the macOS LaunchAgent below, and set `SKIP_PIPELINE_JOBS=ceb,population`. The population probe treats a failure on an edition newer than the held one as "not published yet" (`findNewestEdition` in `lib/population.mjs`), so only the held edition being unreachable fails the job.
+
 ### VPS with a systemd timer (recommended, about 5 minutes)
 
 ```bash
@@ -64,7 +66,7 @@ systemctl daemon-reload && systemctl enable --now lanka-mapper-refresh.timer
 journalctl -u lanka-mapper-refresh -n 50   # logs
 ```
 
-Then set the repository variable `SKIP_PIPELINE_JOBS=ceb`, so the GitHub schedule stops attempting CEB and doesn't overwrite the VPS's status. Use a dedicated clone, since the runner resets only its own commits.
+Then set the repository variable `SKIP_PIPELINE_JOBS=ceb,population` (run `refresh.sh ceb,population` there), so the GitHub schedule stops attempting them and doesn't overwrite the VPS's status. Use a dedicated clone, since the runner resets only its own commits.
 
 Without systemd, a cron line does the same: `23 */3 * * * LANKA_MAPPER_REPO=/srv/lanka-mapper /srv/lanka-mapper/scripts/pipeline/refresh.sh ceb >> /var/log/lanka-refresh.log 2>&1`
 
@@ -76,7 +78,7 @@ Register a runner on the VPS (repo > Settings > Actions > Runners > New self-hos
 
 ### macOS LaunchAgent (existing)
 
-`scripts/com.lanka-mapper.ceb-refresh.plist` runs `scripts/ceb-refresh.sh`, which calls `refresh.sh ceb`. Installation steps are in the plist header. If you use it, set `SKIP_PIPELINE_JOBS=ceb` too.
+`scripts/com.lanka-mapper.ceb-refresh.plist` runs `scripts/ceb-refresh.sh`, which calls `refresh.sh ceb,population`. Installation steps are in the plist header. If you use it, set `SKIP_PIPELINE_JOBS=ceb,population` too.
 
 ## Adding a job
 

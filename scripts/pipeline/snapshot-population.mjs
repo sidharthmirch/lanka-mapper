@@ -5,7 +5,7 @@
  * Population by Province and District": the Registrar General's Department's
  * official mid-year estimates for all 25 districts ('000), one workbook per
  * annual edition. The newest edition is found by probing this year + 1 down
- * to this year - 2 (CBSL releases each edition around mid-year), parsed with
+ * to this year - 2 (findNewestEdition in lib/population.mjs), parsed with
  * Node built-ins, validated, and written only when its content changes.
  * scripts/build-denominators.mjs turns it into population denominators
  * (docs/data/population-sources.md); rebuilding those is a manual step
@@ -16,28 +16,24 @@
 import path from 'node:path'
 import { SNAPSHOT_DIR, SNAPSHOT_MANIFEST_PATH, prettyJson, readJson, relativeToRepo, sha256, writeTextIfChanged } from './lib/files.mjs'
 import { COMPATIBLE_USER_AGENT, FetchError, fetchBinary, formatDiag } from './lib/http.mjs'
-import { POPULATION_SNAPSHOT_FILE, countPopulationRecords, parseTable321, serializePopulationSnapshot, table321Url } from './lib/population.mjs'
+import { POPULATION_SNAPSHOT_FILE, countPopulationRecords, findNewestEdition, parseTable321, serializePopulationSnapshot, table321Url } from './lib/population.mjs'
 import { recordRun } from './lib/status.mjs'
 import { validatePopulationSnapshot } from './lib/validators.mjs'
 import { readFirstSheet } from './lib/xlsx.mjs'
 
 const JOB_ID = 'population-cbsl'
 
-async function newestEdition(now = new Date()) {
-  const year = now.getUTCFullYear()
-  for (let edition = year + 1; edition >= year - 2; edition -= 1) {
-    const url = table321Url(edition)
-    const res = await fetchBinary(url, { label: `CBSL ESS ${edition} table 3.21`, userAgent: COMPATIBLE_USER_AGENT })
-    if (!res.notFound) return { edition, url, buffer: res.buffer }
-  }
-  throw new Error(`CBSL table 3.21: no edition found for ${year - 2}-${year + 1}`)
+const fetchEdition = async (edition) => {
+  const url = table321Url(edition)
+  const res = await fetchBinary(url, { label: `CBSL ESS ${edition} table 3.21`, userAgent: COMPATIBLE_USER_AGENT })
+  return { ...res, url }
 }
 
 const manifest = { snapshots: {}, ...(readJson(SNAPSHOT_MANIFEST_PATH) ?? {}) }
 const previous = manifest.snapshots[POPULATION_SNAPSHOT_FILE]
 console.log(`${JOB_ID}:`)
 try {
-  const { edition, url, buffer } = await newestEdition()
+  const { edition, url, buffer } = await findNewestEdition({ knownEdition: previous?.edition ?? null, fetchEdition })
   const { cells, modified } = readFirstSheet(buffer)
   const doc = parseTable321(cells, { edition, url, modified })
   const errors = validatePopulationSnapshot(doc, { previousEdition: previous?.edition })
